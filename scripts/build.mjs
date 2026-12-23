@@ -32,6 +32,7 @@ import { cityKey } from './lib/model.mjs';
 import { loadCensus } from './lib/census.mjs';
 import { loadFoodAccess } from './lib/foodaccess.mjs';
 import { embedPage } from './lib/embed.mjs';
+import { mapPins, writeCards } from './lib/og.mjs';
 import { CHANGES_MIN, CITY_PAGE_MIN, checkBar, newCut, pickChainStates, pickIncentivePage, pickTypePages } from './lib/quality.mjs';
 import { noteStats } from './lib/notes.mjs';
 import { notFoundPage, writeNotFound } from './lib/notfound.mjs';
@@ -141,7 +142,7 @@ pruneChanges(STATE_DIR, TODAY);
 const recent = recentChanges(STATE_DIR, TODAY);
 
 // ------------------------------------------------------------------ 4. model + file budget
-const staticFiles = 23 + 131; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file and root pages
+const staticFiles = 24 + 131; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
 // Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page, and a chain-in-state page per state where it
 // clears the bar (quality.mjs pickChainStates).
 function findChains(states, cut) {
@@ -266,6 +267,12 @@ write('manifest.webmanifest', JSON.stringify({
   ],
 }));
 
+// Share cards (lib/og.mjs): one 1200x630 PNG per page under /og/, drawn in worker threads; sets p.share.
+const og = await writeCards(pages, {
+  total: states.reduce((n, s) => n + s.stores.length, 0), pins: mapPins(states, chains),
+  date: new Date(`${TODAY}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+}, DIST);
+
 const oldPages = loadPages(STATE_DIR);
 const newPages = {};
 const changed = [];
@@ -313,6 +320,10 @@ log(writeNotFound(write, pages, states, ROOT, chains));
 
 // Embed box for partner sites (noindex, may be framed): /embed/?zip=30303
 { const html = embedPage(assetV, ga4); checkPage('/embed/', html, { ga4, embed: true }); write('embed/index.html', html); }
+// The partner widget: <script src="https://ebtnearby.com/embed.js" data-zip="30303" async> inserts that box in an
+// iframe sized to its content, with a "Powered by EBTNearby" link (assets/js/embed.js; not versioned, partners
+// link the bare address).
+write('embed.js', fs.readFileSync(path.join(ROOT, 'assets/js/embed.js')));
 
 // RSS per state: new and removed stores of the last 30 days.
 const xmlEsc = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
@@ -349,8 +360,11 @@ if (key) {
 }
 
 // File budget, measured on disk.
+// Share cards (dist/og/) are counted apart: the 20,000 cap is a leftover of the Cloudflare plan (GitHub Pages has
+// no file cap; size is what counts, see the workflow's 950 MB check), and they must never push the planner to
+// cut city pages.
 let fileCount = 0;
-(function count(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? count(path.join(d, e.name)) : fileCount++; })(DIST);
+(function count(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? (d === DIST && e.name === 'og' ? 0 : count(path.join(d, e.name))) : fileCount++; })(DIST);
 if (fileCount > 20000) throw new Error(`dist has ${fileCount} files: over Cloudflare Pages' 20,000 limit`);
 
 // ------------------------------------------------------------------ 7. save state for the next run
@@ -366,5 +380,6 @@ for (const p of pages) { const k = p.bar?.kind || 'other'; kinds[k] = (kinds[k] 
 log(`pages by kind: ${JSON.stringify(kinds)}`);
 log(`place notes: ${ns.paragraphs} distinct paragraphs, ${ns.shapes} shapes over ${ns.pages} pages`);
 log(`indexable: ${pages.filter((p) => !p.noindex).length} pages in the sitemap, ${pages.filter((p) => p.noindex).length} noindex`);
+log(`share cards (dist/og/, not in the file count): ${og.cards} drawn, ${og.maps} with a map (${og.mb.toFixed(1)} MB, ${og.seconds.toFixed(1)} s on ${og.threads} threads), ${og.shared} share their state's card`);
 log(`built ${pages.length} pages, ${fileCount} files in dist/; ${changed.length} new or changed URLs; `
   + `${added.length} stores added, ${removed.length} removed since the last run`);

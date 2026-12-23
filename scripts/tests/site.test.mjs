@@ -13,7 +13,8 @@ const read = (f) => fs.readFileSync(f, 'utf8');
 const rel = (f) => `/${path.relative(DIST, f).replace(/index\.html$/, '')}`;
 
 test('under the Cloudflare Pages file limit', { skip: !has && 'no dist/' }, () => {
-  assert.ok(files.length < 20000, `${files.length} files`);
+  const counted = files.filter((f) => !f.startsWith(path.join(DIST, 'og') + path.sep)); // share cards are counted apart (build.mjs)
+  assert.ok(counted.length < 20000, `${counted.length} files`);
   for (const f of files) assert.ok(fs.statSync(f).size < 25 * 1024 * 1024, `${f} over 25 MiB`);
 });
 
@@ -23,7 +24,7 @@ test('every page: disclaimer twice, one H1, no agency images, no card forms', { 
     assert.ok(s.split(SITE.disclaimer).length - 1 >= 2, `${rel(f)} disclaimer`);
     assert.equal((s.match(/<h1[ >]/g) || []).length, 1, `${rel(f)} h1`);
     assert.ok(!/<img[^>]*(usda|fns)/i.test(s), `${rel(f)} agency image`);
-    assert.ok(!/name="[^"]*(card|pin|balance)/i.test(s), `${rel(f)} card field`);
+    assert.ok(!/<(input|select|textarea|form)\b[^>]*name="[^"]*(card|pin|balance)/i.test(s), `${rel(f)} card field`); // not <meta name="twitter:card">
     assert.ok(!s.includes('{{PULLED}}'), `${rel(f)} placeholder left`);
   }
 });

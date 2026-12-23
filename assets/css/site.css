@@ -109,6 +109,7 @@ p { margin: .6em 0; }
 .plain { padding-left: 1.2em; }
 .plain li { margin: .45em 0; }
 pre.code { background: var(--card); border-radius: var(--r); padding: 12px 14px; overflow-x: auto; font-size: .82rem; white-space: pre-wrap; word-break: break-all; }
+.copy-btn { min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--tint); color: var(--tint-ink); font-weight: 700; cursor: pointer; }
 .defs dt { font-weight: 600; }
 .defs dd { margin: 0 0 8px; color: var(--ink-2); }
 .jump { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; font-weight: 600; }

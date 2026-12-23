@@ -12,6 +12,8 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   state incentive pages by county and program. Waiting for review.
 - `client-features` (2026-12-22): distance on results, "changed recently" badges, text size, on top of
   `integrate`. Waiting for review.
+- `share-embed` (2026-12-22): share cards per page and the `/embed.js` partner widget, on top of `integrate`.
+  Waiting for review.
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
@@ -81,6 +83,13 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   - [ ] Owner: register `incentive` as an event-scoped GA4 dimension.
   - [ ] Owner decision: the USDA historical retailer file (authorization dates) for "Accepting SNAP since <year>";
         research report 2026-12-22, nothing built.
+- [x] **Share image per page** (owner approved 2026-12-22), done 2026-12-22 on branch `share-embed`: a 1200x630
+      PNG per page from the owner's design (count, place, mini map of the biggest towns, date, disclaimer), drawn in
+      plain Node; og:image, size, alt and twitter:card on every page. 7,889 cards, 140 MB. See CLAUDE.md "Share cards".
+  - [ ] Check a few links in Facebook's Sharing Debugger and X after the first deploy (the cards are new URLs).
+- [x] **Script embed widget** `/embed.js` (owner approved 2026-12-22), done 2026-12-22 on branch `share-embed`:
+      iframe sized to content, "Powered by EBTNearby" backlink to the county page, ZIP/county/type/limit/theme,
+      search field; `/partners/` code with a copy button and a live preview. See CLAUDE.md "Partner widget".
 - [ ] QR code on printed lists (needs a small QR encoder; the page address prints as text today).
 - [ ] Store mix bar chart on county pages (counts only; never call it a score).
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.

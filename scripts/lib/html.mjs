@@ -261,7 +261,7 @@ function searchForm(home) {
  * the page first (honest lastmod), then fills in the date.
  */
 export function layout({ title, description, path, hero, main, aside = '', after = '', schema = [], noindex = false,
-  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '', appVersion = '' }) {
+  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '', appVersion = '', share = null }) {
   if (!hero) ({ hero, main, after } = liftHero(main, after));
   const canonical = SITE.origin + path;
   const ld = schema.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('');
@@ -287,6 +287,14 @@ ${noindex ? '<meta name="robots" content="noindex,follow">' : `<link rel="canoni
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${esc(canonical)}">
+<meta property="og:site_name" content="EBTNearby">
+${share ? `<meta property="og:image" content="${esc(share.url)}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(share.alt)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="${esc(share.alt)}">` : ''}
 <meta name="theme-color" content="#1d4b3c">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
