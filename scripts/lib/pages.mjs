@@ -154,7 +154,7 @@ export function countyPage(county, state, ctx) {
 ${ctx.census ? `<p class="context">${esc(snapShareLine(ctx.census, findCounty(ctx.census.counties, county.label, state.name), county.label))}</p>` : ''}
 ${foodAccessLine(ctx.foodAccess, county.label, state.name) ? `<p class="context">${esc(foodAccessLine(ctx.foodAccess, county.label, state.name))}</p>` : ''}
 ${countyNote(county, state)}
-${filters(counts)}
+${filters(counts, listedStores.filter((s) => s.inc).length)}
 ${mapPanel(county.label, { json: [county.json] })}
 ${big ? `${placeLinks(`Towns in ${county.label}`, linked.map((g) => ({ ...g.city, count: g.stores.length })))}<p class="note">${esc(county.label)} has ${num(n)} stores. To keep pages light, stores in these towns are listed on each town's page.</p>` : ''}
 <section class="list" data-json="${esc(county.json)}">
@@ -196,7 +196,7 @@ export function cityPage(city, state, ctx) {
   const hero = listHero(crumbs, n, place, counts, state);
   const main = `${confirmNote}
 ${cityNote(city, state)}
-${filters(counts)}
+${filters(counts, [...listed, ...smallZips.flatMap((z) => z.stores)].filter((s) => s.inc).length)}
 ${mapPanel(city.name, { json: city.counties.map((c) => c.json), city: city.name })}
 ${split ? `${placeLinks(`Stores in ${city.name} by ZIP code`, [...city.zips, ...city.smallZips].sort((a, b) => a.zip.localeCompare(b.zip)).map((z) => ({ ...z, name: z.zip, count: z.stores.length })))}<p class="note">${esc(city.name)} has ${num(n)} stores. To keep pages light, each ZIP code with ${ZIP_MIN} or more stores has its own list; smaller ones are listed below.</p>` : ''}
 ${smallZips.length ? `<section class="list"><h2>${num(smallZips.reduce((a, z) => a + z.stores.length, 0))} stores in smaller ZIP codes</h2>${smallZips.map(zipGroup).join('\n')}</section>` : ''}
@@ -229,7 +229,7 @@ export function zipPage(z, city, state) {
   const hero = listHero(crumbs, n, place, counts, state);
   const main = `${confirmNote}
 ${zipNote(z, city, state)}
-${filters(counts)}
+${filters(counts, z.stores.filter((s) => s.inc).length)}
 ${mapPanel(`ZIP ${z.zip}`, { json: byCounty.map((g) => g.c.json), zip: z.zip })}
 <section class="list">
 <h2>All ${num(n)} stores in ${esc(z.zip)}</h2>

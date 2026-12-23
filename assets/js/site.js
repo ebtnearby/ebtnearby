@@ -13,7 +13,10 @@
     SP: 'Specialty store', CV: 'Convenience store', RM: 'Restaurant Meals Program', OT: 'Other retailer',
   };
   const RANK = { SM: 0, GR: 1, SS: 2, FM: 3, SP: 4, RM: 5, CV: 6, OT: 7 };
-  const INC = { GusNIP: 'GusNIP nutrition incentive', Waiver: 'Incentive program under a SNAP waiver' };
+  // SNAP incentive programs (extra money for fruits and vegetables). Same wording as html.mjs incentiveNote().
+  const INC = { GusNIP: 'GusNIP', Waiver: 'a SNAP waiver program' };
+  const LEAF = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 19C5 10 11 5 20 4c0 9-5 15-14 15zM5 19l7-7"/></svg>';
+  const incNote = (s) => `This store is in a SNAP incentive program (${INC[s.inc] || s.inc}${s.g ? `, run by ${s.g}` : ''}). Ask at the register how it works here.`;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (n) => Number(n).toLocaleString('en-US');
   const $ = (id) => document.getElementById(id);
@@ -58,7 +61,9 @@
     return `<li data-id="${s.id}" data-t="${esc(s.t)}"><span class="av av-${esc(s.t)}" aria-hidden="true">${esc(letter(s.n))}</span>`
       + `<div class="si"><button type="button" class="sn">${esc(s.n)}</button>`
       + `<span class="ad">${esc(address(s, st))}${s.p ? ' <em>(small farm or home vendor: street address not shown)</em>' : ''}</span>`
-      + `<span class="tt tt-${esc(s.t)}">${esc(TYPES[s.t] || '')}</span>${extra ? `<span class="seen">${esc(extra)}</span>` : ''}</div><div class="sa">`
+      + (s.inc ? `<span class="tags"><span class="tt tt-${esc(s.t)}">${esc(TYPES[s.t] || '')}</span><span class="xp" title="${esc(incNote(s))}">${LEAF}Extra produce money</span></span>`
+        : `<span class="tt tt-${esc(s.t)}">${esc(TYPES[s.t] || '')}</span>`)
+      + `${extra ? `<span class="seen">${esc(extra)}</span>` : ''}</div><div class="sa">`
       + (dir ? `<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener nofollow">${NAV}<span class="lg">Directions</span><span class="sm">Get directions</span></a>` : '')
       + `<button type="button" class="bm" aria-pressed="${isSaved(s.id)}" aria-label="Save ${esc(s.n)} to My stores">${BOOKMARK}</button></div></li>`;
   }
@@ -189,7 +194,7 @@
         ['Type', TYPES[s.t]],
         ['Address', s.p ? `${s.ci}, ${data.county}, ${st} (small farm or home vendor: street address not shown)` : `${address(s, st)}${s.z4 ? `-${s.z4}` : ''}`],
         ['County', data.county],
-        s.inc ? ['Incentive', `${INC[s.inc] || s.inc}${s.g ? ` (${s.g})` : ''}`] : null,
+        s.inc ? ['Extra produce money', incNote(s)] : null,
         ['Retailer record', String(s.id)],
       ].filter(Boolean);
       const entry = { id: s.id, n: s.n, t: s.t, ad: address(s, st), json: holder.dataset.json, url: data.url };
@@ -258,26 +263,45 @@
   }
 
   // ------------------------------------------------------------ type filters (remembered)
+  // The type chips pick one type (remembered in ebtn-type). The "Extra produce money" chip (only on lists with an
+  // incentive store) is a toggle on top of that: both apply (a supermarket AND in an incentive program). "All"
+  // clears both. The incentive toggle is never remembered: most lists have no such store.
   const TYPE_KEY = 'ebtn-type';
   for (const bar of document.querySelectorAll('.filters')) {
     bar.hidden = false;
-    const apply = (t) => {
+    const incBtn = bar.querySelector('button[data-inc]');
+    const scope = bar.parentElement;
+    let none = null;
+    const apply = (t, inc) => {
       const b = bar.querySelector(`button[data-t="${t}"]`) || bar.querySelector('button[data-t=""]');
-      for (const x of bar.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
-      const scope = bar.parentElement;
-      for (const li of scope.querySelectorAll('.stores li')) li.hidden = !!b.dataset.t && li.dataset.t !== b.dataset.t;
+      for (const x of bar.querySelectorAll('button[data-t]')) x.setAttribute('aria-pressed', String(x === b));
+      if (incBtn) incBtn.setAttribute('aria-pressed', String(!!inc));
+      let shown = 0;
+      for (const li of scope.querySelectorAll('.stores li')) {
+        li.hidden = (!!b.dataset.t && li.dataset.t !== b.dataset.t) || (!!inc && !li.querySelector('.xp'));
+        if (!li.hidden) shown++;
+      }
       for (const h of scope.querySelectorAll('.list h3')) {
         const ul = h.nextElementSibling;
         if (ul && ul.matches('.stores')) h.hidden = ![...ul.children].some((li) => !li.hidden);
       }
+      if (incBtn) {
+        if (!none) { none = document.createElement('p'); none.className = 'note f-none'; none.setAttribute('role', 'status'); bar.after(none); }
+        none.hidden = !inc || shown > 0;
+        none.textContent = inc && !shown ? 'No store of this type in this list is in a SNAP incentive program. Tap All to see every store.' : '';
+      }
+      return shown;
     };
-    apply(store.get(TYPE_KEY, ''));
+    apply(store.get(TYPE_KEY, ''), false);
     bar.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-t]');
+      const b = e.target.closest('button[data-t], button[data-inc]');
       if (!b) return;
-      store.set(TYPE_KEY, b.dataset.t);
-      apply(b.dataset.t);
-      track('filter_select', { store_type: b.dataset.t || 'all', shown: bar.parentElement.querySelectorAll('.stores li:not([hidden])').length });
+      const cur = bar.querySelector('button[data-t][aria-pressed="true"]');
+      let t = cur ? cur.dataset.t : '', inc = incBtn ? incBtn.getAttribute('aria-pressed') === 'true' : false;
+      if (b === incBtn) inc = !inc;
+      else { t = b.dataset.t; if (!t) inc = false; store.set(TYPE_KEY, t); }
+      const shown = apply(t, inc);
+      track('filter_select', { store_type: t || 'all', incentive: inc, shown });
     });
   }
 
@@ -647,23 +671,26 @@
     inner.append(box);
     const btn = box.firstChild, menu = box.lastChild;
     const label = () => {
-      const on = chips.querySelector('button[aria-pressed="true"]') || chips.querySelector('button[data-t=""]');
-      btn.querySelector('b').textContent = on ? on.firstChild.textContent.trim() : 'All';
+      const on = chips.querySelector('button[data-t][aria-pressed="true"]') || chips.querySelector('button[data-t=""]');
+      const inc = chips.querySelector('button[data-inc][aria-pressed="true"]');
+      const type = on && on.dataset.t ? on.firstChild.textContent.trim() : 'All';
+      btn.querySelector('b').textContent = inc ? (type === 'All' ? 'Extra produce money' : `${type}, extra produce money`) : type;
     };
     const close = (refocus) => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (refocus) btn.focus(); };
     const open = () => {
-      menu.innerHTML = [...chips.querySelectorAll('button[data-t]')].map((b) =>
-        `<button type="button" data-t="${b.dataset.t}" aria-pressed="${b.getAttribute('aria-pressed') === 'true'}">${b.innerHTML}</button>`).join('');
+      menu.innerHTML = [...chips.querySelectorAll('button[data-t], button[data-inc]')].map((b) =>
+        `<button type="button" ${b.hasAttribute('data-inc') ? 'data-inc class="f-inc"' : `data-t="${b.dataset.t}"`} aria-pressed="${b.getAttribute('aria-pressed') === 'true'}">${b.innerHTML}</button>`).join('');
       menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
       (menu.querySelector('[aria-pressed="true"]') || menu.firstChild).focus();
     };
     btn.addEventListener('click', () => (menu.hidden ? open() : close()));
     menu.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-t]');
+      const b = e.target.closest('button[data-t], button[data-inc]');
       if (!b) return;
-      chips.querySelector(`button[data-t="${b.dataset.t}"]`)?.click();
+      const inc = b.hasAttribute('data-inc');
+      chips.querySelector(inc ? 'button[data-inc]' : `button[data-t="${b.dataset.t}"]`)?.click();
       label(); close(true);
-      track('search_bar_use', { via: 'sticky', kind: 'type', type: b.dataset.t || 'all' });
+      track('search_bar_use', { via: 'sticky', kind: 'type', type: inc ? 'incentive' : (b.dataset.t || 'all') });
     });
     menu.addEventListener('keydown', (e) => {
       const items = [...menu.querySelectorAll('button')], i = items.indexOf(document.activeElement);

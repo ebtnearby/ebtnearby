@@ -56,6 +56,12 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
       county pages show the 2019 supermarket figure. See CLAUDE.md "Context data repository".
   - [ ] Consider moving the Census SNAP-household pull there too, so all yearly context data lives in one place.
   - [ ] Consider the 2025 SNAP-store figure (`sram`) for Connecticut planning regions, which have no 2019 figure.
+- [x] **SNAP incentive badge and filter** (2026-12-22, branch `incentive-badge`): "Extra produce money" pill on
+      store cards with an incentive program, a matching chip in the type filter row (AND with the type), pop-up
+      explains program and grantee; `filter_select` carries `incentive`. See CLAUDE.md Client.
+  - [ ] Owner: register `incentive` as an event-scoped GA4 dimension.
+  - [ ] Owner decision: the USDA historical retailer file (authorization dates) for "Accepting SNAP since <year>";
+        research report 2026-12-22, nothing built.
 - [ ] QR code on printed lists (needs a small QR encoder; the page address prints as text today).
 - [ ] Store mix bar chart on county pages (counts only; never call it a score).
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.
