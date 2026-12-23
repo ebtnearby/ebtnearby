@@ -14,6 +14,7 @@ import {
 import { mapPanel } from './html.mjs';
 import { DATE_NOTE, changeOpts } from './recent.mjs';
 import { depositUrl, hasDeposit } from './deposit.mjs';
+import { LOC_HEAD, depositHome, nearSlot } from './home.mjs';
 
 /** Hero of a store-list page: "<gold>N stores</gold> take EBT in Place", the date line and type tiles. */
 function listHero(crumbs, n, place, counts, state) {
@@ -670,7 +671,8 @@ export function homePage(states, ctx) {
   const tipList = onMap.map(([c]) => tipHtml(byCode.get(c), tips.get(c))).join('');
   const topList = top.slice(0, 5).map((st, i) => `<li><a href="${esc(st.url)}"><span>${esc(st.name)}</span><b${i === 0 ? ' class="hl"' : ''}>${num(st.stores.length)}</b></a></li>`).join('');
   const chainRow = (c) => `<li><a href="${esc(c.url)}"><span>${esc(c.name)}</span><b>${num(c.stores.length)}</b></a></li>`;
-  const main = `<div id="my-stores-home"></div>
+  const main = `${nearSlot(states)}
+<div id="my-stores-home"></div>
 <section class="kinds-sec">
 <div class="sec-head"><h2><span class="lg">Browse by kind of store, then by state</span><span class="sm">Pick a kind of store</span></h2><p class="steps-note">1. pick a kind · 2. tap a state</p></div>
 <div class="kinds" role="group" aria-label="Kind of store">${KINDS.map(([k, label, short]) => `<button type="button" class="kind" data-kind="${k}" aria-pressed="${k === ''}">${kindIcon(k)}<b><span class="lg">${esc(label)}</span><span class="sm">${esc(short)}</span></b><small>${num(k ? counts.get(k) || 0 : total)}<span class="vh"> nationwide</span></small></button>`).join('')}</div>
@@ -678,6 +680,7 @@ export function homePage(states, ctx) {
   <div class="map-side">
     <p class="kicker">2. Tap a state</p>
     <h2 class="map-h"><span class="kind-name">All stores that take EBT</span> <span class="hl">in every state</span></h2>
+    <p class="you-key"><span class="you-sw" aria-hidden="true"></span><span>Your state: <b></b></span></p>
     <p class="lg map-note">Point at a state for its numbers and rank. Click it to open its list.</p>
     <ol class="toplist lg">${topList}</ol>
     <details class="allstates"><summary>All 50 states, DC and territories →</summary><ul>${[...states].sort((x, y) => x.name.localeCompare(y.name)).map((st) => `<li><a href="${esc(st.url)}">${esc(st.name)}</a></li>`).join('')}</ul></details>
@@ -688,6 +691,7 @@ export function homePage(states, ctx) {
   <script type="application/json" id="kind-data">${JSON.stringify(kindData).replace(/</g, '\\u003c')}</script>
 </div>
 </section>
+${depositHome(states)}
 ${chains.length ? `<section class="chains-sec"><div class="chains-intro"><h2>Does it take EBT?</h2><p>The chains people ask about most, with how many of their stores are authorized. Tap one for every location.</p><a class="pill-dark" href="/chains/">All ${num(chains.length)} chains</a></div><ul class="chainrows">${chains.slice(0, 10).map(chainRow).join('')}</ul><ul class="chainrows lg">${chains.slice(10, 20).map(chainRow).join('')}</ul></section>` : ''}
 <div class="know">
 <div>${faq([
@@ -699,7 +703,7 @@ ${sourceLine}</div>
 <section class="appcard big"><h2>Take it with you</h2><p>Save your stores, get directions, and keep your county's list on your phone even without signal.</p><button type="button" class="btn-gold" data-get-app>${icon.download}Get the app</button></section>
 </div>`;
   return {
-    path: '/', hero,
+    path: '/', hero, head: LOC_HEAD,
     title: 'EBTNearby: where can I use EBT? Find SNAP stores near you',
     description: `Find ${num(total)} stores that take EBT (SNAP) by ZIP code, city or county: supermarkets, farmers markets, Restaurant Meals Program and more. Updated when USDA updates its list.`,
     main,

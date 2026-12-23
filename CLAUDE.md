@@ -53,7 +53,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    `node scripts/tests/embed.browser.mjs` (partner widget), `node scripts/tests/location.browser.mjs [screenshot dir]`
    (saved location and its chip), `node scripts/tests/markets.browser.mjs [screenshot dir]`
    (farmers market details; needs `.cache/state/markets.json`) (same variable; need the GA4-on build), and for the home
-   tile map `node scripts/tests/statemap.browser.mjs [screenshot dir]`. They answer tiles and GA hits locally. With a
+   tile map `node scripts/tests/statemap.browser.mjs [screenshot dir]` and the home deposit dates and "Near <county>"
+   box `node scripts/tests/home.browser.mjs [screenshot dir]`. They answer tiles and GA hits locally. With a
    playwright-core outside a project, point `PLAYWRIGHT` at its `index.mjs`. In any other browser check, route
    `google-analytics.com` and `tile.openstreetmap.org` yourself. Each check starts `serve.mjs`, which also serves
    `dist-files/` on 8766 with CORS, so the data really comes from another origin (as in production); keep 8766 free.
@@ -153,6 +154,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | Path | What |
 | --- | --- |
 | `scripts/build.mjs` | The whole update pipeline (check, pull changed states, guard, diff, model, pages, JSON, sitemap, RSS, 404 indexes, PWA files) |
+| `scripts/lib/home.mjs` | Home page "EBT deposit dates" section, the `#near-home` slot with its data and loader, `LOC_HEAD` ("Home: deposit dates and near you") |
+| `assets/js/home.js` | The home "Near <county>" box and the state mark on the tile map, loaded only with a saved location |
 | `scripts/lib/config.mjs` | Constants: states (50 + DC + GU + VI), store types, limits, `MAP` (tile provider), slugify |
 | `scripts/lib/fetch.mjs` | ArcGIS pull: per state, 1,000 rows/call, polite backoff, `feedLastEdit()`, `stateFingerprints()` |
 | `scripts/lib/fingerprint.mjs` | Per-state fingerprint terms (SQL + the same in JS), `statesToPull`, `FULL_REFRESH_DAYS` |
@@ -395,6 +398,55 @@ the build prints what each cut (`cut:` line) and the pages by kind; report those
   `depositModel` throws on a missing or doubled key), remove it from `SKIPPED`, build, run
   `scripts/tests/deposit.test.mjs` and `deposit.browser.mjs`.
 - **Weight:** deposit.js 2.9 KB gz, loaded only on these pages; site.css grew 1.3 KB gz (13.0 to 14.4 KB) for every page.
+
+## Home: deposit dates and near you (owner 2026-12-23)
+Owner: "why the home page does not have the ebt deposit dates??? it should have at least some and when someone pin
+their location it should show them their stuff on the home page like the stores near them the deposit date and their
+state in the map should be highlighted". Code: `scripts/lib/home.mjs` (build), `assets/js/home.js` (browser),
+the "home: deposit dates and near you" block at the end of `site.css`.
+- **"EBT deposit dates", for everyone** (static HTML, crawlable; `depositHome()`): after the kind cards and the
+  state map, before the chains. The 8 states with a deposit page and the most stores (`HOME_DEPOSIT_N`), each a
+  tile "Texas / 1st to 28th / of every month" linking its `/<state>/deposit-dates/`, then "All 32 states with
+  deposit dates" (the hub) and "Not listed? Your approval notice has your date, or call the number on the back of
+  your card." Facts only from `deposit-data.mjs` through `depositModel` (same windows as the hub). 4 across, 2 on
+  phones; the kind cards' look (warm white, dark outline). It is after the map on purpose: phones keep the kind
+  cards and the whole map card on the first screen.
+- **"Near <county>", only with a saved location** (`window.ebtnLoc`, see "Saved location"): `#near-home` at the top
+  of main (above My stores). Drawn by `home.js`: the closest stores (the 4 nearest county files of
+  `/data/counties.json`, straight-line miles, home farms skipped, like Near me; 5 rows from 760 px, 3 on phones;
+  name opens the store pop-up, Directions goes through the map app chooser), "All stores in <county>", the state's
+  deposit window and rule with "Find my day in <State>" (a single-day state: "On the 1st of every month" and "See
+  the <State> calendar"; a state without a page: "Check your notice", the hub's wording, and "Other states"), and
+  "<State>: N stores" and "<ST> on the map". Its data is inline (`#home-data`: per state with a page `[window,
+  rule, single day, url]`, about 0.8 KB gz). Title "Near <place>" (the saved place name, else the nearest county).
+  More than 150 miles from any county: "No stores on this site are near your saved location".
+- **Your state on the map:** the tile gets `.you` (gold fill and a white 2 px ring, so it is not the hover look
+  alone; `aria-label` "GA, your state") and "Your state: Georgia" with the same swatch shows under the map heading
+  (`.you-key`, every width).
+- **No layout shift:** `LOC_HEAD` (inline in the home `<head>` only, `head` in `layout()`) adds `html.hloc` before
+  the first paint when `ebtn-loc` is valid (same rule as `readLoc`: finite point, under 30 days). With it the slot
+  keeps the box's exact height (`calc(34.6rem + 3px)`, from 760 px `calc(26.55rem + 3px)`; every size in the box is
+  rem with nowrap, ellipsis or fixed line counts, so text size Large and Extra large scale both together) and the
+  "Your state" line keeps its line. Without a location nothing is reserved and `home.js` never loads. A location
+  that arrives on the page (Near me, a map, another tab) or the X removes it: the box appears or goes and the space
+  with it (the visitor asked for it). **Change a size in the box, change the two `min-height`s** (the browser check
+  compares the slot at DOMContentLoaded with the drawn box).
+- **Loading:** a 0.3 KB inline loader in the home HTML imports `home.js` (4.4 KB gz, with its CSS injected) when
+  `html.hloc` is set or on `ebtn:loc`; it reuses `window.ebtnApi` (county JSON cache, miles) and near.js's
+  `fmtMiles` (same URL, so one copy). It follows `ebtn:loc` (new point: redrawn; null: removed).
+- **Privacy:** the box is `[data-private]` (no `ui_click`: its links name the county) and `[data-near-list]`
+  (store taps carry the type only). One event, `home_near_click` { `link` }. Nothing new is stored or sent.
+- **Weight (2026-12-23, gzip -9):** home HTML +1.3 KB gz (deposit section 0.5, `#home-data` 0.8, loader and head
+  script the rest); site.css +0.6 KB gz on every page (18.1 to 18.7: deposit tiles, the reserve, the tile mark).
+  `home.js` 4.4 KB gz loads only with a saved location (like near.js).
+- **Checks:** `PLAYWRIGHT=<path> node scripts/tests/home.browser.mjs [screenshot dir]` (GA4-on build): no location
+  (8 tiles, nothing reserved, home.js not loaded); saved Atlanta at 390 and 1440, light and dark (title, stores,
+  distances, 44 px Directions, Georgia window and link, county and state links, GA tile and key, slot height and the
+  kind cards' offset the same at the first paint and after, contrast, no sideways scroll); pop-up and
+  `home_near_click` events, no place or coordinate in any hit, no `ui_click` from the box; the X removes box, space
+  and mark; a location arriving on the page (Los Angeles: California has no deposit page) and a new point (Rhode
+  Island, one day); 320 px with extra large text. Contrast measured 2026-12-23: box 6.45:1 light, 6.62:1 dark;
+  deposit section 4.95:1 light (the shared `--ink-2` lead), 7.28:1 dark; map key and tile 9.13:1.
 
 ## Chain pages (`chains.mjs`)
 Alias table of regexes on the lower-cased name, first match wins (put specific before general, e.g. Giant Eagle
@@ -872,6 +924,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `distance_sort` | `near.js`, the Sort by distance button | `on` (yes/no), `where` (`page`, `search`, `my_stores`). Never a distance or the location |
 | `text_size` | `site.js` (last block), Text size in the header or the menu sheet | `size` (`normal`, `large`, `extra_large`) |
 | `deposit_pick` | `deposit.js`, a pick in "Find my day" on `/<state>/deposit-dates/` that gives a day | `key_kind` (`digit`, `digits2`, `letter`, `month-half`). Never the digit, letter, month, the day or the days until it |
+| `home_near_click` | `home.js`, a link in the home page "Near <county>" box (the box is `[data-private]`, so it sends no `ui_click`; store names and Directions in it send `store_popup_open` / `directions_click` with the type only, `[data-near-list]`) | `link` (`deposit`, `deposit_hub` for a state without a deposit page, `county`, `state`, `map`). Never the place, the state or a distance |
 | `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `county` (`<st>/<county-slug>` when given), `results` (-1 when the list failed), `zip_given`, `parent_host`, `via` (`script` through embed.js, `iframe` pasted by hand); click: `link` (`see_all`, `logo`), `parent_host`, `via` |
 
 ## Share cards (Open Graph / Twitter, since 2026-12-22, owner approved; look from the owner's design "Share card · county (1200x630)")
