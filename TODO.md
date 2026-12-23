@@ -4,10 +4,12 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
-- [ ] Attach ebtnearby.com (and www) to the Cloudflare Pages project `ebtnearby` (the first weekly run creates the project).
-- [ ] GitHub secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; optional `INDEXNOW_KEY`,
-      `CENSUS_API_KEY` (free), `CF_BEACON_TOKEN`.
-- [ ] GitHub variables: `EBT_STATES=all`. `GA4_ID` set to `G-FTBNMV7NS1` (2026-12-22; turns on Report a problem).
+- [x] Hosting: GitHub Pages from the weekly Action (owner 2026-12-22), custom domain ebtnearby.com set, DNS CNAMEs
+      to `ebtnearby.github.io` on Cloudflare.
+- [ ] Optional secrets: `INDEXNOW_KEY`, `CENSUS_API_KEY` (free), `CF_BEACON_TOKEN`.
+- [ ] Security headers as Cloudflare Transform Rules (GitHub Pages ignores `_headers`; see CLAUDE.md Pitfalls).
+- [ ] Cloudflare SSL/TLS mode Full; GitHub "Enforce HTTPS" once GitHub has a certificate.
+- [x] GitHub variables: `EBT_STATES=all`, `GA4_ID` set to `G-FTBNMV7NS1` (2026-12-22; turns on Report a problem).
 - [ ] Run "Weekly build" by hand once (first run: no diff, no guard).
 - [ ] Spot-check 2 or 3 stores in the official USDA SNAP Retailer Locator (feed vs site already matched 10/10).
 - [ ] Submit `https://ebtnearby.com/sitemap.xml` to Google Search Console and Bing Webmaster Tools.

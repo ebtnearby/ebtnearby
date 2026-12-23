@@ -1,6 +1,6 @@
 # EBTNearby
 
-A pure static site (HTML, CSS, vanilla JS, JSON) on Cloudflare Pages that shows where SNAP EBT is accepted.
+A pure static site (HTML, CSS, vanilla JS, JSON) on GitHub Pages that shows where SNAP EBT is accepted.
 A weekly GitHub Action runs a Node.js build that pulls the public USDA SNAP retailer data and writes the
 static files. No server, no database, no framework, no npm dependencies, no AI.
 
@@ -58,8 +58,8 @@ No page per store: details open in a pop-up from the county JSON.
 
 ## Setup (one time)
 
-1. Create a Cloudflare Pages project named `ebtnearby` (Direct Upload) and attach the ebtnearby.com domain.
-2. GitHub secrets: `CLOUDFLARE_API_TOKEN` (Pages edit), `CLOUDFLARE_ACCOUNT_ID`; optional `INDEXNOW_KEY`
+1. Repo Settings > Pages: source "GitHub Actions", custom domain ebtnearby.com (DNS: CNAME to `ebtnearby.github.io`).
+2. Optional GitHub secrets: `INDEXNOW_KEY`
    (8+ letters/digits), `CF_BEACON_TOKEN` (cookie-free Cloudflare Web Analytics). Variable `GA4_ID`
    (optional) turns on cookie-free GA4 and the Report a problem button.
 3. GitHub variable `EBT_STATES`: `all` (every state, DC, Guam and the Virgin Islands).

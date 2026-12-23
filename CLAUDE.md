@@ -1,6 +1,6 @@
 # EBTNearby
 
-Where you can use EBT/SNAP: a pure static site (HTML, CSS, vanilla JS, JSON) on Cloudflare Pages, built once a
+Where you can use EBT/SNAP: a pure static site (HTML, CSS, vanilla JS, JSON) on GitHub Pages, built once a
 week by a GitHub Action from the public USDA SNAP retailer data. No server, no database, no framework, no npm
 dependencies, no AI. Live domain: ebtnearby.com (not deployed yet, see TODO.md).
 
@@ -40,7 +40,10 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 ## Stack and why (owner decisions)
 - **Node.js build, no Python** (owner 2026-12-22: "no python pure static"; same as DOTDecoded). Node 22+, `.mjs`,
   built-in `fetch`, `fs`, `crypto` only. Nothing runs on the site except static files.
-- **Cloudflare Pages** (Direct Upload via `wrangler pages deploy`). 20,000 files per deploy, 25 MiB per file.
+- **GitHub Pages, deployed by the weekly GitHub Action** (owner 2026-12-22: "the weekly has to be done on github").
+  Pages source "GitHub Actions" (`upload-pages-artifact` + `deploy-pages`), custom domain ebtnearby.com, DNS on
+  Cloudflare (proxied CNAME to `ebtnearby.github.io`). Limit 1 GB per site: the workflow stops at 950 MB
+  (2026-12-22: 702 MB). No token or secret needed to deploy.
 - **Weekly** (owner: "keep it weekly"), Mondays 09:00 UTC. Keep the **1 second pause** between API calls (owner).
 
 ## Files
@@ -130,7 +133,7 @@ States in the data: 50 + DC + GU + VI (53). Puerto Rico is not in it (it runs NA
 - **Light pages** (owner 2026-12-22, "break them down by town ... to make them light"): `PAGE_LIST_MAX = 300`
   for counties, cities and type pages. Largest page about 165 KB, median about 16 KB.
 - **File budget:** `FILE_LIMIT = 19000` planned; the build raises the city minimum above 5 if needed and fails
-  over 20,000 on disk. 2026-12-22: 14,231 pages, 17,534 files.
+  over 20,000 on disk (a leftover of the Cloudflare plan; GitHub Pages has no file cap, size is what counts). 2026-12-22: 14,231 pages, 17,534 files.
 - Lists are ordered **real groceries first**: Supermarket, Grocery, Super store, Farmers market, Specialty,
   Restaurant Meals Program, Convenience, Other; then by name.
 - Nearby: counties near a county, towns near a county/city/ZIP, ZIP codes near a ZIP (centroids of stores).
@@ -184,8 +187,8 @@ Header strip: "Not affiliated with USDA or any state agency. Independent guide Â
 number or PIN." (the disclaimer sentence must stay exact: safety.mjs and the tests match it).
 
 ## Analytics and secrets
-Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (required); `INDEXNOW_KEY`, `CF_BEACON_TOKEN`,
-`CENSUS_API_KEY` (optional). The food access file needs no secret. Variables: `EBT_STATES` (`all`), `CF_PAGES_PROJECT`, `GA4_ID` (optional,
+Secrets: none required. Optional: `INDEXNOW_KEY`, `CF_BEACON_TOKEN`,
+`CENSUS_API_KEY` (optional). The food access file needs no secret. Variables: `EBT_STATES` (`all`, set), `GA4_ID` (set to `G-FTBNMV7NS1` (optional,
 `G-XXXX`; turns on GA4 cookie-free and the Report button). Census needs a free key (the API now answers
 `missing_key` without one); the line is left out without it.
 
@@ -226,7 +229,9 @@ and make sure `site.test.mjs` still passes (one H1; list pages need the count H1
 - The feed spells some cities two ways and some Virginia cities without "City": see Cleaning rules.
 - CSS: a background list needs one `background-repeat`/`background-size` value per layer, or the list repeats
   and gradients tile into visible blocks.
-- Cloudflare `_headers`: `/*` sets `X-Frame-Options: DENY`; `/embed/*` detaches it with `! X-Frame-Options`.
+- `dist/_headers` is Cloudflare Pages syntax and **GitHub Pages ignores it**. Security headers (`X-Frame-Options:
+  DENY` except `/embed/*`, nosniff, Referrer-Policy, Permissions-Policy) must come from Cloudflare Transform Rules
+  (Rules > Transform Rules > Modify Response Header) on the proxied domain. GitHub Pages sets `max-age=600` on all files.
 - `site.test.mjs` reads every `/data/**/*.json` store file; new index files (`places.json`, `counties.json`,
   `zip/`) must be excluded there.
 - `safety.mjs` allows exactly one input (`#q`). A new input anywhere fails the build: that is on purpose.
