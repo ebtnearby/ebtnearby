@@ -871,6 +871,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `promo_open`, `promo_click` | `site.js` (last block), the sister-site side tab | `site` (`priceprint`), `placement` (`sidetab`); open: `via` (`tap`, `hover`, `focus`; the automatic peek sends nothing); click: `seconds` since it opened |
 | `distance_sort` | `near.js`, the Sort by distance button | `on` (yes/no), `where` (`page`, `search`, `my_stores`). Never a distance or the location |
 | `text_size` | `site.js` (last block), Text size in the header or the menu sheet | `size` (`normal`, `large`, `extra_large`) |
+| `deposit_pick` | `deposit.js`, a pick in "Find my day" on `/<state>/deposit-dates/` that gives a day | `key_kind` (`digit`, `digits2`, `letter`, `month-half`). Never the digit, letter, month, the day or the days until it |
 | `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `county` (`<st>/<county-slug>` when given), `results` (-1 when the list failed), `zip_given`, `parent_host`, `via` (`script` through embed.js, `iframe` pasted by hand); click: `link` (`see_all`, `logo`), `parent_host`, `via` |
 
 ## Share cards (Open Graph / Twitter, since 2026-12-22, owner approved; look from the owner's design "Share card · county (1200x630)")
@@ -1000,8 +1001,6 @@ of 34 MB). The per-state `feed.xml` files (one each, small) stay with the pages.
   `data.ebtnearby.com/d*` (sets never change once published) with Edge TTL 1 month and Browser TTL 1 day is safe;
   leave `/og/` (the `?v=` changes) and `/release.txt` (the workflow polls it, with a `?t=` buster) at the default.
   `_headers` is ignored by GitHub Pages on both sites.
-| `deposit_pick` | `deposit.js`, a pick in "Find my day" on `/<state>/deposit-dates/` that gives a day | `key_kind` (`digit`, `digits2`, `letter`, `month-half`). Never the digit, letter, month, the day or the days until it |
-| `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `results` (-1 when the list failed), `zip_given`, `parent_host`; click: `link` (`see_all`, `logo`), `parent_host` |
 
 ## Context data repository (owner 2026-12-22): `ebtnearby/ebtnearby-data`
 Slow-changing context data is pulled and rolled up to counties in the public repo **ebtnearby/ebtnearby-data**
