@@ -43,7 +43,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    `serve.mjs`, see "Data site"; never commit it). Read its `data site ...` line too. The
    build runs `safety.mjs` and `checkBar()` on every page and fails on a broken rule. Read its `plan:`, `cut:`,
    `pages by kind:` and `built ... pages, ... files` lines; report changes to them.
-2. `node scripts/test.mjs`: every test passes (TESTCOUNT on 2026-12-22).
+2. `node scripts/test.mjs`: every test passes (106 on 2026-12-23).
 3. Build once more **with GA4 off** (`DATA_BASE=http://localhost:8766/ node scripts/build.mjs --offline --states all`, no `GA4_ID`) and run
    `node scripts/test.mjs` again: no page may load `ga.js` or talk to Google, and everything else must still work.
 4. Browser checks (Playwright is not in the repo; a scratch `playwright-core` with the installed Chrome works):
@@ -58,7 +58,9 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 5. Look at the pages you touched at **375 px and 1440 px, light and dark** (`node scripts/serve.mjs <port>`):
    no sideways scroll, nothing under the tab bar (phones) or the sticky search bar (computers), banner not over
    the search.
-6. **Page weight**, first visit, gzip -9 of the HTML plus every script and stylesheet it loads, GA4 on: WEIGHTLINE
+6. **Page weight**, first visit, gzip -9 of the HTML plus every script and stylesheet it loads, GA4 on, measured
+   2026-12-23 on `data-split`: home 57.5 KB, Fulton County 52.4 KB, Atlanta 56.0 KB, 404 53.3 KB; of that site.css
+   16.1, site.js 20.7, ga.js 7.3.
    A change that adds more than 1 KB gz to every page says so and why. Recorded additions (2026-12-22): the state
    map 0.9 KB to every page and 1.8 KB to the home HTML; client features (distance, badges, text size) about 2.2 KB
    (site.js +1.2, site.css +0.7, HTML +0.25); the incentive badge and chip 0.9 KB (site.js +0.67, site.css +0.24); map apps about 2.4 KB (site.js +2.1); chain pages site.css +0.9.
