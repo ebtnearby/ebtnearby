@@ -80,7 +80,8 @@ The layer info (`.../FeatureServer/0?f=json`) has `editingInfo.dataLastEditDate`
 States in the data: 50 + DC + GU + VI (53). Puerto Rico is not in it (it runs NAP, not SNAP).
 
 ## Weekly pipeline (`scripts/build.mjs`)
-0. **Skip check** (`--if-changed`, used by the workflow): one call reads `dataLastEditDate`. If unchanged since the
+0. **Skip check** (`--if-changed`, used by the Monday scheduled run only; a run by hand always pulls, builds and deploys,
+   so code changes ship with Actions > Weekly build > Run workflow): one call reads `dataLastEditDate`. If unchanged since the
    last pull, the same states, and the last pull is under 28 days old: exit 0 with `skip=true` (no pull, no deploy,
    no IndexNow). A full run still happens every 28 days so the "last 30 days" pages move on. If the date call
    fails, do a full pull.
