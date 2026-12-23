@@ -56,6 +56,12 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [ ] Store mix bar chart on county pages (counts only; never call it a score).
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.
 - [ ] Watch the chain table: add chains that reach 50+ locations (count unmatched name stems).
+- [x] **Choose a map app for directions** (owner 2026-12-22, "can we give people option on how to open the map
+      instead of just google"), done 2026-12-22 on branch `map-apps`: chooser on the first tap (Google, Apple, Waze,
+      OpenStreetMap; Apple first on Apple devices), remembered in `ebtn-maps`, Change in the pop-up, menu and My
+      stores; Google stays the no-JS link; `directions_click` gets `app`, new `map_app_choose`. See CLAUDE.md
+      "Directions: choose a map app".
+  - [ ] GA4 custom definitions: dimension `app`, dimension `remembered`.
 - [x] Sticky search bar for computers and tablets (owner 2026-12-22), done 2026-12-22: bottom bar with the same
       search form, near me, a store-type picker on list pages and a "/" shortcut; hides while the cookie banner is
       open; events through `window.track`. See CLAUDE.md Client.
