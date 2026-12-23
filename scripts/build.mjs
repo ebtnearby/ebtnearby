@@ -233,6 +233,8 @@ const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/js/ga.js
 // Maps: loaded only when a visitor opens a map (site.js imports map.js, which loads Leaflet). Tile settings from config.
 assetFiles.push('assets/js/map.js', 'assets/css/map.css', 'assets/vendor/leaflet/leaflet.js', 'assets/vendor/leaflet/leaflet.css', 'assets/vendor/leaflet/LICENSE');
 const assetV = crypto.createHash('sha1').update(assetFiles.map((f) => fs.readFileSync(path.join(ROOT, f))).join('') + JSON.stringify(MAP)).digest('hex').slice(0, 10);
+// The version shown as the header watermark and in the footer: build day plus the asset hash, so a stale copy is easy to spot.
+const APP_VERSION = `${TODAY.replaceAll('-', '.')}.${assetV.slice(0, 4)}`;
 const assetBody = (f) => (f === 'assets/js/map.js' ? fs.readFileSync(path.join(ROOT, f), 'utf8').replace('__MAP_CONFIG__', JSON.stringify(MAP)) : fs.readFileSync(path.join(ROOT, f)));
 for (const f of assetFiles) if (f !== 'assets/sw.js') write(f, assetBody(f));
 // PWA: service worker at the root (so it covers every page) and the web app manifest.
@@ -256,7 +258,7 @@ const ga4 = process.env.GA4_ID || '';
 if (ga4 && !/^G-[A-Z0-9]{4,20}$/.test(ga4)) throw new Error('GA4_ID must look like G-XXXXXXX');
 for (const p of pages) {
   const hash = crypto.createHash('sha1').update(`${p.title}\n${p.description}\n${JSON.stringify(p.hero || {})}\n${p.main}\n${p.aside || ''}\n${p.after || ''}`).digest('hex').slice(0, 16);
-  const html = layout({ ...p, assetV, beacon, ga4 }).replaceAll(PULLED, PULLED_TEXT);
+  const html = layout({ ...p, assetV, beacon, ga4, appVersion: APP_VERSION }).replaceAll(PULLED, PULLED_TEXT);
   checkPage(p.path, html, { ga4 });
   write(p.path.endsWith('/') ? `${p.path}index.html` : p.path, html);
   if (p.noindex) continue;

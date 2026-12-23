@@ -590,3 +590,13 @@ body.consent-open { padding-bottom: 180px; }
   .tabbar a[aria-current="page"]::before { content: ""; position: absolute; top: -6px; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--tint); }
 }
 @media (max-width: 640px) and (prefers-reduced-motion: reduce) { .tabbar a > svg, .tabbar .tab > svg { transition: none; } }
+
+/* Version watermark in the header (owner 2026-12-22): big, faint, gold, behind the logo and links; shows which build you are looking at. */
+.bar1 { position: relative; isolation: isolate; }
+.site-head { overflow: hidden; }
+.ver { position: absolute; z-index: -1; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-3deg); white-space: nowrap; pointer-events: none; user-select: none;
+  font-weight: 900; font-size: clamp(2rem, 6vw, 4.2rem); letter-spacing: .04em; line-height: 1; font-variant-numeric: tabular-nums;
+  background: linear-gradient(100deg, var(--gold) 0%, #fff3c4 45%, var(--gold) 70%, #d99a1e 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1px rgba(245, 196, 67, .35); opacity: .16; }
+@media (max-width: 640px) { .ver { font-size: clamp(1.6rem, 9vw, 2.6rem); left: 58%; opacity: .14; } }
+@media print { .ver { display: none; } }

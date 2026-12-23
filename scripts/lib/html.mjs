@@ -239,7 +239,7 @@ function searchForm(home) {
  * the page first (honest lastmod), then fills in the date.
  */
 export function layout({ title, description, path, hero, main, aside = '', after = '', schema = [], noindex = false,
-  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '' }) {
+  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '', appVersion = '' }) {
   if (!hero) ({ hero, main, after } = liftHero(main, after));
   const canonical = SITE.origin + path;
   const ld = schema.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('');
@@ -278,6 +278,7 @@ ${ld}
 <a class="skip" href="#main">Skip to the list</a>
 <header class="site-head">
   <div class="wrap bar1">
+    ${appVersion ? `<span class="ver" aria-hidden="true">v${appVersion}</span>` : ''}
     <a class="logo" href="/" aria-label="EBTNearby home"><span class="mark">${I.pin}</span>EBT<span>Nearby</span></a>
     <nav aria-label="Main"><a href="/#states">States</a><a href="/chains/">Chains</a><a href="/my-stores/">My stores</a><a href="/about/">About</a></nav>
     <button type="button" class="menu-btn" aria-label="Menu" hidden>${I.menu}</button>
