@@ -587,7 +587,7 @@ const TILE_MAP = [
 ];
 const KIND_ICON = {
   '': '<path d="M4 9h16l-1-5H5zM5 9v11h14V9M10 20v-6h4v6"/>',
-  SM: '<path d="M3 4h2l2.4 11h10.2L20 8H6.3M9 20h.01M17 20h.01"/>',
+  SM: '<path d="M3 4h2l2.4 11h10.2L20 8H6.3"/><circle cx="9.5" cy="19.5" r="1.3" fill="currentColor"/><circle cx="16.5" cy="19.5" r="1.3" fill="currentColor"/>',
   SS: '<path d="M4 10h16l-2 10H6zM8 10l4-6 4 6M9 14v3M12 14v3M15 14v3"/>',
   GR: '<path d="M8 3h8v3H8zM7 6h10l-1 15H8zM9 11h6"/>',
   FM: '<path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7"/>',
@@ -595,7 +595,7 @@ const KIND_ICON = {
   CV: '<path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l3 2"/>',
   RM: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 3-3 7h3v11"/>',
 };
-const kindIcon = (k) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${KIND_ICON[k]}</svg>`;
+const kindIcon = (k) => `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${KIND_ICON[k]}</svg>`;
 const KINDS = [['', 'Everything', 'Everything'], ['SM', 'Supermarkets', 'Supermarkets'], ['SS', 'Super stores', 'Super stores'], ['GR', 'Grocery stores', 'Grocery stores'],
   ['FM', 'Farmers markets and farms', 'Farmers markets'], ['SP', 'Specialty stores', 'Specialty stores'], ['CV', 'Convenience stores', 'Convenience'], ['RM', 'Restaurant Meals Program', 'Restaurants (RMP)']];
 
@@ -670,8 +670,8 @@ export function homePage(states, ctx) {
   const chainRow = (c) => `<li><a href="${esc(c.url)}"><span>${esc(c.name)}</span><b>${num(c.stores.length)}</b></a></li>`;
   const main = `<div id="my-stores-home"></div>
 <section class="kinds-sec">
-<div class="sec-head"><h2>Browse by kind of store, then by state</h2><p class="steps-note">1. pick a kind · 2. tap a state</p></div>
-<div class="kinds" role="group" aria-label="Kind of store">${KINDS.map(([k, label, short]) => `<button type="button" class="kind" data-kind="${k}" aria-pressed="${k === ''}">${kindIcon(k)}<b><span class="lg">${esc(label)}</span><span class="sm">${esc(short)}</span></b><small>${num(k ? counts.get(k) || 0 : total)}<span class="lg"> nationwide</span></small></button>`).join('')}</div>
+<div class="sec-head"><h2><span class="lg">Browse by kind of store, then by state</span><span class="sm">Pick a kind of store</span></h2><p class="steps-note">1. pick a kind · 2. tap a state</p></div>
+<div class="kinds" role="group" aria-label="Kind of store">${KINDS.map(([k, label, short]) => `<button type="button" class="kind" data-kind="${k}" aria-pressed="${k === ''}">${kindIcon(k)}<b><span class="lg">${esc(label)}</span><span class="sm">${esc(short)}</span></b><small>${num(k ? counts.get(k) || 0 : total)}<span class="vh"> nationwide</span></small></button>`).join('')}</div>
 <div class="mapbox" id="states">
   <div class="map-side">
     <p class="kicker"><span class="lg">Now showing</span><span class="sm">Then tap a state</span></p>
