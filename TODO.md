@@ -7,6 +7,8 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   merged and wired together, visitor wording "updated when USDA updates its list", banner on every first visit.
   Waiting for the owner's review and go before it is pushed to `main`. The feature branches are superseded by it.
 - `priceprint-tab` (2026-12-22): the PricePrint side tab, built on top of `integrate`. Waiting for review.
+- `food-access-2` (2026-12-22, from `main`): food access section on county and state pages and `/food-deserts/`.
+  Needs `ebtnearby-data` branch `food-access-2` merged and published (`force=true`) first. Waiting for review.
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
@@ -56,6 +58,14 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
       county pages show the 2019 supermarket figure. See CLAUDE.md "Context data repository".
   - [ ] Consider moving the Census SNAP-household pull there too, so all yearly context data lives in one place.
   - [ ] Consider the 2025 SNAP-store figure (`sram`) for Connecticut planning regions, which have no 2019 figure.
+      (Since 2026-12-22 they do get the 2025 no-car, SNAP household and tract lines in "Food access".)
+- [x] **Food access, part 2** (branch `food-access-2`, 2026-12-22, waiting for review): "Food access in <place>"
+      section on county and state pages (no-car households and SNAP households far from a SNAP store, low income and
+      low access tracts on both maps) and the national explainer `/food-deserts/`. Needs `ebtnearby-data` branch
+      `food-access-2` published first (run its workflow with `force=true`: the ERS zips did not change, so the
+      normal run would not publish the new fields). See CLAUDE.md "Context data repository".
+  - [ ] Counties under `COUNTY_MIN` (245) have no page, so no food access lines; decide whether the state page
+        section should name them.
 - [ ] QR code on printed lists (needs a small QR encoder; the page address prints as text today).
 - [ ] Store mix bar chart on county pages (counts only; never call it a score).
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.

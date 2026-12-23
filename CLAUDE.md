@@ -41,7 +41,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 1. `GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs --offline --states all` (needs `.cache/raw/`, see Local). The
    build runs `safety.mjs` and `checkBar()` on every page and fails on a broken rule. Read its `plan:`, `cut:`,
    `pages by kind:` and `built ... pages, ... files` lines; report changes to them.
-2. `node scripts/test.mjs`: every test passes (64 on 2026-12-22).
+2. `node scripts/test.mjs`: every test passes (71 on 2026-12-22).
 3. Build once more **with GA4 off** (`node scripts/build.mjs --offline --states all`, no `GA4_ID`) and run
    `node scripts/test.mjs` again: no page may load `ga.js` or talk to Google, and everything else must still work.
 4. Browser checks (Playwright is not in the repo; a scratch `playwright-core` with the installed Chrome works):
@@ -131,7 +131,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/pages.mjs` | Every page type |
 | `scripts/lib/chains.mjs` | Chain alias table for "Does ___ take EBT?" pages |
 | `scripts/lib/census.mjs` | SNAP household share (ACS S2201); `normPlace`, `findCounty` (county matching) |
-| `scripts/lib/foodaccess.mjs` | Food access line from `ebtnearby-data` (`food-access.json`) |
+| `scripts/lib/foodaccess.mjs` | Food access lines from `ebtnearby-data` (`food-access.json`): supermarket share, no-car and SNAP household counts, low income and low access tracts; `roundCount`, `COUNT_FLOOR` |
 | `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` |
 | `scripts/lib/promo.mjs` | Sister-site side tab: `PROMO_SITES` (PricePrint today), `PROMO_UTM`, `promoTab()` (tab + drawer template) |
 | `scripts/lib/notfound.mjs` | The smart 404 page and its indexes (`/nf/`), made from the final page list |
@@ -236,6 +236,7 @@ the next real change, since nothing is saved without a deploy); one state change
 | `/<state>/new-snap-retailers/`, `/<state>/stopped-accepting-snap/`, national | Last 30 days; a state page only with 5+ stores, smaller states are a section `#st-<state>` of the national page; the national page is noindex when empty |
 | `/<state>/feed.xml` | RSS: new and closed stores |
 | `/does-<chain>-take-ebt/`, `/chains/` | Chain pages (106 chains with 50+ locations) |
+| `/food-deserts/` | National explainer of USDA's food access measures (LRAM vs SRAM, distances, the no-car measure), nationwide figures and a by-state table linking each state's `#food-access`. Built only when the food access file has the household counts |
 | `/ebt-card-safety/`, `/partners/`, `/about/`, `/my-stores/` (noindex), `/404.html`, `/embed/` (noindex) | |
 - City slugs never take a reserved slug (type slugs, `snap-incentives`, ...) or a county slug: they get `-city`.
 - **Light pages** (owner 2026-12-22, "break them down by town ... to make them light"): `PAGE_LIST_MAX = 300`
@@ -567,7 +568,35 @@ the line is left out, the build never fails.
 - **County pages** show the 2019 supermarket figure (`lram`): "About 30% of people in Fulton County (about 1 in
   3) live far from a supermarket or large grocery store: more than 1 mile away in a town, or more than 10 miles in
   the country. Source: USDA Food Access Research Atlas, 2019." The file also has the 2025 SNAP-store figure
-  (`sram`), not shown: it counts convenience and dollar stores as access.
+  (`sram`), not shown as a share: it counts convenience and dollar stores as access, which understates the problem.
+- **"Food access in <place>" section** (`#food-access`, since 2026-12-22) at the end of county pages (after the
+  store list) and state pages, one line per figure, each ending "Source: USDA Food Access Research Atlas, <map>,
+  <year>.", then one note defining low income and low access ("the measure often called a food desert"), saying
+  the figures are for areas of the county or state, never a store, and linking `/food-deserts/`. Lines, in order
+  (`accessLines` in foodaccess.mjs; field names from the data repo README):
+  1. State pages only: the state's supermarket share, same wording as the county line (`lramLine`).
+  2. No car (`sramHunvHalf`, ERS `SD_SRAM_lahunvhalf`, 2025 SRAM): "In Fulton County, about 11,000 households have
+     no car and live more than half a mile from a store that takes SNAP (about 1 in 4 households there without a
+     car)." The share is shown when the place has 100+ households without a car and it is 1 in 20 or more
+     ("most" when 80%+). SRAM is used because it has the vehicle columns and counts the stores this site lists.
+  3. SNAP households far (`sramSnapFar`: `SD_SRAM_lasnap1` in urban tracts, `SD_SRAM_lasnap10` in rural ones):
+     "about 3,800 households that get SNAP live far from a store that takes SNAP: more than 1 mile away in a town,
+     or more than 10 miles in the country."
+  4. Low income and low access tracts, both maps (`lramLila`/`lramTracts`, `sramLila`/`sramTracts`, ERS
+     `LILATracts_1And10`): "44 of the 202 census tracts in Fulton County meet USDA's low income and low access
+     measure for supermarkets and large grocery stores. About 210,000 people live in them." Never "X County is a
+     food desert": USDA flags tracts, not counties. 0, 1 and 2 tracts have their own wording.
+  Rounding (`roundCount`): tens under 1,000, hundreds under 10,000, then two significant figures, "2.5 million".
+  **Floor:** a household count under `COUNT_FLOOR` (25) is left out, as are 0 and missing (tract counts are ACS
+  estimates with wide margins; 165 counties under 25 for no car, 1,240 for SNAP far). A file without the counts
+  (older release) gives no lines and no `/food-deserts/` page. 2026-12-22: 2,886 of 2,891 county pages have the
+  section (not: Skagway-Hoonah-Angoon, Guam, Virgin Islands), 2,851 the no-car line, 1,844 the SNAP line. Counties
+  under `COUNTY_MIN` have no page and so no food access lines (the state page lists only their stores).
+- **`/food-deserts/`** (`foodDesertsPage`, page_type `food_deserts`, linked from the footer, the about page and
+  every `#food-access` section): the only food desert page. No page per county (they would be near-identical:
+  thin pages). Phones show the state table as one card per state (CSS, no sideways scroll).
+- **Refresh:** the data repo checks ERS on January 15 and July 15 and publishes only when the zips change; this
+  build re-reads the file every 30 days. The ERS data is public domain (CC0).
 - **County matching** (`findCounty` in census.mjs, used for the Census line too): exact key, then a loose key for
   the feed's spellings (Du Page, Miami Dade, Sainte Genevieve, Muhlenburg, "Nw Hills County"...), then without the
   ending when unique in the state; "city" is never dropped (Virginia). 3,118 of 3,135 counties get the line; not

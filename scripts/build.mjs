@@ -140,7 +140,7 @@ pruneChanges(STATE_DIR, TODAY);
 const recent = recentChanges(STATE_DIR, TODAY);
 
 // ------------------------------------------------------------------ 4. model + file budget
-const staticFiles = 23 + 130; // + /my-stores/, chain pages and the chains index (about 110 today) // assets, robots, sitemap, _headers, places.json, key file and root pages
+const staticFiles = 24 + 130; // + /food-deserts/, /my-stores/, chain pages and the chains index (about 110 today) // assets, robots, sitemap, _headers, places.json, key file and root pages
 function plan(cityMin) {
   const states = CODES.map((c) => buildState(c, cleaned.get(c), cityMin));
   for (const s of states) {
@@ -198,6 +198,8 @@ const pages = [];
 pages.push(P.homePage(states, ctx), P.aboutPage(), P.incentivesNational(states, ctx));
 pages.push(P.changesNational('added', states, ctx), P.changesNational('removed', states, ctx));
 pages.push(P.chainsIndex(chains), P.myStoresPage(), P.cardSafetyPage(), P.partnersPage());
+const foodDeserts = P.foodDesertsPage(states, ctx); // null without the food access file
+if (foodDeserts) pages.push(foodDeserts);
 for (const c of chains) pages.push(P.chainPage(c, ctx));
 for (const st of states) {
   const sctx = { ...ctx, firstPull: noHistory.has(st.code) };
