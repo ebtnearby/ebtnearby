@@ -41,12 +41,13 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 1. `GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs --offline --states all` (needs `.cache/raw/`, see Local). The
    build runs `safety.mjs` and `checkBar()` on every page and fails on a broken rule. Read its `plan:`, `cut:`,
    `pages by kind:` and `built ... pages, ... files` lines; report changes to them.
-2. `node scripts/test.mjs`: every test passes (64 on 2026-12-22).
+2. `node scripts/test.mjs`: every test passes (72 on 2026-12-22).
 3. Build once more **with GA4 off** (`node scripts/build.mjs --offline --states all`, no `GA4_ID`) and run
    `node scripts/test.mjs` again: no page may load `ga.js` or talk to Google, and everything else must still work.
 4. Browser checks (Playwright is not in the repo; a scratch `playwright-core` with the installed Chrome works):
-   `PLAYWRIGHT=<path>/playwright-core node scripts/tests/map.browser.mjs` and
-   `node scripts/tests/site.browser.mjs` (same variable; needs the GA4-on build). Both answer tiles and GA hits
+   `PLAYWRIGHT=<path>/playwright-core node scripts/tests/map.browser.mjs`,
+   `node scripts/tests/site.browser.mjs` (same variable; needs the GA4-on build) and
+   `node scripts/tests/embed.browser.mjs` (partner widget). Both answer tiles and GA hits
    locally. In any other browser check, route `google-analytics.com` and `tile.openstreetmap.org` yourself.
 5. Look at the pages you touched at **375 px and 1440 px, light and dark** (`node scripts/serve.mjs <port>`):
    no sideways scroll, nothing under the tab bar (phones) or the sticky search bar (computers), banner not over
@@ -55,6 +56,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    on): home 42.0 KB, Fulton County 38.7 KB, Atlanta 42.3 KB, 404 47.1 KB (HTML 5.4 + its own JS 9.5). Of that,
    site.css 10.3, site.js 14.2, ga.js 7.0. A change that adds more than 1 KB gz to every page says so and why.
    Maps (Leaflet, map.js and map.css, about 52 KB gz) and the tiles never count: they load only on tap.
+   Share-card tags add about 0.12 KB gz to every page's HTML (2026-12-22); the card PNGs load only when shared.
 7. No dashes: `grep -rlE '—|–|&mdash;|&ndash;' dist --include=*.html` prints nothing.
 8. Update this file and TODO.md in the same commit.
 
@@ -132,7 +134,10 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/chains.mjs` | Chain alias table for "Does ___ take EBT?" pages |
 | `scripts/lib/census.mjs` | SNAP household share (ACS S2201); `normPlace`, `findCounty` (county matching) |
 | `scripts/lib/foodaccess.mjs` | Food access line from `ebtnearby-data` (`food-access.json`) |
-| `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` |
+| `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` (also `county`, `type`, `limit`, `theme`; search field; reports its height to embed.js) |
+| `assets/js/embed.js` | Partner widget, written to `/embed.js`: inserts the embed box in an iframe sized to its content, plus "Powered by EBTNearby" (see "Partner widget") |
+| `scripts/lib/og.mjs`, `scripts/lib/png.mjs` | Share cards: one 1200x630 PNG per page under `/og/`, drawn in worker threads in plain Node (see "Share cards"); minimal PNG encoder/decoder |
+| `scripts/og-assets.mjs`, `scripts/og/` | Dev only (needs Playwright): renders the cards' bases and glyph atlas with Chrome into `scripts/og/` (committed, with Bricolage Grotesque and its OFL licence). The build only reads them |
 | `scripts/lib/promo.mjs` | Sister-site side tab: `PROMO_SITES` (PricePrint today), `PROMO_UTM`, `promoTab()` (tab + drawer template) |
 | `scripts/lib/notfound.mjs` | The smart 404 page and its indexes (`/nf/`), made from the final page list |
 | `scripts/lib/analytics.mjs` | Build side of analytics: `withKinds` (page_type per page function), `pageContext`, `gaHead`, `cookieLink`, the embed's `embedSender` |
@@ -140,7 +145,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>` |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
-| `scripts/tests/map.browser.mjs`, `site.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
+| `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `embed.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
 | `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; second to last block: the sticky search bar; last block: the sister-site side tab) |
 | `assets/js/ga.js` | GA4 sender, cookie banner, site-wide events (only when `GA4_ID` is set) |
 | `assets/js/map.js`, `assets/css/map.css`, `assets/vendor/leaflet/` | Maps, imported by site.js only on tap; self-hosted Leaflet 1.9.4 (BSD-2, `LICENSE` beside it) |
@@ -237,12 +242,16 @@ the next real change, since nothing is saved without a deploy); one state change
 | `/<state>/feed.xml` | RSS: new and closed stores |
 | `/does-<chain>-take-ebt/`, `/chains/` | Chain pages (106 chains with 50+ locations) |
 | `/ebt-card-safety/`, `/partners/`, `/about/`, `/my-stores/` (noindex), `/404.html`, `/embed/` (noindex) | |
+| `/og/<page path>.png` (`/og/home.png`, `/og/georgia/fulton-county.png`) | Share card of each page (not pages; not in the sitemap) |
+| `/embed.js` | Partner widget script |
 - City slugs never take a reserved slug (type slugs, `snap-incentives`, ...) or a county slug: they get `-city`.
 - **Light pages** (owner 2026-12-22, "break them down by town ... to make them light"): `PAGE_LIST_MAX = 300`
   for counties, cities and type pages. Largest page about 373 KB raw (Cook County, 41 KB gzipped).
 - **File budget:** `FILE_LIMIT = 19000` planned; the build raises the city minimum above `CITY_PAGE_MIN` if needed
   and fails over 20,000 on disk (a leftover of the Cloudflare plan; GitHub Pages has no file cap, size is what
-  counts). 2026-12-22 (integrated build): 7,889 pages, 11,281 files, 552 MB.
+  counts). 2026-12-22 (integrated build): 7,889 pages, 11,281 files, 552 MB. Share cards (`dist/og/`, 7,889 files,
+  about 140 MB) are counted apart, by the build and by `site.test.mjs`: they must never make the planner cut city
+  pages. With them: about 19,170 files, 725 MB.
 - Lists are ordered **real groceries first**: Supermarket, Grocery, Super store, Farmers market, Specialty,
   Restaurant Meals Program, Convenience, Other; then by name.
 - Nearby: counties near a county, towns near a county/city/ZIP, ZIP codes near a ZIP (centroids of stores).
@@ -508,7 +517,7 @@ Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
   `map` inside a map box), `window.ebtnNear(el)` whether it is in a near-me area.
 - **Embed box** (`/embed/`, inside partner pages): its own tiny inline sender (`embedSender`): no cookie, a client
   id in the frame's own localStorage, never in the EEA/UK/CH time zones (no banner in a partner's page), never for
-  bots.
+  bots, never for our own `/partners/` preview (parent host is ebtnearby.com). `/embed.js` itself sends nothing.
 - **Optional Cloudflare Web Analytics** (`CF_BEACON_TOKEN`) is the only outside script `safety.mjs` allows
   (cookie-free). Not set today.
 - **Guards**: `checkAnalytics` in safety.mjs fails the build when a page mentions `googletagmanager.com`,
@@ -553,7 +562,75 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `not_found_view`, `not_found_click` | `notfound.js`, the 404 page | view: `missing_path` (no query or hash; emails and 6+ digit runs masked), `guess_st`, `guess_kind` (first guess's kind or `none`), `suggestions`; click: `position`, `link_kind`, `link_path`, `missing_path` |
 | `map_open`, `map_pin_click` | `map.js` (through site.js `mapApi.track`) | open: `where` (`county`, `city`, `zip`, `store`), `stores` (points on the map); pin: `type` (store type code). Never the visitor's position; stores in the map's "Stores near me" list are near-me (ga.js `nearArea`) |
 | `promo_open`, `promo_click` | `site.js` (last block), the sister-site side tab | `site` (`priceprint`), `placement` (`sidetab`); open: `via` (`tap`, `hover`, `focus`; the automatic peek sends nothing); click: `seconds` since it opened |
-| `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `results` (-1 when the list failed), `zip_given`, `parent_host`; click: `link` (`see_all`, `logo`), `parent_host` |
+| `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `county` (`<st>/<county-slug>` when given), `results` (-1 when the list failed), `zip_given`, `parent_host`, `via` (`script` through embed.js, `iframe` pasted by hand); click: `link` (`see_all`, `logo`), `parent_host`, `via` |
+
+## Share cards (Open Graph / Twitter, since 2026-12-22, owner approved; look from the owner's design "Share card · county (1200x630)")
+- **What:** every page (not `/embed/`) has its own 1200x630 PNG at `/og/<path>.png` and in its head `og:image`
+  (with `?v=<hash of the card>`, so Facebook, X, iMessage refetch a card whose words changed), `og:image:type`,
+  `og:image:width` 1200, `og:image:height` 630, `og:image:alt` (the card's words, the date, the disclaimer),
+  `og:site_name`, `twitter:card` `summary_large_image`, `twitter:image:alt`. Written by `layout()` from `p.share`.
+- **Look** (owner design): brand green with a faint dot grid, the logo (gold pin circle, "EBT" cream, "Nearby"
+  gold), a huge gold count with "stores take EBT in <Place>, <ST>" in big cream bold beside it (above it when the
+  number is wide), "ebtnearby.com · USDA data, <Mon D, YYYY>" at the bottom, and the disclaimer small at the
+  bottom right (the owner spec wants it on every card; the design had no place for it). On the right a dashed
+  map frame: the biggest towns (at most 6) as gold pins with their store counts (1.9k, 30k over 999) and names,
+  placed by the mean of their stores' own coordinates, north up, pushed apart just enough to read, and an N
+  arrow. No roads or rivers (nothing invented). A pin whose name cannot be placed is left out (a pin without a
+  name would be misread). Map pins (`mapPins` in og.mjs): towns on state, county, type and incentive pages; ZIP
+  codes on city pages; states on chain pages and home. ZIP pages, new/stopped, help pages and the 404 get the
+  card without the map. Pages with no number (about, partners, card safety, My stores, 404) show their H1 and
+  "A free, independent guide to stores that take EBT".
+- **Wording** comes from the page's own H1 (`cardText`): "581 stores take EBT in Fulton County, GA"; chains
+  "21,206 / Dollar General locations take EBT" (count from the title); home "246,590 / stores take EBT
+  nationwide". A page can set `card: { num, text }` to override. No dashes.
+- **How it is drawn (option chosen 2026-12-22):** plain Node, no npm package, no browser in the build. Chrome
+  rendered, once, the two bases (with and without the map frame) and every glyph of Bricolage Grotesque (SIL OFL)
+  at the card's sizes with advances and kerning per size (`scripts/og-assets.mjs`, dev only, output committed in
+  `scripts/og/`: 7 KB + 6 KB bases, 232 KB atlas, 196 KB metrics). The build blends glyph masks and anti-aliased
+  pin circles onto a base in 16 coverage steps, keeps it a palette PNG (1 byte a pixel) and deflates at level 6
+  (level 9 was 9x slower for 10% less). Worker threads (cores minus one, at most 8).
+- **Measured 2026-12-22 (all 53 places, 7,889 pages):** 7,889 cards, 6,447 with a map; 140 MB (median 18.6 KB,
+  largest 27 KB, smallest 12 KB); build 17 s before, about 40 s after on an 8-core Mac (cards 11 s wall, 65 CPU
+  seconds: on the 4-core runner about 22 s more). dist 566 MB -> 725 MB, under the 950 MB stop. Options
+  measured and not taken: home, states, chains and help pages only (169 cards, 3.6 MB; per-page numbers were the
+  point); Chrome in the workflow (needs the browser on every run and a cache carried between runs, since dist is
+  rebuilt; slower, about 50 to 100 ms a card).
+- **Budget guard:** `OG_BUDGET_MB` (220) in og.mjs. Cards are drawn most important first (home, states, chains,
+  help; type, incentive, changes; counties; cities; ZIP areas); past the budget the rest share their state's card
+  and the build log says how many (`share cards: ... N share their state's card`). Raise it only with room under
+  950 MB. More pages (chain-in-state pages and the like) each add about 18 KB.
+- **Changing the look:** edit `og-assets.mjs` (bases, sizes, font) and `OG_*` in og.mjs, run
+  `PLAYWRIGHT=<path>/playwright-core node scripts/og-assets.mjs`, commit `scripts/og/`, rebuild and look at a few
+  cards (`dist/og/georgia/fulton-county.png`, `dist/og/home.png`, a chain, a ZIP area).
+- **Checks:** `og.test.mjs`: PNG round trip, card wording, a card is 1200x630 and under 100 KB with long names,
+  map pins (6 biggest, home farms out); with `dist/`: every page has the tags, its card exists, is 1200x630 and
+  under 100 KB.
+
+## Partner widget `/embed.js` (since 2026-12-22, owner approved)
+- **Paste:** `<script src="https://ebtnearby.com/embed.js" data-zip="30303" async></script>`; options
+  `data-county="georgia/fulton-county"` (or `ga/fulton-county`), `data-type` (code `SM` or slug `supermarkets`),
+  `data-limit` (1 to 50, default 15), `data-theme` (`light`, `dark`, `auto`). `/partners/` shows the code with a
+  copy button (inline script on that page only, shown only when the clipboard API exists), the options, a live
+  preview (5 stores) and the plain iframe code for sites that allow no scripts.
+- **Iframe, not shadow DOM (decided 2026-12-22):** the script only inserts our `/embed/` page in an iframe right
+  after its own tag and a "Powered by EBTNearby" line under it. The frame is our origin: it cannot read or change
+  the partner page, our CSS and theirs never meet, the partner's CSP needs only `frame-src`, and the store list
+  stays one code path (`embed.mjs`). Shadow DOM would put our code and fetches in their page for no SEO gain.
+- **Sizing and backlink:** the box posts `{ ebtn: 'size', id, h, url, place }` to its parent (ResizeObserver);
+  embed.js accepts it only from our origin and from that frame (`e.source`), sets the height (120 to 2400 px), and
+  points "Powered by EBTNearby" (a normal, followed link, in the partner's own page so it counts as a backlink) at
+  the county page that lists the ZIP (`url` must look like a site path). Before that it links the given county or
+  the home page. The line also carries "Not affiliated with USDA or any state agency."
+- **Box:** a search field (`#q`, no name, so `safety.mjs` allows it): 5 digits load that ZIP code, other text
+  filters the list by store or town. Bad or missing ZIP: "Type a 5-digit ZIP code above". Unknown ZIP: "No stores
+  in USDA's SNAP list". Several widgets on one page each get their own frame (`window.__ebtnEmbed` keeps one
+  message listener).
+- **Privacy:** embed.js sets no cookie, uses no storage and sends nothing; the box keeps its cookie-free count
+  (see "Analytics and consent"), not for our own preview. Size: 1.5 KB gz (budget 3 KB, tested).
+- **Checks:** `og.test.mjs` (size, no storage or sending, message origin and source checks), `analytics.test.mjs`
+  (the box page), `embed.browser.mjs` (three widgets on a fake partner page on another origin: ZIP, bad ZIP then
+  typed, county + type + limit + dark; frame fits its content; Powered by link; no cookies; no errors; the
+  partners page copy button and preview).
 
 ## Context data repository (owner 2026-12-22): `ebtnearby/ebtnearby-data`
 Slow-changing context data is pulled and rolled up to counties in the public repo **ebtnearby/ebtnearby-data**
@@ -639,5 +716,11 @@ schema and FAQ; every page the search form and the `#sbar` shell).
 - A new `track()`/`send()` event must get a row in "Analytics events" (`analytics.test.mjs` fails otherwise).
 - Never send a Google Maps URL or a store's distance from the visitor: directions links carry a store address or
   a farm's map point, and a near-me store pins down where the visitor is. `ga.js` drops maps URLs itself.
+- A test that serves a fake partner page from localhost must turn off Chrome's local network checks
+  (`--disable-features=LocalNetworkAccessChecks,...`, see `embed.browser.mjs`): two local origins are otherwise
+  refused. Real partners (public site to public site) never meet it.
+- `site.test.mjs`'s card-field check looks at form fields only: `<meta name="twitter:card">` is not one.
+- A share card's words come from the H1: a new page type with a count in its H1 gets a fitting card for free;
+  give it map pins in `mapPins` (og.mjs) if it lists stores of one place.
 - A browser check of a county or city must use a place that still has a page after the quality bar (Taliaferro
   County GA has none; Schley County GA, 5 stores, does).

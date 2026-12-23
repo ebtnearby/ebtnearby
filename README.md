@@ -27,10 +27,12 @@ states that changed and rebuilds the static files with Node.js. No server, no da
    program codes). "Farmers and Markets" records that look like home farms keep only city and county.
 5. JSON per county (`/data/<st>/<county>.json`), places index, ZIP shards.
 6. HTML pages, checked by `scripts/lib/safety.mjs` (disclaimer in header and footer, no card or PIN forms).
-7. Sitemap with honest lastmod (a page's date changes only when its content hash changes), IndexNow list.
-8. Quality bar (`scripts/lib/quality.mjs`): no thin pages. A place below its minimum gets no page; its stores
+7. Share cards: one PNG per page in `/og/` (scripts/lib/og.mjs, worker threads, no browser; the font and
+   bases were rendered once by `scripts/og-assets.mjs` and are committed in `scripts/og/`).
+8. Sitemap with honest lastmod (a page's date changes only when its content hash changes), IndexNow list.
+9. Quality bar (`scripts/lib/quality.mjs`): no thin pages. A place below its minimum gets no page; its stores
    are listed on the parent page. The build prints what each threshold cut.
-9. File budget: the city page minimum rises above 15 stores if the site would pass 19,000 files.
+10. File budget: the city page minimum rises above 15 stores if the site would pass 19,000 files (share cards not counted).
 
 The last run's state (snapshot, raw rows, fingerprints, page hashes) is never committed: it is `state.tar.gz`
 on the newest `state-*` GitHub Release.
@@ -52,6 +54,8 @@ on the newest `state-*` GitHub Release.
 | `/my-stores/` | Saved stores (on the phone only), marked when they leave USDA's list |
 | `/<state>/feed.xml` | RSS of new and closed stores |
 | `/<state>/<city>/<zip>/` | ZIP areas (10+ stores) of cities with 300+ stores (keeps pages light) |
+| `/partners/`, `/embed/`, `/embed.js` | For food banks: print, RSS, and the store box for other websites (`<script src="https://ebtnearby.com/embed.js" data-zip="30303" async></script>`) |
+| `/og/<page>.png` | Share card of every page (1200x630, the page's count and a small map of its towns), drawn in plain Node |
 
 No page per store: details open in a pop-up from the county JSON.
 

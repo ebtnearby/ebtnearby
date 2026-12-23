@@ -697,16 +697,35 @@ export function cardSafetyPage() {
 // ---------------------------------------------------------------- partners: print, embed, feeds
 export function partnersPage() {
   const crumbs = [['Home', '/'], ['For food banks and caseworkers', '/partners/']];
-  const code = `<iframe src="${SITE.origin}/embed/?zip=30303" title="Stores that take EBT near 30303" width="100%" height="460" style="border:0" loading="lazy"></iframe>
-<p><a href="${SITE.origin}/">Find stores that take EBT on EBTNearby</a></p>`;
+  const script = `<script src="${SITE.origin}/embed.js" data-zip="30303" async></script>`;
+  const frame = `<iframe src="${SITE.origin}/embed/?zip=30303" title="Stores that take EBT near 30303" width="100%" height="460" style="border:0" loading="lazy"></iframe>
+<p><a href="${SITE.origin}/georgia/fulton-county/">Stores that take EBT in Fulton County, GA, from EBTNearby</a></p>`;
+  const copy = (id, label) => `<button type="button" class="copy-btn" data-copy="${id}" hidden>${label}</button>`;
   const main = `${breadcrumbs(crumbs)}
 <h1>Free EBT store lists for food banks, churches and caseworkers</h1>
 <p class="lead">Use EBTNearby's lists of stores that accept SNAP EBT with the people you serve. Everything is free, needs no account, and is updated from public USDA data whenever USDA updates its list.</p>
 <h2>Print a one-page list</h2>
 <p>Open any county, city or ZIP code page and tap <strong>Print</strong> at the top. The printout shows each store's name, address and type, the date of the data, and the page address so people can find the full list later.</p>
-<h2>Add a store box to your website</h2>
-<p>Paste this code into your page and change <strong>30303</strong> to your ZIP code. The box lists the stores in that ZIP code, with supermarkets and grocery stores first.</p>
-<pre class="code"><code>${esc(code)}</code></pre>
+<h2 id="embed">Add a store box to your website</h2>
+<p>Paste this one line into your page where the box should go, and change <strong>30303</strong> to your ZIP code. The box lists the stores in that ZIP code, supermarkets and grocery stores first, and visitors can type another ZIP code or a store name. It fits its own height, works on phones, and needs no account or key.</p>
+<pre class="code" id="code-script"><code>${esc(script)}</code></pre>
+${copy('code-script', 'Copy the code')}
+<p>Options, added to the same tag:</p>
+<ul>
+<li><code>data-county="georgia/fulton-county"</code> lists a whole county instead of a ZIP code (copy the part of the county page's address after ebtnearby.com).</li>
+<li><code>data-type="supermarkets"</code> shows one kind of store: supermarkets, grocery-stores, super-stores, farmers-markets, specialty-stores, convenience-stores or restaurant-meals-program.</li>
+<li><code>data-limit="10"</code> sets how many stores show (1 to 50, 15 if left out).</li>
+<li><code>data-theme="dark"</code> for a dark page, or <code>auto</code> to follow the visitor's phone.</li>
+</ul>
+<p>The box runs in a frame on our site, so it cannot read or change your page and sets no cookies. It counts how often it is seen, without cookies, and never in Europe. Under it, a "Powered by EBTNearby" line links to the full list for your county.</p>
+<h3>Live preview</h3>
+<p>The box for 30303, shortened to 5 stores here with <code>data-limit="5"</code>:</p>
+<div class="embed-preview">${script.replace(SITE.origin, '').replace(' async', ' data-limit="5" async')}</div>
+<details><summary>No scripts allowed on your site? Use a plain frame</summary>
+<pre class="code" id="code-frame"><code>${esc(frame)}</code></pre>
+${copy('code-frame', 'Copy the frame code')}
+</details>
+<script>document.querySelectorAll('[data-copy]').forEach((b) => { if (!navigator.clipboard) return; b.hidden = false; b.addEventListener('click', () => navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy again'; }, 2000); }, () => {})); });</script>
 <h2>Follow new and closed stores</h2>
 <p>Each state has an RSS feed of stores that started or stopped taking SNAP, for example <a href="/georgia/feed.xml">Georgia's feed</a>. Add it to a feed reader to keep your handouts current.</p>
 <h2>Help people stay safe</h2>
