@@ -252,7 +252,7 @@ export function layout({ title, description, path, hero, main, aside = '', after
 <meta name="format-detection" content="telephone=no">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(canonical)}">`}
+${noindex ? '<meta name="robots" content="noindex,follow">' : `<link rel="canonical" href="${esc(canonical)}">`}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:type" content="website">

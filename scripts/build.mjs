@@ -24,6 +24,7 @@ import { cityKey } from './lib/model.mjs';
 import { loadCensus } from './lib/census.mjs';
 import { loadFoodAccess } from './lib/foodaccess.mjs';
 import { embedPage } from './lib/embed.mjs';
+import { notFoundPage, writeNotFound } from './lib/notfound.mjs';
 import {
   diffStores, guardDrop, loadMeta, loadPages, loadSnapshot, pruneChanges, recentChanges, saveChanges, saveMeta,
   savePages, saveSnapshot,
@@ -161,6 +162,8 @@ for (const st of states) {
   pages.push(P.changesPage('added', st, changes.get(st.code).added, sctx));
   pages.push(P.changesPage('removed', st, changes.get(st.code).removed, sctx));
 }
+// The smart 404 (lib/notfound.mjs) is made from the final page list, so its guesses point only at built pages.
+pages[pages.findIndex((p) => p.path === '/404.html')] = notFoundPage(pages, states, ROOT);
 const seen = new Set();
 for (const p of pages) {
   if (seen.has(p.path)) throw new Error(`Two pages want ${p.path}`);
@@ -235,6 +238,8 @@ write('data/places.json', JSON.stringify(places));
 // Small county index for "near me" on every page: [lat, lon, json, label, state, url].
 write('data/counties.json', JSON.stringify(places.c.filter((c) => c[4] != null).map(([label, st, url, , lat, lon, json]) => [lat, lon, json, label, st, url])));
 for (const [shard, m] of zipIndex) write(`data/zip/${shard}.json`, JSON.stringify(m));
+
+log(writeNotFound(write, pages, states, ROOT));
 
 // Embed box for partner sites (noindex, may be framed): /embed/?zip=30303
 { const html = embedPage(assetV); checkPage('/embed/', html); write('embed/index.html', html); }
