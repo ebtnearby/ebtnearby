@@ -8,7 +8,7 @@
 // Nothing personal is cached: no searches, no location. Build stamps VERSION.
 const VERSION = '__VERSION__';
 const SHELL = `ebtn-shell-${VERSION}`, PAGES = 'ebtn-pages', DATA = 'ebtn-data';
-const SHELL_FILES = ['/', '/manifest.webmanifest', '/assets/css/site.css?v=__VERSION__', '/assets/js/site.js?v=__VERSION__',
+const SHELL_FILES = ['/', '/manifest.webmanifest', '/assets/css/site.css?v=__VERSION__', '/assets/js/site.js?v=__VERSION__', '/assets/js/ga.js?v=__VERSION__',
   '/assets/icons/icon-192.png', '/assets/favicon.svg'];
 
 self.addEventListener('install', (e) => {

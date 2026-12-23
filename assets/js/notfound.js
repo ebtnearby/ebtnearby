@@ -4,13 +4,14 @@
 // Loads at most: the ZIP shard for a ZIP code (/data/zip/<2 digits>.json, already used by the search), the
 // guessed state's /nf/<st>.json, or, with no state, up to 3 first-letter files /nf/towns/<a>.json.
 // Privacy: GA4 gets the missing path only (no query string, no hash; emails and long digit runs masked), the
-// kind and position of a tapped guess. Nothing typed is sent. Events only when the site's GA4 tag is on.
+// kind and position of a tapped guess. Nothing typed is sent. Events only when the site's GA4 sender (ga.js) is on.
 import { parseMissing, suggest } from './notfound-guess.js?v=__NFV__';
 
 const $ = (id) => document.getElementById(id);
 const data = (() => { try { return JSON.parse($('nf-data').textContent); } catch { return {}; } })();
 const getJSON = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-const track = (name, params) => { if (typeof window.gtag === 'function') window.gtag('event', name, params); };
+// Through the site's analytics sender (assets/js/ga.js, window.track): consent and masking apply; no-op when GA4 is off.
+const track = (name, params) => { try { if (typeof window.track === 'function') window.track(name, params); } catch { /* never breaks the page */ } };
 const missing = location.pathname.replace(/[\w.+-]+(@|%40)[\w-]+\.[\w.]+/g, '[email]').replace(/\d{6,}/g, '[n]').slice(0, 100);
 
 let shown = '';

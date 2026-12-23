@@ -15,6 +15,19 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [ ] Submit `https://ebtnearby.com/sitemap.xml` to Google Search Console and Bing Webmaster Tools.
 - [ ] Redirect EBTFinder, EBTAround and TakesEBT to ebtnearby.com (Cloudflare redirect rule, 301, keep path).
 - [ ] Watch Search Console for two weeks.
+- [ ] **GA4 custom definitions** (owner, Admin > Custom definitions; event parameters do not show in reports
+      until registered). Event-scoped dimensions (text): `page_type`, `page_state`, `page_county`, `page_city`,
+      `page_zip`, `page_kind`, `theme`, `installed`, `connection`, `missing_path`, `click_kind`, `click_area`,
+      `click_text`, `click_url`, `click_id`, `link_type`, `sheet`, `store_type`, `record_id`, `state`, `near_me`,
+      `via`, `found`, `reason`, `outcome`, `query_kind`, `place_type`, `link_path`, `method`, `kind`, `how`, `dir`,
+      `choice`, `question`, `section`, `nearest_state`, `nearest_county`, `cached`, `error_message`,
+      `error_source`, `zip`, `zip_given`, `parent_host`, `link`, `type`. Metrics (numbers): `list_count`,
+      `position`, `results`, `counties`, `query_length`, `suggestions`, `saved_count`, `shown`, `seconds`,
+      `banner_types`, `pages`, `from_pct`, `saved`, `gone`. Built in already: `search_term`, `percent_scrolled`.
+      Also: Admin > Data collection, keep Google signals off; no Google Ads link; a data filter or report filter on
+      hostname ebtnearby.com keeps local test hits out.
+- [ ] After the first deploy with `ga.js`: Realtime shows `page_view` and `ui_click` from a phone; from a
+      Europe/* time zone nothing arrives before Accept.
 
 ## Check after the first live run
 - [ ] The state release `state-*` was created and the second run diffs against it.
@@ -57,6 +70,11 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - Map tiles: OpenStreetMap's free servers for now (light use only). If map traffic grows, pick a provider (some need
   an account or key: MapTiler, Stadia Maps, Thunderforest, Mapbox) or a Cloudflare-cached proxy; one constant
   `MAP` in config.mjs. Not signed up for anything.
+- [ ] Cookie banner for US visitors: today only EEA, UK and Swiss time zones see it (everyone else is counted and
+      can decline under "Cookie settings"); DOTDecoded shows it on every first visit. Say if EBTNearby should too
+      (one line in `ga.js`: open the banner when no choice is saved).
+- [ ] Search text in GA4: sent masked (only a 5-digit ZIP keeps its digits). Say if you would rather send only
+      the kind and length of a search, never the words.
 
 ## Out of scope (owner, 2026-12-22): do not build
 - "Can I buy ___ with EBT?" pages. Spanish version.
@@ -69,6 +87,16 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - Maps (owner request 2026-12-22), done 2026-12-22: county, city and ZIP pages get "Show these stores on a map"
   (self-hosted Leaflet, OpenStreetMap, loaded only on tap, type colours, clustering, Stores near me); the store pop-up
   gets "Show on a map". Home farms never mapped. See CLAUDE.md "Maps".
+- GA4 tracks everything, with consent (owner: "make sure ga4 tracks everything and add the consent"): light
+  first-party sender `assets/js/ga.js` instead of gtag.js (186 KB gz less on every first visit), bot opt-out,
+  DOTDecoded's consent rules (EEA/UK/CH asked first, nothing sent or stored before Accept; Cookie settings in the
+  footer; Decline deletes the cookies), banner above the phone tab bar, light and dark; about 40 events (CLAUDE.md
+  "Analytics events"); masking of card-like numbers, PINs, phones, emails; near me sends county level only;
+  embed box counted cookie-free; about page privacy text rewritten; safety checks (no Google tag or other
+  tracker, sender and Cookie settings on every page) and `analytics.test.mjs`. Browser-checked in headless
+  Chrome: US counted (page view, clicks, filters, pop-up, directions, save, FAQ, scroll, search masked, ZIP,
+  near me without coordinates, script error masked); Berlin nothing and no cookie before Accept, queue sent on
+  Accept; London Decline sends nothing; Cookie settings Decline deletes cookies; bots send nothing; embed no cookie.
 - Redesign from the owner mockups (County page desktop + phone): green hero with gold count, search card, store
   cards with avatar + bookmark, sidebar, FAQ accordion, dark footer, iOS tab bar on phones, menu sheet with Get app.
 - Home page from the owner mockup "v2 Home": hero search, stat cards, kind picker + state tile map, chains, FAQ.

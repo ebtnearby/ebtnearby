@@ -1,9 +1,11 @@
 // EBTNearby client script. Plain JS, no libraries. Every page works without it (store lists are plain HTML).
 // It adds: the bottom search bar and sheet (ZIP / city search, near me), the closest-by-type banner, the store
 // pop-up (details, directions, save, report), type filters, My stores, share and print.
-// Privacy: searches and location never leave the browser. Lookups read static JSON files. The location is
-// rounded (about 100 m) and kept in sessionStorage for this visit. Saved stores stay in localStorage.
-// "Report a problem" sends only the store's record number, its state and the reason picked (GA4, cookie-free).
+// Privacy: the location never leaves the browser. Lookups read static JSON files. The location is rounded
+// (about 100 m) and kept in sessionStorage for this visit. Saved stores stay in localStorage.
+// Analytics: track() hands events to the light GA4 sender (ga.js, window.ebtnTrack), which applies the consent
+// rules and masks every string (card-like numbers, emails, phones). Near-me results never send a store's
+// details or any distance-free position; only counts and the nearest county. Events: CLAUDE.md "Analytics events".
 (() => {
   'use strict';
   const TYPES = {
@@ -15,6 +17,14 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (n) => Number(n).toLocaleString('en-US');
   const $ = (id) => document.getElementById(id);
+  // Every event goes through window.track (set by ga.js; consent and masking live there). No-op when GA4 is off.
+  const track = (en, p) => { try { if (typeof window.track === 'function') window.track(en, p); } catch { /* never breaks the page */ } };
+  // Store facts for events. In near-me results (sheet "Near you", the closest-by-type banner) only the type is sent.
+  const stateOf = (json) => ((String(json || '').match(/^\/data\/([a-z]{2})\//) || [])[1] || '').toUpperCase() || undefined;
+  const storeInfo = (el, id, t, json) => {
+    const near = !!(window.ebtnNear && window.ebtnNear(el));
+    return near ? { store_type: t, near_me: true } : { store_type: t, record_id: id ? String(id) : undefined, state: stateOf(json) };
+  };
   const store = {
     get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
     set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
@@ -87,7 +97,7 @@
       }
     }
   }
-  if ($('my-stores')) renderSaved($('my-stores'));
+  if ($('my-stores')) renderSaved($('my-stores')).then(() => track('my_stores_view', { saved: saved().length, gone: document.querySelectorAll('#my-stores li.gone').length }));
   if ($('my-stores-home')) renderSaved($('my-stores-home'), { compact: true });
 
   // ------------------------------------------------------------ bookmark on each store card
@@ -105,31 +115,51 @@
     const li = b.closest('li[data-id]'), holder = li && li.closest('[data-json]');
     if (!holder) return;
     const id = Number(li.dataset.id);
-    if (isSaved(id)) { toggleSaved({ id }); syncMarks(); return; }
+    const info = { via: 'card', ...storeInfo(b, id, li.dataset.t, holder.dataset.json) };
+    if (isSaved(id)) { toggleSaved({ id }); syncMarks(); track('store_unsave', { ...info, saved_count: saved().length }); return; }
     try {
       const data = await getJSON(holder.dataset.json);
       const s = (await countyStores(holder.dataset.json)).find((x) => x.id === id);
       if (!s) return;
       toggleSaved({ id: s.id, n: s.n, t: s.t, ad: address(s, data.st), json: holder.dataset.json, url: data.url });
       syncMarks();
+      track('store_save', { ...info, saved_count: saved().length });
     } catch { /* offline: nothing saved */ }
+  });
+
+  // Directions (cards, banner, pop-up): which store kind and from where; the maps address is never sent.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a.dir, a.act.primary');
+    if (!a) return;
+    const li = a.closest('[data-id]'), holder = li && li.closest('[data-json]');
+    const inPop = !!a.closest('#store-pop');
+    const id = inPop ? Number(pop.dataset.id) : li && Number(li.dataset.id);
+    const t = inPop ? pop.dataset.t : li && li.dataset.t;
+    track('directions_click', { via: inPop ? 'popup' : 'card', click_area: window.ebtnArea ? window.ebtnArea(a) : undefined,
+      ...(inPop && pop.dataset.near ? { store_type: t, near_me: true } : storeInfo(a, id, t, inPop ? pop.dataset.json : holder && holder.dataset.json)) });
   });
 
   // ------------------------------------------------------------ store pop-up
   const pop = $('store-pop');
   const REPORTED = 'ebtn-reported';
-  const canReport = () => typeof window.gtag === 'function';
+  const canReport = () => typeof window.ebtnTrack === 'function';
+  let popAt = 0, popInfo = null;
+  if (pop) pop.addEventListener('close', () => { if (popInfo) track('store_popup_close', { ...popInfo, seconds: Math.round((Date.now() - popAt) / 1000) }); popInfo = null; });
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button.sn');
     if (!btn || !pop) return;
     const li = btn.closest('[data-id]');
     const holder = li && li.closest('[data-json]');
     if (!li || !holder) return;
-    openStore(holder.dataset.json, Number(li.dataset.id), btn.textContent);
+    openStore(holder.dataset.json, Number(li.dataset.id), btn.textContent, { el: btn, t: li.dataset.t, via: 'list' });
   });
-  // Opens the pop-up for one store of a county file (store names in lists, and map pins in map.js).
-  async function openStore(json, id, name) {
+  // Opens the pop-up for one store of a county file: store names in lists (el = the name button), and map pins
+  // in map.js (no el; via 'map_pin'). The type comes from the list item, or from the store record once loaded.
+  async function openStore(json, id, name, { el = null, t = '', via = 'map_pin' } = {}) {
     const holder = { dataset: { json } };
+    const info = el ? storeInfo(el, id, t, json) : { record_id: String(id), state: stateOf(json) };
+    Object.assign(pop.dataset, { id, t, json, near: info.near_me ? '1' : '' });
+    popAt = Date.now(); popInfo = info;
     const body = pop.querySelector('.pop-body');
     body.innerHTML = `<div class="grabber" aria-hidden="true"></div><h2 id="pop-title">${esc(name)}</h2><p>Loading details…</p>`;
     if (!pop.open) { if (typeof pop.showModal === 'function') pop.showModal(); else pop.setAttribute('open', ''); }
@@ -138,6 +168,8 @@
       const st = data.st;
       const s = (await countyStores(holder.dataset.json)).find((x) => x.id === id);
       if (!s) throw new Error('not found');
+      if (!info.store_type) { info.store_type = s.t; pop.dataset.t = s.t; }
+      track('store_popup_open', { ...info, found: true, via, click_area: el && window.ebtnArea ? window.ebtnArea(el) : 'map' });
       const dir = directions(s, st);
       const rows = [
         ['Type', TYPES[s.t]],
@@ -163,14 +195,15 @@
         + `<p><a href="${esc(data.url)}">All stores in ${esc(data.county)}</a></p>`;
       body.querySelector('.save-store').addEventListener('click', (ev) => {
         const on = toggleSaved(entry);
+        track(on ? 'store_save' : 'store_unsave', { via: 'popup', ...info, saved_count: saved().length });
         ev.currentTarget.setAttribute('aria-pressed', String(on));
         ev.currentTarget.textContent = on ? 'Saved to My stores' : 'Save to My stores';
         syncMarks();
       });
-      body.querySelector('.report-open')?.addEventListener('click', (ev) => { ev.currentTarget.hidden = true; body.querySelector('.report-pick').hidden = false; });
+      body.querySelector('.report-open')?.addEventListener('click', (ev) => { ev.currentTarget.hidden = true; body.querySelector('.report-pick').hidden = false; track('report_open', { record_id: String(s.id), state: st }); });
       for (const b of body.querySelectorAll('.report-reason')) {
         b.addEventListener('click', () => {
-          window.gtag('event', 'report_store', { record_id: String(s.id), state: st, reason: b.dataset.reason });
+          track('report_store', { record_id: String(s.id), state: st, reason: b.dataset.reason });
           store.set(REPORTED, [...store.get(REPORTED, []), s.id].slice(-200));
           body.querySelector('.report').innerHTML = '<p class="note" role="status">Thanks, reported. We check reports against the next weekly USDA update.</p>';
         });
@@ -182,6 +215,7 @@
         if (window.L) show(); else pm.querySelector('button').addEventListener('click', show);
       }
     } catch {
+      track('store_popup_open', { ...info, found: false, via });
       body.insertAdjacentHTML('beforeend', '<p>Details could not load. The address on the page is current as of the last weekly update.</p>');
     }
   }
@@ -193,10 +227,8 @@
   const ASSET_V = ((document.currentScript && document.currentScript.src) || '').split('v=')[1] || '';
   let mapMod = null;
   const loadMap = () => (mapMod ||= import(`/assets/js/map.js?v=${ASSET_V}`).catch((e) => { mapMod = null; throw e; }));
-  // GA4 hooks: map_open { where: county|city|zip|store, stores }, map_pin_click { type }, sent through
-  // window.track() from the analytics code when it is present; without it they do nothing. Never a location.
-  const mapTrack = (name, params) => { try { if (typeof window.track === 'function') window.track(name, params); } catch { /* none */ } };
-  const mapApi = { openStore, getJSON, countyStores, itemHTML, miles, esc, num, TYPES, RANK, track: mapTrack, locKey: 'ebtn-loc' };
+  // GA4: map_open { where: county|city|zip|store, stores }, map_pin_click { type }, through track() above. Never a location.
+  const mapApi = { openStore, getJSON, countyStores, itemHTML, miles, esc, num, TYPES, RANK, track, locKey: 'ebtn-loc' };
   for (const box of document.querySelectorAll('.smap')) {
     box.hidden = false;
     const b = box.querySelector('.smap-open');
@@ -231,6 +263,7 @@
       if (!b) return;
       store.set(TYPE_KEY, b.dataset.t);
       apply(b.dataset.t);
+      track('filter_select', { store_type: b.dataset.t || 'all', shown: bar.parentElement.querySelectorAll('.stores li:not([hidden])').length });
     });
   }
 
@@ -258,7 +291,7 @@
     };
     document.addEventListener('click', (e) => {
       const b = e.target.closest('.kind');
-      if (b) pick(b.dataset.kind);
+      if (b) { pick(b.dataset.kind); track('kind_pick', { kind: b.dataset.kind || 'all' }); }
       if (e.target.closest('[data-open-states]')) { const d = document.querySelector('.allstates'); d.open = true; e.preventDefault(); d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     });
   }
@@ -269,8 +302,9 @@
   if (toTop && toEnd) {
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const go = (top) => window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
-    toTop.addEventListener('click', () => go(0));
-    toEnd.addEventListener('click', () => go(document.documentElement.scrollHeight));
+    const pct = () => Math.round(100 * (window.scrollY + window.innerHeight) / document.documentElement.scrollHeight);
+    toTop.addEventListener('click', () => { track('page_jump', { dir: 'top', from_pct: pct() }); go(0); });
+    toEnd.addEventListener('click', () => { track('page_jump', { dir: 'bottom', from_pct: pct() }); go(document.documentElement.scrollHeight); });
     let raf = 0;
     const update = () => {
       raf = 0;
@@ -292,8 +326,11 @@
     tools.querySelector('.tool-share').addEventListener('click', async (e) => {
       const url = `${location.origin}${location.pathname}?utm_source=share`;
       const title = document.querySelector('h1')?.textContent || document.title;
-      if (navigator.share) { try { await navigator.share({ title, text: title, url }); } catch { /* cancelled */ } return; }
-      try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } catch { prompt('Copy this link', url); }
+      if (navigator.share) {
+        try { await navigator.share({ title, text: title, url }); track('share', { method: 'web_share', outcome: 'shared' }); } catch { track('share', { method: 'web_share', outcome: 'cancelled' }); }
+        return;
+      }
+      try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; track('share', { method: 'clipboard', outcome: 'copied' }); } catch { prompt('Copy this link', url); track('share', { method: 'prompt', outcome: 'shown' }); }
     });
   }
 
@@ -308,22 +345,31 @@
     a.addEventListener('click', (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); q.focus({ preventScroll: true }); });
   }
 
+  const SHEETS = { Search: 'search', 'Near you': 'near_me', Menu: 'menu', 'Get the app': 'app' };
+  const sheetName = (t = stitle.textContent) => SHEETS[t] || (/^ZIP /.test(t) ? 'zip' : 'other');
+  let searched = false;
   function openSheet(title) {
+    const was = sheet.hidden ? '' : sheetName();
     stitle.textContent = title;
+    if (sheetName() !== was) track('sheet_open', { sheet: sheetName() });
     if (sheet.hidden) {
       sheet.hidden = false; scrim.hidden = false;
       requestAnimationFrame(() => { sheet.classList.add('open'); scrim.classList.add('open'); });
     }
   }
-  function closeSheet() {
+  function closeSheet(how) {
+    if (!sheet.hidden && typeof how === 'string') {
+      track('sheet_close', { sheet: sheetName(), how });
+      if (sheetName() === 'search' && q.value.trim() && !searched) track('search_abandon', { search_term: q.value, suggestions: picks.length });
+    }
     sheet.classList.remove('open'); scrim.classList.remove('open');
     sheet.style.transform = '';
     setTimeout(() => { if (!sheet.classList.contains('open')) { sheet.hidden = true; scrim.hidden = true; } }, 320);
     q.blur();
   }
-  sheet.querySelector('.sheet-done').addEventListener('click', closeSheet);
-  scrim.addEventListener('click', closeSheet);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  sheet.querySelector('.sheet-done').addEventListener('click', () => closeSheet('done'));
+  scrim.addEventListener('click', () => closeSheet('scrim'));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet('escape'); });
   // Drag the grabber or header down to dismiss, like an iOS sheet.
   let dragY = null;
   const head = sheet.querySelector('.sheet-head'), grab = sheet.querySelector('.grabber');
@@ -334,7 +380,7 @@
       if (dragY == null) return;
       const d = e.changedTouches[0].clientY - dragY;
       sheet.style.transition = ''; dragY = null;
-      if (d > 90) closeSheet(); else sheet.style.transform = '';
+      if (d > 90) closeSheet('drag'); else sheet.style.transform = '';
     });
   }
   for (const b of document.querySelectorAll('[data-open-search]')) { b.hidden = false; b.addEventListener('click', () => q.focus()); }
@@ -392,31 +438,40 @@
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = q.value.trim();
-    if (/^\d{5}$/.test(v)) return zipSearch(v);
-    if (active >= 0 && picks[active]) { location.href = picks[active].url; return; }
+    searched = true;
+    if (/^\d{5}$/.test(v)) return zipSearch(v, 'submit');
+    if (active >= 0 && picks[active]) { track('search_select', { search_term: v, position: active + 1, place_type: picks[active].sub, link_path: picks[active].url, via: 'keyboard' }); location.href = picks[active].url; return; }
     await suggest();
+    track('search', { search_term: v, results: picks.length, outcome: picks.length ? 'place' : 'no_results', via: 'submit' });
     if (picks.length) location.href = picks[0].url;
   });
   sbody.addEventListener('click', (e) => {
+    const opt = e.target.closest('a.row[role="option"]');
+    if (opt) {
+      const i = [...sbody.querySelectorAll('a.row[role="option"]')].indexOf(opt);
+      searched = true;
+      track('search_select', { search_term: q.value, position: i + 1, place_type: picks[i] && picks[i].sub, link_path: opt.getAttribute('href'), via: 'tap' });
+    }
     const b = e.target.closest('[data-act]');
     if (!b) return;
-    if (b.dataset.act === 'near') locate();
-    if (b.dataset.act === 'zip') zipSearch(norm(q.value));
+    if (b.dataset.act === 'near') locate('sheet_row');
+    if (b.dataset.act === 'zip') { searched = true; zipSearch(norm(q.value), 'row'); }
     if (b.dataset.act === 'forget') forget();
   });
 
-  async function zipSearch(zip) {
+  async function zipSearch(zip, via) {
     openSheet(`ZIP ${zip}`);
     q.blur();
     sbody.innerHTML = '<p class="hint">Searching…</p>';
     let m;
     try { m = (await getJSON(`/data/zip/${zip.slice(0, 2)}.json`))[zip]; } catch { m = null; }
-    if (!m) { sbody.innerHTML = `<p class="hint">No stores that take EBT list ZIP code ${esc(zip)}. Try your city name, or Stores near me.</p>`; return; }
+    if (!m) { track('search', { search_term: zip, results: 0, outcome: 'no_results', via }); sbody.innerHTML = `<p class="hint">No stores that take EBT list ZIP code ${esc(zip)}. Try your city name, or Stores near me.</p>`; return; }
     const groups = await Promise.all(m.map(async ([json, url, label]) => {
       const data = await getJSON(json);
       return { json, url, label, st: data.st, stores: (await countyStores(json)).filter((s) => s.z === zip).sort((a, b) => RANK[a.t] - RANK[b.t] || a.n.localeCompare(b.n)) };
     }));
     const total = groups.reduce((n, g) => n + g.stores.length, 0);
+    track('search', { search_term: zip, results: total, counties: groups.length, outcome: total ? 'zip' : 'no_results', via });
     sbody.innerHTML = `<p class="count">${num(total)} ${total === 1 ? 'store takes' : 'stores take'} EBT in ${esc(zip)}</p>`
       + groups.map((g) => `<ul class="stores" data-json="${esc(g.json)}">${g.stores.map((s) => itemHTML(s, g.st)).join('')}</ul><p><a href="${esc(g.url)}">All stores in ${esc(g.label)}</a></p>`).join('')
       + '<p class="confirm"><strong>Call the store to confirm</strong> it still takes EBT before you go.</p>';
@@ -449,6 +504,10 @@
     if (!quiet) { openSheet('Near you'); sbody.innerHTML = '<p class="hint">Finding stores near you…</p>'; }
     const { counties, found } = await nearbyStores(me);
     banner(found);
+    // County level only: never the position, never a store.
+    const c0 = counties[0], cached = !!me.cached;
+    if (!quiet) track('near_me_result', { outcome: found.length ? 'found' : 'none', results: Math.min(found.length, 20), banner_types: top ? top.querySelectorAll('.chip').length : 0,
+      nearest_state: found.length && c0 ? c0.st : undefined, nearest_county: found.length && c0 ? c0.url.split('/').filter(Boolean).pop() : undefined, cached });
     goBtn.classList.toggle('on', true);
     if (quiet) return;
     if (!found.length) { sbody.innerHTML = '<p class="hint">No stores on this site are near you yet. Try a ZIP code or city.</p>'; return; }
@@ -458,26 +517,29 @@
       + `<p><a href="${esc(counties[0].url)}">All stores in ${esc(counties[0].label)}, ${esc(counties[0].st)}</a></p>`
       + '<ul class="group rows"><li><button type="button" class="row danger" data-act="forget"><span class="grow">Forget my location</span></button></li></ul>';
   }
-  function locate() {
+  function locate(via) {
     const have = savedLoc();
-    if (have) { showNear(have); return; }
+    track('near_me_click', { via: typeof via === 'string' ? via : 'button', cached: !!have });
+    if (have) { showNear({ ...have, cached: true }); return; }
     openSheet('Near you');
     sbody.innerHTML = '<p class="hint">Asking your phone for your location… It stays on this device.</p>';
     navigator.geolocation.getCurrentPosition((pos) => {
       const me = { lat: Math.round(pos.coords.latitude * 1000) / 1000, lon: Math.round(pos.coords.longitude * 1000) / 1000 };
       try { sessionStorage.setItem(LOC, JSON.stringify(me)); } catch { /* private mode */ }
-      showNear(me).catch(() => { sbody.innerHTML = '<p class="hint">Stores could not load. Check your connection and try again.</p>'; });
-    }, () => {
+      showNear(me).catch(() => { track('near_me_result', { outcome: 'load_failed' }); sbody.innerHTML = '<p class="hint">Stores could not load. Check your connection and try again.</p>'; });
+    }, (err) => {
+      track('near_me_result', { outcome: ['error', 'denied', 'unavailable', 'timeout'][err && err.code] || 'error' });
       sbody.innerHTML = '<p class="hint">Location is off or was not allowed. Type a ZIP code or city in the search bar instead.</p>';
     }, { maximumAge: 600000, timeout: 15000 });
   }
   function forget() {
+    track('near_me_forget', {});
     try { sessionStorage.removeItem(LOC); } catch { /* ignore */ }
     if (top) { top.hidden = true; top.innerHTML = ''; }
     goBtn.classList.remove('on');
-    closeSheet();
+    closeSheet('forget');
   }
-  goBtn.addEventListener('click', locate);
+  goBtn.addEventListener('click', () => locate('button'));
 
   // ---- get the app (PWA)
   // Every [data-get-app] button (sidebar card, menu sheet). Hidden once installed.
@@ -487,11 +549,14 @@
   const hideApp = () => { document.body.classList.add('installed'); };
   if (standalone) hideApp();
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; });
-  window.addEventListener('appinstalled', () => { hideApp(); deferred = null; });
-  async function getApp() {
+  window.addEventListener('appinstalled', () => { hideApp(); deferred = null; track('app_installed', {}); });
+  async function getApp(el) {
+    const via = window.ebtnArea ? window.ebtnArea(el) : undefined;
+    track('get_app_click', { via, method: deferred ? 'prompt' : ios ? 'ios_steps' : 'steps' });
     if (deferred) {
       deferred.prompt();
       const { outcome } = await deferred.userChoice;
+      track('app_install_prompt', { outcome });
       if (outcome === 'accepted') hideApp();
       deferred = null;
       return;
@@ -502,13 +567,14 @@
         + '<li>Scroll down and tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>. EBTNearby appears on your Home Screen.</li></ol>'
         : '<ol class="steps"><li>Open your browser menu (the three dots or the menu button).</li><li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li><li>Confirm. EBTNearby appears with your other apps.</li></ol>');
   }
-  document.addEventListener('click', (e) => { if (e.target.closest('[data-get-app]')) getApp(); });
+  document.addEventListener('click', (e) => { const g = e.target.closest('[data-get-app]'); if (g) getApp(g); });
 
   // ---- menu (phones): the header links plus Get app, as a sheet
   const menuBtn = document.querySelector('.menu-btn');
   if (menuBtn) {
     menuBtn.hidden = false;
     menuBtn.addEventListener('click', () => {
+      track('menu_open', {});
       openSheet('Menu');
       const row = (href, label) => `<li><a class="row" href="${href}"><span class="grow">${label}</span>${chevron}</a></li>`;
       sbody.innerHTML = '<ul class="group rows">' + row('/', 'Home') + row('/#states', 'States') + row('/chains/', 'Chains that take EBT')
@@ -519,7 +585,13 @@
   const have = savedLoc();
   if (have && !goBtn.hidden) showNear(have, { quiet: true }).catch(() => {});
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const first = !navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('/sw.js').then((reg) => reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      if (w) w.addEventListener('statechange', () => { if (w.state === 'activated') track('sw_install', { kind: first ? 'first' : 'update' }); });
+    })).catch(() => {});
+  }
 })();
 
 // ============================================================ sticky search bar (computers and tablets, 2026-12-22)
@@ -537,12 +609,10 @@
   if (!bar || !form || !q || !('IntersectionObserver' in window)) return;
   const wide = matchMedia('(min-width: 641px)');
   const inner = bar.querySelector('.sbar-in');
-  // GA4 (wire at merge with branch ga4-consent: use its track()). Harmless without it: nothing is sent.
+  // GA4, through the site's sender (ga.js, window.track; no-op when GA4 is off). Never the query text here:
   //   search_bar_open { via: 'sticky', how: 'click' | 'slash' }
-  //   search_bar_use  { via: 'sticky', kind: 'submit' | 'pick' | 'near' | 'type', type? }   never the query text
-  const track = (name, params) => {
-    try { if (typeof window.track === 'function') window.track(name, params); else if (typeof window.gtag === 'function') window.gtag('event', name, params); } catch { /* never break the page */ }
-  };
+  //   search_bar_use  { via: 'sticky', kind: 'submit' | 'pick' | 'near' | 'type', type? }
+  const track = (name, params) => { try { if (typeof window.track === 'function') window.track(name, params); } catch { /* never break the page */ } };
 
   const slot = document.createElement('div');
   slot.className = 'sbar-slot';

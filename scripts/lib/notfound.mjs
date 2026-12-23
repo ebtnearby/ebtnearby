@@ -141,7 +141,7 @@ export function notFoundPage(pages, states, root) {
 <ul class="cols places nf-states">${states.filter((s) => have.has(s.url)).map((s) => `<li><a href="${esc(s.url)}">${esc(s.name)}</a></li>`).join('')}</ul></section>
 <script type="application/json" id="nf-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>
 <script type="module" src="/assets/js/notfound.js?v=${v}"></script>`;
-  return { path: '/404.html', title: `Page not found | ${SITE.name}`, description: 'Page not found.', main, noindex: true, schema: [] };
+  return { path: '/404.html', title: `Page not found | ${SITE.name}`, description: 'Page not found.', main, noindex: true, schema: [], kind: '404' };
 }
 
 /** Write the 404's files: its JS and CSS, /nf/<st>.json and /nf/towns/<a>.json. Returns a log line with the sizes. */
