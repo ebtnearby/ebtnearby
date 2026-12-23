@@ -339,9 +339,10 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
 - **Data:** `PROMO_SITES` in `scripts/lib/promo.mjs`. Another sister site = one more entry (plain text, no dashes);
   the drawer lists them in order. `PROMO_LABEL` is the tab text.
 - **Weight:** `layout()` writes `promoTab()` after the sheet: the tab (`<div id="promo" hidden>`) and a
-  `<template id="promo-tpl">` with the drawer, about 0.45 KB gz per page with the CSS and JS. site.js (last block)
-  builds the drawer from the template on the first open. Without JavaScript nothing shows. Not on `/embed/` (its
-  own page).
+  `<template id="promo-tpl">` with the drawer, 0.37 KB gz in each page's HTML (Fulton County; home 0.41). site.js
+  (last block, +1.38 KB gz) builds the drawer from the template on the first open; its CSS block is +0.72 KB gz.
+  Both are cached after the first page, so a first visit is about 2.5 KB gz heavier and every later page 0.4 KB
+  (measured 2026-12-22). Without JavaScript nothing shows. Not on `/embed/` (its own page).
 - **Behaviour** (QuizBuffet's "More from us" tab and DOTDecoded's edge tabs, adapted): 44 px wide, 14 px bold
   label, `--tint` fill, floats over the text. Tap or click pins it open; mouse hover and keyboard focus open it;
   Escape, Close, a tap outside or the mouse leaving (not pinned) tuck it back, focus back on the tab.
@@ -350,7 +351,7 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   motion, never while hidden (so not under the first-visit cookie banner).
 - **Never in the way:** its bottom edge is `max(--promo-bot, 30vh)`, and `--promo-bot` clears the scroll buttons
   plus the tab bar on phones (188 px) or the docked `#sbar` from 641 px (`body.sbar-on`, `--sbar-h` + 132 px).
-  Hidden while `body.consent-open`, while the search sheet or the store pop-up is open, over an open map
+  Hidden while `body.consent-open`, `body.sheet-open`, while any sheet or the store pop-up is open, over an open map
   (`.away`, site.js measures `.smap-map` against the tab so the map's zoom and attribution stay usable), in print.
 - **Analytics:** `promo_open` (not for the automatic peek) and `promo_click`, through `window.track`; clicks also
   count as `ui_click` with `click_area` `side_tab`.
