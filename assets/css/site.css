@@ -609,7 +609,7 @@ body.consent-open { padding-bottom: 180px; }
   font-weight: 900; font-size: clamp(2rem, 6vw, 4.2rem); letter-spacing: .04em; line-height: 1; font-variant-numeric: tabular-nums;
   background: linear-gradient(100deg, var(--gold) 0%, #fff3c4 45%, var(--gold) 70%, #d99a1e 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   -webkit-text-stroke: 1px rgba(245, 196, 67, .35); opacity: .16; }
-@media (max-width: 640px) { .ver { font-size: clamp(1.6rem, 9vw, 2.6rem); left: 58%; opacity: .14; } }
+@media (max-width: 640px) { .ver { font-size: clamp(1.6rem, 9vw, 2.6rem); left: 58%; opacity: .26; } }
 @media print { .ver { display: none; } }
 
 /* Saved-store count on the My stores links (owner 2026-12-22). Up to 99, then "99+"; pill widens, never wraps. */
