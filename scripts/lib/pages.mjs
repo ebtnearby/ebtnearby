@@ -2,7 +2,8 @@
 // build.mjs wraps it in layout(), hashes it for lastmod and writes it.
 import { PAGE_LIST_MAX, INCENTIVES, RECENT_DAYS, SITE, STATES, TYPES, TYPE_LIST_MAX } from './config.mjs';
 import { byName, cityKey, nearest, typeCounts } from './model.mjs';
-import { normPlace, snapShareLine } from './census.mjs';
+import { findCounty, normPlace, snapShareLine } from './census.mjs';
+import { foodAccessLine } from './foodaccess.mjs';
 import {
   PULLED, appCard, icon, breadcrumbSchema, breadcrumbs, confirmNote, esc, faq, filters, groupHead, h1Count, lower, num,
   placeLinks, placeListSchema, plural, sideList, sourceLine, statTiles, storeItem, storeList, storeListSchema,
@@ -119,7 +120,8 @@ export function countyPage(county, state, ctx) {
   const cityPages = county.cities.filter((c) => c.hasPage).map((c) => ({ ...c, count: c.stores.length }));
   const hero = listHero(crumbs, n, place, counts, state);
   const main = `${confirmNote}
-${ctx.census ? `<p class="context">${esc(snapShareLine(ctx.census, ctx.census.counties[`${normPlace(county.label)}|${normPlace(state.name)}`], county.label))}</p>` : ''}
+${ctx.census ? `<p class="context">${esc(snapShareLine(ctx.census, findCounty(ctx.census.counties, county.label, state.name), county.label))}</p>` : ''}
+${foodAccessLine(ctx.foodAccess, county.label, state.name) ? `<p class="context">${esc(foodAccessLine(ctx.foodAccess, county.label, state.name))}</p>` : ''}
 ${filters(counts)}
 ${big ? `${placeLinks(`Towns in ${county.label}`, linked.map((g) => ({ ...g.city, count: g.stores.length })))}<p class="note">${esc(county.label)} has ${num(n)} stores. To keep pages light, stores in these towns are listed on each town's page.</p>` : ''}
 <section class="list" data-json="${esc(county.json)}">
@@ -488,6 +490,7 @@ export function aboutPage() {
 <p>${esc(SITE.disclaimer)} EBTNearby is independent. We do not decide which stores accept SNAP and cannot help with your case or benefits. Contact your state SNAP office for that.</p>
 <h2>Where the data comes from</h2>
 <p>Every week we download the public SNAP retailer location data published by the USDA Food and Nutrition Service. We fix capitalization, trim stray characters from names, and compare the new week with the last one to find stores that were added or removed. If the store count falls by more than 5% in one week, we stop and keep last week's pages rather than publish a broken list. Data last pulled ${PULLED}.</p>
+<p>Some county pages also show two figures that change about once a year: the share of households that get SNAP (Census Bureau, American Community Survey) and the share of people who live far from a supermarket or large grocery store (USDA Economic Research Service, Food Access Research Atlas). Far means more than 1 mile in a town, or more than 10 miles in the country, in a straight line.</p>
 <p>Stores can stop accepting SNAP at any time. <strong>Call the store to confirm</strong> before you make a trip.</p>
 <h2>Small farms</h2>
 <p>Some farmers market records are individual farms or home-based vendors. For those, we show only the city and county, never a street address or map point.</p>

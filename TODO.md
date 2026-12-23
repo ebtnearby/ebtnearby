@@ -3,7 +3,7 @@
 Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same change that does them.
 
 ## Go live (owner)
-- [ ] Create a GitHub repo and push (nothing is committed yet).
+- [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
 - [ ] Cloudflare Pages project `ebtnearby` (Direct Upload); attach ebtnearby.com.
 - [ ] GitHub secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; optional `INDEXNOW_KEY`,
       `CENSUS_API_KEY` (free), `CF_BEACON_TOKEN`.
@@ -22,18 +22,11 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [ ] Embed box works inside another site's iframe (`/embed/?zip=30303`).
 
 ## Next (from the feature PDF, owner-approved scope)
-- [ ] **Food access line** per county (feature PDF 5.2), e.g. "Parts of Fulton County are low-access areas:
-      about 18% of residents live more than a mile from a supermarket (USDA Food Access Research Atlas, 2019)."
-      Built from a **separate data repository** (owner 2026-12-22), like DOTDecoded's data repo:
-  - [ ] Create the repo (name to decide, e.g. `ebtnearby-data`).
-  - [ ] Its own GitHub Action downloads the USDA ERS Food Access Research Atlas (large, tract level), rolls it up
-        to counties (share of people in low-access tracts, by state and county FIPS + name), and publishes one
-        small file (e.g. `food-access.json` with the atlas year) as a GitHub Release asset or a static file.
-        The atlas changes every few years, so the Action only needs to run by hand or yearly.
-  - [ ] This repo's weekly build downloads that file (no key, one request), matches counties the same way as
-        the Census line (`normPlace(label)|normPlace(state)`), and adds the line to county pages with the year.
-        If the file is missing, the line is left out (never fails the build).
+- [x] **Food access line** per county (feature PDF 5.2), done 2026-12-22: repo `ebtnearby/ebtnearby-data`
+      publishes `food-access.json` (ERS Food Access Research Atlas, LRAM 2019 + SRAM 2025, rolled up to counties);
+      county pages show the 2019 supermarket figure. See CLAUDE.md "Context data repository".
   - [ ] Consider moving the Census SNAP-household pull there too, so all yearly context data lives in one place.
+  - [ ] Consider the 2025 SNAP-store figure (`sram`) for Connecticut planning regions, which have no 2019 figure.
 - [ ] QR code on printed lists (needs a small QR encoder; the page address prints as text today).
 - [ ] Store mix bar chart on county pages (counts only; never call it a score).
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.

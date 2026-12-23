@@ -55,7 +55,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/html.mjs` | Layout (header, hero, search card, sidebar, footer, tab bar, sheet, pop-up), store cards, schema, FAQ |
 | `scripts/lib/pages.mjs` | Every page type |
 | `scripts/lib/chains.mjs` | Chain alias table for "Does ___ take EBT?" pages |
-| `scripts/lib/census.mjs` | SNAP household share (ACS S2201) |
+| `scripts/lib/census.mjs` | SNAP household share (ACS S2201); `normPlace`, `findCounty` (county matching) |
+| `scripts/lib/foodaccess.mjs` | Food access line from `ebtnearby-data` (`food-access.json`) |
 | `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` |
 | `scripts/lib/safety.mjs` | Hard-rule checks on every page |
 | `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
@@ -184,14 +185,27 @@ number or PIN." (the disclaimer sentence must stay exact: safety.mjs and the tes
 
 ## Analytics and secrets
 Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (required); `INDEXNOW_KEY`, `CF_BEACON_TOKEN`,
-`CENSUS_API_KEY` (optional). Variables: `EBT_STATES` (`all`), `CF_PAGES_PROJECT`, `GA4_ID` (optional,
+`CENSUS_API_KEY` (optional). The food access file needs no secret. Variables: `EBT_STATES` (`all`), `CF_PAGES_PROJECT`, `GA4_ID` (optional,
 `G-XXXX`; turns on GA4 cookie-free and the Report button). Census needs a free key (the API now answers
 `missing_key` without one); the line is left out without it.
 
-## Context data repository (planned, owner 2026-12-22)
-Slow-changing context data (the USDA ERS Food Access Research Atlas, possibly the Census SNAP share later) is
-pulled and rolled up to counties in a **separate repository**, which publishes one small file this build reads.
-Large downloads never run in the weekly build. A missing file just leaves the line out. See TODO.md.
+## Context data repository (owner 2026-12-22): `ebtnearby/ebtnearby-data`
+Slow-changing context data is pulled and rolled up to counties in the public repo **ebtnearby/ebtnearby-data**
+(its own CLAUDE.md and README), which publishes small JSON files as release assets. Large downloads never run in
+the weekly build. Today: `food-access.json` (USDA ERS Food Access Research Atlas, tract level -> county; workflow
+there twice a year, publishes only when ERS's zips change). Read here by `scripts/lib/foodaccess.mjs` from
+`releases/latest/download/food-access.json` (one request, no key; override with env `FOOD_ACCESS_URL`), cached
+in `.cache/state/food-access.json`, refreshed every 30 days, never in `--offline` runs. Missing or broken file:
+the line is left out, the build never fails.
+- **County pages** show the 2019 supermarket figure (`lram`): "About 30% of people in Fulton County (about 1 in
+  3) live far from a supermarket or large grocery store: more than 1 mile away in a town, or more than 10 miles in
+  the country. Source: USDA Food Access Research Atlas, 2019." The file also has the 2025 SNAP-store figure
+  (`sram`), not shown: it counts convenience and dollar stores as access.
+- **County matching** (`findCounty` in census.mjs, used for the Census line too): exact key, then a loose key for
+  the feed's spellings (Du Page, Miami Dade, Sainte Genevieve, Muhlenburg, "Nw Hills County"...), then without the
+  ending when unique in the state; "city" is never dropped (Virginia). 3,118 of 3,135 counties get the line; not
+  covered: Connecticut planning regions (the 2019 atlas has the old counties), 3 old Alaska areas, Bedford City VA,
+  Guam, Virgin Islands.
 
 ## Local
     node scripts/build.mjs --states all          # live pull (about 250 calls, 5-8 min)

@@ -22,6 +22,7 @@ import { checkPage } from './lib/safety.mjs';
 import { CHAIN_MIN, chainOf } from './lib/chains.mjs';
 import { cityKey } from './lib/model.mjs';
 import { loadCensus } from './lib/census.mjs';
+import { loadFoodAccess } from './lib/foodaccess.mjs';
 import { embedPage } from './lib/embed.mjs';
 import {
   diffStores, guardDrop, loadMeta, loadPages, loadSnapshot, pruneChanges, recentChanges, saveChanges, saveMeta,
@@ -140,7 +141,8 @@ const chains = [...chainMap].filter(([, list]) => list.length >= CHAIN_MIN)
   .sort((a, b) => b.stores.length - a.stores.length);
 for (const st of states) st.cityByKey = new Map(st.cities.map((c) => [c.key, c]));
 const census = await loadCensus(STATE_DIR, TODAY, log);
-const ctx = { census, changes, recentFrom: recent.from, firstPull: noHistory.size === CODES.length, chains, states, stateBy: new Map(states.map((s) => [s.code, s])) };
+const foodAccess = await loadFoodAccess(STATE_DIR, TODAY, { offline: flag('offline'), log });
+const ctx = { census, foodAccess, changes, recentFrom: recent.from, firstPull: noHistory.size === CODES.length, chains, states, stateBy: new Map(states.map((s) => [s.code, s])) };
 
 // ------------------------------------------------------------------ 5. render pages
 const pages = [];
