@@ -49,6 +49,23 @@ test('map pins: biggest towns with a map point, at most 6; home farms (no point)
   assert.ok(ogCard({ path: '/georgia/', hero: { h1: '11 stores take EBT in Georgia' } }, { pins: mapPins([st], []) }).url.startsWith(`${SITE.origin}/og/georgia.png?v=`));
 });
 
+test('map pins on a chain-in-state page: that chain\'s towns in that state only; type names keep a program\'s capitals', async () => {
+  const mk = (ci, st, i) => ({ ci, st, z: '68000', lat: 41 + i / 10, lon: -100, t: 'SS' });
+  const chain = { url: '/does-dollar-general-take-ebt/', stores: [mk('Kearney', 'NE', 1), mk('Kearney', 'NE', 2), mk('Alliance', 'NE', 3), mk('Ames', 'IA', 4)],
+    byState: { NE: { hasPage: true, url: '/nebraska/dollar-general/' }, IA: { hasPage: false, url: '' } } };
+  const m = mapPins([], [chain]);
+  assert.deepEqual(m.get('/nebraska/dollar-general/').map((x) => [x.label, x.n]), [['Kearney', 2], ['Alliance', 1]]);
+  assert.equal(m.get('/does-dollar-general-take-ebt/').length, 2);
+  assert.equal(cardText({ path: '/nebraska/dollar-general/', hero: { h1: '153 <span class="h1w">Dollar General stores take EBT in Nebraska</span>' } }).text, 'Dollar General stores take EBT in Nebraska');
+  const { lower, typeNoun } = await import('../lib/html.mjs');
+  const { TYPES } = await import('../lib/config.mjs');
+  const rm = TYPES.find((t) => t.code === 'RM'), gr = TYPES.find((t) => t.code === 'GR');
+  assert.equal(lower(rm.many), 'Restaurant Meals Program restaurants');
+  assert.equal(typeNoun(rm, 1), 'Restaurant Meals Program restaurant');
+  assert.equal(typeNoun(gr, 2), 'grocery stores');
+  assert.equal(lower('Farmers markets and farms'), 'farmers markets and farms');
+});
+
 test('embed.js is small (under 3 KB gzipped) and never touches cookies or storage', () => {
   const js = fs.readFileSync(path.join(ROOT, 'assets/js/embed.js'));
   assert.ok(zlib.gzipSync(js, { level: 9 }).length < 3072, `${zlib.gzipSync(js, { level: 9 }).length} B gz`);

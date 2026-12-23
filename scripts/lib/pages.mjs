@@ -7,7 +7,7 @@ import { findCounty, normPlace, snapShareLine } from './census.mjs';
 import { foodAccessLine } from './foodaccess.mjs';
 import { chainStateNote, cityNote, countyNote, incUrl, stateNote, typeNote, zipNote } from './notes.mjs';
 import {
-  PULLED, appCard, icon, breadcrumbSchema, breadcrumbs, confirmNote, esc, faq, filters, groupHead, h1Count, lower, num,
+  PULLED, appCard, icon, breadcrumbSchema, breadcrumbs, confirmNote, esc, faq, filters, groupHead, h1Count, lower, num, typeNoun,
   placeLinks, placeListSchema, plural, sideList, sourceLine, statTiles, storeItem, storeList, storeListSchema,
   typeCounts as typeCountsHtml,
 } from './html.mjs';
@@ -47,7 +47,7 @@ function describeCounts(counts, max = 3) {
   const parts = TYPES.filter((t) => counts.get(t.code) > 0)
     .sort((a, b) => counts.get(b.code) - counts.get(a.code))
     .slice(0, max)
-    .map((t) => `${num(counts.get(t.code))} ${lower(counts.get(t.code) === 1 ? t.one : t.many)}`);
+    .map((t) => `${num(counts.get(t.code))} ${typeNoun(t, counts.get(t.code))}`);
   return parts.join(', ');
 }
 
@@ -360,8 +360,8 @@ export function typePage(type, state, ctx) {
   const main = `${breadcrumbs(crumbs)}
 ${rm ? `<h1>${num(n)} ${n === 1 ? 'restaurant takes' : 'restaurants take'} EBT in ${esc(state.name)} through the Restaurant Meals Program</h1>
 <p class="lead">As of ${PULLED}, ${plural(n, 'restaurant', 'restaurants')} in ${esc(state.name)} ${n === 1 ? 'is' : 'are'} authorized to accept SNAP EBT for prepared meals, in ${plural(counties.length, 'county', 'counties')}. Only some SNAP households can use them: see who below.</p>`
-    : `<h1>${num(n)} ${esc(lower(n === 1 ? type.one : type.many))} ${n === 1 ? 'takes' : 'take'} EBT in ${esc(state.name)}</h1>
-<p class="lead">As of ${PULLED}, ${num(n)} ${esc(lower(n === 1 ? type.one : type.many))} in ${esc(state.name)} ${n === 1 ? 'is' : 'are'} authorized to accept SNAP EBT, in ${plural(counties.length, 'county', 'counties')}. ${esc(TYPE_INTRO[type.code] || '')}</p>`}
+    : `<h1>${num(n)} ${esc(typeNoun(type, n))} ${n === 1 ? 'takes' : 'take'} EBT in ${esc(state.name)}</h1>
+<p class="lead">As of ${PULLED}, ${num(n)} ${esc(typeNoun(type, n))} in ${esc(state.name)} ${n === 1 ? 'is' : 'are'} authorized to accept SNAP EBT, in ${plural(counties.length, 'county', 'counties')}. ${esc(TYPE_INTRO[type.code] || '')}</p>`}
 ${typeNote(type, state, ctx)}
 ${rm ? rmpAbout(state, n) : ''}
 ${confirmNote}

@@ -468,7 +468,9 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
 - **Never in the way:** its bottom edge is `max(--promo-bot, 30vh)`, and `--promo-bot` clears the scroll buttons
   plus the tab bar on phones (188 px) or the docked `#sbar` from 641 px (`body.sbar-on`, `--sbar-h` + 132 px).
   Hidden while `body.consent-open`, `body.sheet-open`, while any sheet or the store pop-up is open, over an open map
-  (`.away`, site.js measures `.smap-map` against the tab so the map's zoom and attribution stay usable), in print.
+  or a state tile map (`.away`, site.js measures `.smap-map, .tilemap` against the tab on scroll, resize and after a
+  click, so the map's zoom and attribution and the right column of tiles (VI, MA on a 375 px phone) stay usable; it
+  comes back as soon as the map scrolls past), in print.
 - **Analytics:** `promo_open` (not for the automatic peek) and `promo_click`, through `window.track`; clicks also
   count as `ui_click` with `click_area` `side_tab`.
 ## Directions: choose a map app (owner 2026-12-22: "can we give people option on how to open the map instead of just google")
@@ -593,7 +595,8 @@ should get a tool tip ... also make the state wave from left to right smooth and
 - *Checks:* `site.test.mjs` (every tile has its numbers, tooltip target and column; ranks agree with the counts,
   one #1, rank lines only in the top 5), `context.test.mjs` (`rankBy`, `stateTips`), and
   `scripts/tests/statemap.browser.mjs` (hover, focus, touch, event once per state, wave running and paused, reduced
-  motion and print, no sideways scroll, contrast; optional screenshot dir).
+  motion and print, no sideways scroll, contrast, the Grocery prices tab hidden while the map is under it on a
+  375 px phone and back once it is not; optional screenshot dir).
 Header strip: "Not affiliated with USDA or any state agency. Independent guide · we never ask for your card
 number or PIN." (the disclaimer sentence must stay exact: safety.mjs and the tests match it).
 
@@ -751,13 +754,17 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
   map frame: the biggest towns (at most 6) as gold pins with their store counts (1.9k, 30k over 999) and names,
   placed by the mean of their stores' own coordinates, north up, pushed apart just enough to read, and an N
   arrow. No roads or rivers (nothing invented). A pin whose name cannot be placed is left out (a pin without a
-  name would be misread). Map pins (`mapPins` in og.mjs): towns on state, county, type and incentive pages; ZIP
-  codes on city pages; states on chain pages and home. ZIP pages, new/stopped, help pages and the 404 get the
+  name would be misread). Map pins (`mapPins` in og.mjs): towns on state, county, type, incentive and chain-in-state
+  pages (that chain's stores in the state only); ZIP codes on city pages; states on chain pages and home. ZIP pages, new/stopped, help pages and the 404 get the
   card without the map. Pages with no number (about, partners, card safety, My stores, 404) show their H1 and
   "A free, independent guide to stores that take EBT".
 - **Wording** comes from the page's own H1 (`cardText`): "581 stores take EBT in Fulton County, GA"; chains
   "21,206 / Dollar General locations take EBT" (count from the title); home "246,590 / stores take EBT
   nationwide". A page can set `card: { num, text }` to override. No dashes.
+  Type names go through `lower()`/`typeNoun()` (html.mjs): the first letter is lower-cased ("grocery stores") unless
+  the name carries its own capitals after the first word, so "6,669 Restaurant Meals Program restaurants" keeps the
+  program's name (one RMP store reads "1 Restaurant Meals Program restaurant", `unit` in `TYPES`). The H1, the card
+  and the image alt all copy that wording.
 - **How it is drawn (option chosen 2026-12-22):** plain Node, no npm package, no browser in the build. Chrome
   rendered, once, the two bases (with and without the map frame) and every glyph of Bricolage Grotesque (SIL OFL)
   at the card's sizes with advances and kerning per size (`scripts/og-assets.mjs`, dev only, output committed in

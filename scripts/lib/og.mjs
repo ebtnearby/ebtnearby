@@ -84,7 +84,7 @@ function pins(stores, key) {
     .map((e) => ({ label: e.label, n: e.n, lat: Math.round((e.lat / e.pts) * 1e4) / 1e4, lon: Math.round((e.lon / e.pts) * 1e4) / 1e4 }));
 }
 /** Every page's map pins by path: towns for states, counties, type and incentive pages; ZIP codes for cities;
- * states for chains and home. ZIP pages and pages not listed here get the card without a map. */
+ * states for chains and home; towns for a chain in one state. ZIP pages and pages not listed here get the card without a map. */
 export function mapPins(states = [], chains = []) {
   const out = new Map(), town = (s) => s.ci, st = (s) => s.st;
   out.set('/', pins(states.flatMap((x) => x.stores), st));
@@ -95,7 +95,10 @@ export function mapPins(states = [], chains = []) {
     for (const t of TYPES) if (t.slug && s.typePages?.has(t.code)) out.set(`/${s.slug}/${t.slug}/`, pins(s.stores.filter((x) => x.t === t.code), town));
     if (s.incPage) out.set(`/${s.slug}/snap-incentives/`, pins(s.stores.filter((x) => x.inc), town));
   }
-  for (const c of chains) out.set(c.url, pins(c.stores, st));
+  for (const c of chains) {
+    out.set(c.url, pins(c.stores, st));
+    for (const [code, cs] of Object.entries(c.byState || {})) if (cs.hasPage) out.set(cs.url, pins(c.stores.filter((x) => x.st === code), town));
+  }
   return out;
 }
 

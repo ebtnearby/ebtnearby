@@ -195,3 +195,14 @@ test('built: Restaurant Meals Program and incentive pages', { skip: !built && 'n
     assert.ok(read(`${st.slug}/index.html`).includes(`href="/${st.slug}/snap-incentives/"`), `${st.slug} state page links its incentive page`);
   }
 });
+
+test('built: the Restaurant Meals Program keeps its capitals in every H1, lead, list head and share alt', { skip: !built && 'no dist/' }, () => {
+  const bad = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) { if (!['og', 'data', 'assets', 'nf'].includes(e.name)) walk(p); } else if (e.name === 'index.html' && /restaurant Meals|restaurant meals program/.test(fs.readFileSync(p, 'utf8'))) bad.push(path.relative(DIST, p));
+  } };
+  walk(DIST);
+  assert.deepEqual(bad.slice(0, 5), []);
+  assert.match(read('virginia/restaurant-meals-program/index.html'), /Restaurant Meals Program restaurants by county/);
+});

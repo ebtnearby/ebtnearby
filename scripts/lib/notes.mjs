@@ -166,7 +166,7 @@ export function typeNote(type, state, ctx) {
   const nat = all.filter((s) => s.t === type.code).length;
   const b = band(n, state.stores.length, nat, all.length);
   shape.push(b);
-  const many = type.code === 'RM' ? type.many : lower(type.many); // a program name keeps its capitals
+  const many = lower(type.many); // a program name keeps its capitals
   const parts = [`${esc(type.many)} are ${share(n, state.stores.length)} of the SNAP stores in ${esc(state.name)}, ${VS[b]} the ${share(nat, all.length)} nationwide.`];
   const counties = state.counties.map((c) => ({ c, k: c.stores.filter((s) => s.t === type.code).length })).filter((x) => x.k);
   if (state.counties.length >= 3) {

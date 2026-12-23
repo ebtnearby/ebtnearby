@@ -63,7 +63,7 @@ export const TYPES = [
   { src: 'Farmers and Markets', code: 'FM', slug: 'farmers-markets', one: 'Farmers market or farm', many: 'Farmers markets and farms' },
   { src: 'Specialty Store', code: 'SP', slug: 'specialty-stores', one: 'Specialty store', many: 'Specialty stores' },
   { src: 'Convenience Store', code: 'CV', slug: 'convenience-stores', one: 'Convenience store', many: 'Convenience stores' },
-  { src: 'Restaurant Meals Program', code: 'RM', slug: 'restaurant-meals-program', one: 'Restaurant Meals Program', many: 'Restaurant Meals Program restaurants' },
+  { src: 'Restaurant Meals Program', code: 'RM', slug: 'restaurant-meals-program', one: 'Restaurant Meals Program', unit: 'Restaurant Meals Program restaurant', many: 'Restaurant Meals Program restaurants' },
   { src: 'Other', code: 'OT', slug: null, one: 'Other retailer', many: 'Other retailers' },
 ];
 export const TYPE_BY_SRC = new Map(TYPES.map((t) => [t.src, t]));

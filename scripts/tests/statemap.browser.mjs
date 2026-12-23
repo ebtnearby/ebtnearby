@@ -108,6 +108,19 @@ for (const dark of [false, true]) {
   const tag = dark ? 'dark' : 'light';
   await page.evaluate(() => document.getElementById('states').scrollIntoView({ block: 'center' })); await wait(200);
   ok((await play(page)).join() === 'running', `phone ${tag}: wave running`);
+  const promo = () => page.evaluate(() => {
+    const root = document.getElementById('promo'), tab = root?.querySelector('.promo-tab');
+    if (!tab) return null;
+    const r = tab.getBoundingClientRect(), m = document.querySelector('.tilemap').getBoundingClientRect();
+    const over = m.right > r.left && m.left < r.right && m.bottom > r.top && m.top < r.bottom;
+    return { over, shown: getComputedStyle(root).visibility === 'visible' && !root.hidden };
+  });
+  const pm = await promo();
+  ok(pm && !(pm.over && pm.shown), `phone ${tag}: the Grocery prices tab never covers the tile map (${JSON.stringify(pm)})`);
+  await page.evaluate(() => scrollTo(0, 0)); await wait(300);
+  const pt = await promo();
+  ok(pt && (pt.over || pt.shown), `phone ${tag}: the tab is back once the map is not under it (${JSON.stringify(pt)})`);
+  await page.evaluate(() => document.getElementById('states').scrollIntoView({ block: 'center' })); await wait(300);
   await shot(page, `phone-${tag}-wave`);
   const tx = await expect(page, 'TX');
   await page.tap('.tl[data-st="TX"]'); await wait(250);

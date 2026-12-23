@@ -634,7 +634,7 @@ body.consent-open { padding-bottom: 180px; }
    A 44px vertical tab on the right edge (scripts/lib/promo.mjs; site.js last block) floating over the text, always
    above the scroll buttons and any bottom bar: --promo-bot (tab bar on phones, #sbar when docked). Dim at rest,
    full while the page scrolls, on hover, focus and open. Hidden while the cookie banner, the search sheet or the
-   store pop-up is open, over an open map (.away, set by site.js), in print and without JavaScript. */
+   store pop-up is open, over an open map or a state tile map (.away, set by site.js), in print and without JavaScript. */
 :root { --promo-bot: 140px; --promo-w: min(300px, calc(100vw - 60px)); }
 @media (max-width: 640px) { :root { --promo-bot: calc(188px + env(safe-area-inset-bottom)); } }
 @media (min-width: 641px) { body.sbar-on { --promo-bot: calc(var(--sbar-h) + 132px + env(safe-area-inset-bottom)); } }

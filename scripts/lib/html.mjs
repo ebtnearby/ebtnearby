@@ -16,7 +16,11 @@ export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const num = (n) => Number(n).toLocaleString('en-US');
 export const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
-export const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+/** Lower-case the first letter of a type name ("Grocery stores" -> "grocery stores"), but keep a name that
+ * carries its own capitals after the first word ("Restaurant Meals Program restaurants" stays as is). */
+export const lower = (s) => (/^\S+ [A-Z]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+/** A store type as a counted noun: "1 grocery store", "3 Restaurant Meals Program restaurants". */
+export const typeNoun = (t, n) => lower(n === 1 ? t.unit || t.one : t.many);
 export const stateName = (code) => STATE_BY_CODE.get(code)?.name || code;
 
 // ------------------------------------------------------------------ icons (inline, no downloads)

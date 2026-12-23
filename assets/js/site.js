@@ -340,7 +340,7 @@
       for (const a of box.querySelectorAll('.tl')) {
         const [n, url] = val(a.dataset.st);
         a.href = url;
-        a.title = `${data[a.dataset.st].n}: ${num(n)} ${k ? NAMES[k].toLowerCase() : 'stores'}`;
+        a.title = `${data[a.dataset.st].n}: ${num(n)} ${k ? (k === 'RM' ? 'Restaurant Meals Program restaurants' : NAMES[k].toLowerCase()) : 'stores'}`;
         a.classList.toggle('none', !n);
       }
       const top = Object.keys(data).map((st) => [st, ...val(st)]).sort((x, y) => y[1] - x[1]).slice(0, 5);
@@ -787,7 +787,7 @@
 // The tab and a <template> come from scripts/lib/promo.mjs; the drawer is built from the template on the first open.
 // Tap or click pins it open; mouse hover and keyboard focus open it too. Escape, Close, a tap outside or the pointer
 // leaving (when not pinned) tuck it back; focus returns to the tab. Dim at rest, full while the page scrolls. Peeks
-// out once per browser session (never with reduced motion). Hidden over an open map (.away). Events: promo_open,
+// out once per browser session (never with reduced motion). Hidden over an open map or a state tile map (.away). Events: promo_open,
 // promo_click (through window.track, so consent and masking apply).
 (() => {
   'use strict';
@@ -842,12 +842,12 @@
   document.addEventListener('pointerdown', (e) => { if (isOpen() && !root.contains(e.target)) close(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) close(root.contains(document.activeElement)); });
 
-  // Full while the page moves, dim 1 s after it stops; hidden while an open map sits under the tab.
+  // Full while the page moves, dim 1 s after it stops; hidden while an open map or a tile map sits under the tab.
   let rest = 0, raf = 0;
   const overMap = () => {
     raf = 0;
     const r = tab.getBoundingClientRect();
-    const hit = [...document.querySelectorAll('.smap-map')].some((m) => {
+    const hit = [...document.querySelectorAll('.smap-map, .tilemap')].some((m) => {
       const b = m.getBoundingClientRect();
       return b.height > 0 && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom;
     });
