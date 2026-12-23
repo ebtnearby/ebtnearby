@@ -41,7 +41,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 1. `GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs --offline --states all` (needs `.cache/raw/`, see Local). The
    build runs `safety.mjs` and `checkBar()` on every page and fails on a broken rule. Read its `plan:`, `cut:`,
    `pages by kind:` and `built ... pages, ... files` lines; report changes to them.
-2. `node scripts/test.mjs`: every test passes (75 on 2026-12-22).
+2. `node scripts/test.mjs`: every test passes (TESTCOUNT on 2026-12-22).
 3. Build once more **with GA4 off** (`node scripts/build.mjs --offline --states all`, no `GA4_ID`) and run
    `node scripts/test.mjs` again: no page may load `ga.js` or talk to Google, and everything else must still work.
 4. Browser checks (Playwright is not in the repo; a scratch `playwright-core` with the installed Chrome works):
@@ -131,10 +131,10 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/snapshot.mjs` | The last run's state: snapshot, 5% guards (total, per state), diff, changes files, 30-day window, page hashes |
 | `scripts/lib/clean.mjs` | Name junk, title case, place names, home-farm rule |
 | `scripts/lib/model.mjs` | State → counties → cities → ZIP areas (quality bar applied); county labels; centroids; nearest |
-| `scripts/lib/quality.mjs` | Quality bar: thresholds, duplicate check, `checkBar()` (fails the build on a thin page) |
+| `scripts/lib/quality.mjs` | Quality bar: thresholds, duplicate check, `fullLists`, `pickChainStates`, `chainStateSlug`, `checkBar()` (fails the build on a thin page) |
 | `scripts/lib/notes.mjs` | Place notes: sentences chosen by the page's own numbers |
 | `scripts/lib/html.mjs` | `layout()` (head with `ga.js`, header, hero, search card, sidebar, footer, tab bar, `#sbar` shell, sheet, pop-up), store cards, `mapPanel()`, schema, FAQ |
-| `scripts/lib/pages.mjs` | Every page type |
+| `scripts/lib/pages.mjs` | Every page type (also `RMP_STATES`, the USDA list of states that run the Restaurant Meals Program) |
 | `scripts/lib/chains.mjs` | Chain alias table for "Does ___ take EBT?" pages |
 | `scripts/lib/census.mjs` | SNAP household share (ACS S2201); `normPlace`, `findCounty` (county matching) |
 | `scripts/lib/foodaccess.mjs` | Food access line from `ebtnearby-data` (`food-access.json`) |
@@ -146,11 +146,13 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>` |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
+| `scripts/tests/pages.test.mjs` | Chain-in-state, RMP and incentive pages: thresholds, duplicates, slug collisions, 404 guesses, safety; built-site checks |
 | `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `statemap.browser.mjs`, `mapapp.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
 | `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; then the sticky search bar block, the sister-site side tab block and the map app block; `mapapp.js` is the chooser) |
 | `assets/js/ga.js` | GA4 sender, cookie banner, site-wide events (only when `GA4_ID` is set) |
 | `assets/js/statemap.js` | Home only: the state tile map tips (imported by site.js when `.tilemap` is on the page; its own CSS) |
 | `assets/js/mapapp.js` | The map app chooser for directions, imported by site.js only when needed ("Directions: choose a map app") |
+| `assets/js/chainnear.js` | Chain-in-state pages only: "Near you right now" (this chain's 5 closest locations, location kept on the phone) |
 | `assets/js/map.js`, `assets/css/map.css`, `assets/vendor/leaflet/` | Maps, imported by site.js only on tap; self-hosted Leaflet 1.9.4 (BSD-2, `LICENSE` beside it) |
 | `assets/js/notfound.js`, `notfound-guess.js`, `assets/css/notfound.css` | 404 only: reads the missing address, "Did you mean" links (guess logic is pure, tested in Node) |
 | `.github/workflows/update.yml`, `tests.yml` | Update when USDA data changes (check every 6 h, build, deploy, save state); tests on every push |
@@ -240,17 +242,21 @@ the next real change, since nothing is saved without a deploy); one state change
 | `/<state>/<city>/` | City (15+ stores, 10+ in a county over 300, not the same list as its county). Over 300 stores: split into ZIP pages; ZIP codes under 10 stores listed on it (`#zip-<zip>`) |
 | `/<state>/<city>/<zip>/` | ZIP area of a big city, 10+ stores (1,433 pages) |
 | `/<state>/<type>/` | Store type per state (10+ stores); over 300 stores lists counties instead |
-| `/<state>/snap-incentives/`, `/snap-incentives/` | GusNIP / Waiver stores; states under 5 are a section `#st-<state>` of the national page |
+| `/<state>/snap-incentives/`, `/snap-incentives/` | GusNIP / Waiver stores, H1 from what the list holds ("19 farmers markets and stores in Indiana offer SNAP incentives"), counts by county (`#inc-<county>`), grouped by program (`Incentive_Program`); `Grantee_Name` is shown as "Grant holder in USDA's data", and as the program name only when it names a program (`PROGRAM_WORDS`: Double Up, Food Bucks...); states under 5 are a section `#st-<state>` of the national page |
+| `/<state>/restaurant-meals-program/`, `/restaurant-meals-program/` | Restaurant Meals Program (the RM type page): USDA explainer (state option, who qualifies, card coded by the state; source link), restaurants by county (counties with counts over 300). States under `RMP_MIN` 10 are a section `#st-<state>` of the national page, never of the state page |
+| `/<state>/<chain>/` | Chain in a state (`chainStatePage`, owner design 2026-12-22), see "Chain pages" |
 | `/<state>/new-snap-retailers/`, `/<state>/stopped-accepting-snap/`, national | Last 30 days; a state page only with 5+ stores, smaller states are a section `#st-<state>` of the national page; the national page is noindex when empty |
 | `/<state>/feed.xml` | RSS: new and closed stores |
 | `/does-<chain>-take-ebt/`, `/chains/` | Chain pages (106 chains with 50+ locations) |
 | `/ebt-card-safety/`, `/partners/`, `/about/`, `/my-stores/` (noindex), `/404.html`, `/embed/` (noindex) | |
 - City slugs never take a reserved slug (type slugs, `snap-incentives`, ...) or a county slug: they get `-city`.
+- Chain-in-state slugs (`chainStateSlug`) never take a reserved, county or town slug of that state (towns without a
+  page count too, so the URL never moves): they get `-stores`, then `-stores-2`. Today only `/indiana/speedway-stores/`.
 - **Light pages** (owner 2026-12-22, "break them down by town ... to make them light"): `PAGE_LIST_MAX = 300`
   for counties, cities and type pages. Largest page about 373 KB raw (Cook County, 41 KB gzipped).
 - **File budget:** `FILE_LIMIT = 19000` planned; the build raises the city minimum above `CITY_PAGE_MIN` if needed
   and fails over 20,000 on disk (a leftover of the Cloudflare plan; GitHub Pages has no file cap, size is what
-  counts). 2026-12-22 (integrated build): 7,889 pages, 11,281 files, 552 MB.
+  counts). 2026-12-22 (integrated build): 7,889 pages, 11,281 files, 552 MB; with `more-pages`: 8,718 pages, 12,111 files, 661 MB.
 - Lists are ordered **real groceries first**: Supermarket, Grocery, Super store, Farmers market, Specialty,
   Restaurant Meals Program, Convenience, Other; then by name.
 - Nearby: counties near a county, towns near a county/city/ZIP, ZIP codes near a ZIP (centroids of stores).
@@ -274,15 +280,23 @@ the build prints what each cut (`cut:` line) and the pages by kind; report those
   `TYPE_MIN` 10 (below: section `#type-<slug>` of the state page). State incentive page: `INCENTIVE_MIN` 5;
   state new / stopped page: `CHANGES_MIN` 5 (below: section `#st-<state>` of the national page). RSS feeds are
   written for every state whatever the count.
+- Restaurant Meals Program per state: `RMP_MIN` 10 (below: section `#st-<state>` of `/restaurant-meals-program/`;
+  cut `rmpThin`, New Jersey's 1 in 2026-12-22 data).
+- Chain in a state: `CHAIN_STATE_MIN` 15 (the city bar: it is a slice of the state's list too). Not built when the
+  state holds `DUP_OVERLAP` or more of the chain (`chainStateNational`: the chain page already is that list, so it
+  shows "<chain> in <state> by county" `#in-<state>` instead: Publix in Florida, H-E-B in Texas, 37 in all) or when
+  the list repeats one the state's pages show in full (`fullLists`: county pages, type pages, the state page's
+  sections; `chainStateDup`, none today). 2026-12-22: 828 pages, cut 763 thin, 37 national, 0 dup.
 - noindex only for utility views: `/my-stores/`, `/embed/`, `/404.html`, and the national new / stopped pages
   while they are empty (they are linked from every footer). `checkBar()` fails the build on noindex anywhere else
   and on any built page under its minimum or repeating its county; `site.test.mjs` checks that noindex pages have
   no canonical and are not in the sitemap, that every other page has one self canonical and is in the sitemap,
   and that every `#section` link finds its id.
 - 2026-12-22 data (cuts): `{"countyThin":245,"cityUnder5":12595,"cityThin":4638,"cityDup":676,"zipThin":664,
-  "typeThin":10,"typeDup":0,"incentiveThin":3,"incentiveDup":0,"changesThin":0}` (`cityUnder5` never had pages).
-  Pages: 2,891 counties, 3,071 cities, 1,433 ZIP areas, 318 type pages, 7 incentive pages; 7,885 in the sitemap
-  (was 14,121), 4 noindex.
+  "typeThin":9,"typeDup":0,"incentiveThin":3,"incentiveDup":0,"changesThin":0,"rmpThin":1,"chainStateThin":763,
+  "chainStateNational":37,"chainStateDup":0}` (`cityUnder5` never had pages). Pages (branch `more-pages`): 2,891
+  counties, 3,071 cities, 1,433 ZIP areas, 309 type pages + 9 RMP pages, 7 incentive pages, 828 chain-in-state
+  pages; 8,714 in the sitemap (was 14,121, then 7,885), 4 noindex.
 - URLs that stop existing just 404 (the site was a day old; the sitemap had not been submitted). Never keep a
   noindex stub for them. The 404 page guesses the section that now lists the place (see "Not found page").
 - **Place notes** (`notes.mjs`, the DOTDecoded advice-block idea): a short paragraph on state, county, city, ZIP
@@ -296,7 +310,24 @@ the build prints what each cut (`cut:` line) and the pages by kind; report those
 
 ## Chain pages (`chains.mjs`)
 Alias table of regexes on the lower-cased name, first match wins (put specific before general, e.g. Giant Eagle
-before Giant Food). A page only with `CHAIN_MIN = 50` locations. Wording: "locations in USDA's list", never "all
+before Giant Food). A page only with `CHAIN_MIN = 50` locations. Its state rows link to the chain-in-state page,
+else the chain page's own `#in-<state>` county list (state is most of the chain), else the state page
+(`chainStateLink`); state pages list "Chains that take EBT in <state>" (their chain-in-state pages).
+**Chain in a state** (`/nebraska/dollar-general/`, owner design "Chain in state · Dollar General in Nebraska",
+2026-12-22): breadcrumb Home > Chains > <chain> > <state>; a light hero (`hero.cls = 'cs'`) with the count huge
+in `--tint` beside the H1 "<N> <chain> stores take EBT in <state>", the lead "<N> of <state>'s <total> SNAP
+retailers are <chain> locations...", a gold `.confirm` "Stores are authorized one by one..."; on the right a dark
+tile map card "<chain> · other states" (`TILE_MAP`: here gold, has the chain green and linked, none listed dim,
+text 5.2:1 or more). "By county": two columns of counties with the chain's real count, linked to county pages.
+"Near you right now" (sidebar, `assets/js/chainnear.js`, hidden without JS): with the visit's saved location
+(`ebtn-loc`) or Use my location, reads the nearest county files (inline `#cnear-data`: county JSON, centroid, the
+chain's record ids) and lists the 5 closest, numbered, with Directions; names open the store pop-up; a near-me area
+(`.smap-here[data-near]`), so taps carry the store type only; the "ZIP code or city" link focuses the one search
+box (no second input). Then the place note (`chainStateNote`), the full store list by county (pages over 300 stores
+have only the county counts), cities with the most, and "Good to know" (FAQ: does every one take EBT, what can I
+buy, which county has the most; "EBTNearby is not affiliated with <chain>"). No online EBT answer (out of scope).
+Restaurant chains say "restaurants". Weight 2026-12-22: Nebraska Dollar General 23.9 KB gz HTML (63.1 KB first
+visit with site.css, site.js, ga.js and chainnear.js 2.3 KB); the chain-page CSS block adds 0.9 KB gz to site.css. Wording: "locations in USDA's list", never "all
 stores"; no logos; "EBTNearby is not affiliated with X". Fuel brands (Shell, BP, Exxon...) are left out on
 purpose: the stations are independent. Restaurant chains (McDonald's, Subway, Jack in the Box...) are answered
 "only some locations, through the Restaurant Meals Program" when most of the locations are type RM.
@@ -506,7 +537,9 @@ number or PIN." (the disclaimer sentence must stay exact: safety.mjs and the tes
   `oh`..., which only hint the town search, `bangor-me`; a name 1 or 2 edits off, `georiga`), a 5-digit ZIP, store
   type words, incentive words (gusnip, incentive, bucks), new/closed words, page words (about, privacy, scam,
   balance, partners, saved) and the words left. `suggest()`: the ZIP area page or section, then the town or county
-  that lists the ZIP; the chain page (`does-wallmart-take-ebt`, `dollar-general`); towns and counties of the state
+  that lists the ZIP; with a state, the chain-in-state page first (`/al/dolar-general/` -> `/alabama/dollar-general/`,
+  index `h`), then the chain page (`does-wallmart-take-ebt`, `dollar-general`); restaurant words with no state ->
+  `/restaurant-meals-program/`, with a state -> its RMP page or national section; towns and counties of the state
   (edit distance with neighbour swaps, `saint/st`, `fort/ft`, `mount/mt`, "county" optional, prefixes): own page,
   else the section that lists it (`/georgia/luthersville/` -> `/georgia/meriwether-county/#luthersville`, a small
   county -> `/georgia/#taliaferro-county`), a city the county page repeats -> the county page
@@ -519,7 +552,7 @@ number or PIN." (the disclaimer sentence must stay exact: safety.mjs and the tes
 - **Data (light):** inline `#nf-data` (states, chains, national pages, type names; page about 5.4 KB gz). A ZIP
   reads `/data/zip/<2>.json` (the search's own shard) to find its state. Then one `/nf/<st>.json` (`c` counties and
   `t` towns `[slug, name or '', target?]`, no target = own page, else an address under the state page; `z` ZIP ->
-  [town, target?]; `k` type/incentive/new/stopped urls; largest TX 18.7 KB gz) or, with no state, up to 3
+  [town, target?]; `k` type/incentive/new/stopped urls; `h` chain slug -> chain-in-state page slug; largest TX 18.7 KB gz) or, with no state, up to 3
   `/nf/towns/<a>.json` (largest 20.7 KB gz). Names are '' when the slug spells them. Never `places.json` (270 KB
   gz). `/nf/` is outside `/data/` so the store-JSON test and the service worker's data cache leave it alone.
 - **Checks:** `scripts/tests/notfound.test.mjs`: parsing, chain matching, the indexes from a fixture state built
@@ -604,7 +637,7 @@ table lists one no code sends. Every event also carries `page_type`. Every modul
 as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; without GA4 it is undefined and nothing is sent.
 | Event | Sent by | Parameters |
 |---|---|---|
-| `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chains`, `my_stores`, `card_safety`, `partners`, `about`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
+| `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chain_state`, `rmp` (national RMP page), `chains`, `my_stores`, `card_safety`, `partners`, `about`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain and chain-in-state pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
 | `scroll`, `user_engagement` | `ga.js` | `percent_scrolled` 25, 50, 75, 90 (pages at least 1.25 screens tall); engaged time in `_et` when the page is hidden |
 | `ui_click` | `ga.js`, every link, button, summary and option | `click_kind` (`link`, `button`, `summary`), `click_area` (`map_app` for the map app chooser, `header`, `hero`, `search`, `sticky_search`, `breadcrumbs`, `filters`, `map`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `side_tab`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area), `click_id`, `position` (place in its list, or tab number) |
 | `faq_open`, `section_open` | `ga.js`, a `<details>` opened | `question`, `position`; other sections: `section`, `click_area` |
@@ -618,7 +651,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `state_tile_hover` | `statemap.js`, home tile map: the tip shown for 400 ms (hover or keyboard focus) or a first tap; once per state per page view | `state` (code) |
 | `filter_select`, `kind_pick` | `site.js`, type chips on lists; the home kind buttons | `store_type` (code or `all`), `shown` (cards left); `kind` |
 | `search`, `search_select`, `search_abandon` | `site.js`, the search card and sheet | search (submit, ZIP row): `search_term` (masked), `query_kind` (`zip`, `number`, `place`, `place_number`), `query_length`, `results`, `counties` (ZIP), `outcome` (`zip`, `place`, `no_results`), `via` (`submit`, `row`); select: `search_term`, `position`, `place_type` (`City`, `County`, `State`), `link_path`, `via` (`tap`, `keyboard`); abandon (sheet closed with text and no search): `search_term`, `suggestions` |
-| `near_me_click`, `near_me_result`, `near_me_forget` | `site.js`, Use my location / Near me | click: `via` (`button`, `sheet_row`), `cached`; result: `outcome` (`found`, `none`, `denied`, `unavailable`, `timeout`, `error`, `load_failed`), `results` (max 20), `banner_types`, `nearest_state`, `nearest_county` (slug), `cached`. Never a position or a distance |
+| `near_me_click`, `near_me_result`, `near_me_forget` | `site.js`, Use my location / Near me; `chainnear.js` (chain-in-state panel) | click: `via` (`button`, `sheet_row`, `chain_panel`), `cached`; result: `outcome` (`found`, `none`, `denied`, `unavailable`, `timeout`, `error`, `load_failed`), `results` (max 20), `banner_types`, `nearest_state`, `nearest_county` (slug), `cached`. Never a position or a distance |
 | `sheet_open`, `sheet_close`, `menu_open` | `site.js`, the bottom sheet and the phone menu | `sheet` (`search`, `near_me`, `zip`, `menu`, `app`); close: `how` (`done`, `scrim`, `escape`, `drag`, `forget`) |
 | `share`, `page_jump` | `site.js`, Share button; scroll buttons | `method` (`web_share`, `clipboard`, `prompt`), `outcome` (`shared`, `cancelled`, `copied`, `shown`); `dir` (`top`, `bottom`), `from_pct` |
 | `get_app_click`, `app_install_prompt`, `app_installed`, `sw_install` | `site.js`, Get app (tab bar, sidebar, menu), the install prompt, the service worker | `via` (area), `method` (`prompt`, `ios_steps`, `steps`); `outcome` (`accepted`, `dismissed`); none; `kind` (`first`, `update`) |

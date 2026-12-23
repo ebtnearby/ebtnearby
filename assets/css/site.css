@@ -717,3 +717,61 @@ html { scrollbar-color: var(--g-500) var(--bg); }
 .ico.nav { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M21 3 3 10.5l7.2 2.3L12.5 20z'/%3E%3C/svg%3E"); }
 @media (prefers-reduced-motion: reduce) { .mapapp-sw, .mapapp-sw::after { transition: none; } }
 @media print { .mapapp-line, .mapapp-set { display: none; } }
+/* ---------------------------------------------------------------- chain-in-state page (owner design "Chain in state",
+   2026-12-22): a light hero with a huge count beside the H1, the gold "authorized one by one" note, a dark tile map
+   card of the other states; "By county" beside "Near you right now"; "Good to know" with its title on the left. */
+.hero.cs { background: none; color: var(--ink); padding: 28px 0 60px; }
+.hero.cs .hero-in { align-items: flex-start; }
+.hero.cs .hero-text { max-width: 620px; }
+.hero.cs .crumbs ol { color: var(--ink-2); }
+.hero.cs .crumbs a { color: var(--tint); text-decoration-color: currentColor; }
+.hero.cs h1 { display: flex; align-items: center; gap: 14px; font-size: clamp(4.2rem, 11vw, 7.4rem); line-height: .9; letter-spacing: -.06em; color: var(--tint); font-weight: 900; margin-bottom: 16px; }
+.hero.cs h1 .h1w { font-size: clamp(1.45rem, 3.2vw, 2.3rem); line-height: 1.08; letter-spacing: -.03em; color: var(--ink); font-weight: 800; }
+.hero.cs .sub { color: var(--ink-2); }
+.hero.cs .confirm { margin: 18px 0 0; background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.hero.cs .confirm svg { color: var(--gold-ink); }
+.cs-map { flex: none; width: 380px; background: var(--g-900) var(--grain-strong); background-size: 160px 160px; color: #fff; border-radius: 22px; padding: 18px; }
+.cs-map-h { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 12px; font-size: .78rem; }
+.cs-map-h span:first-child { text-transform: uppercase; letter-spacing: .08em; font-weight: 800; }
+.cs-map-h span:last-child { white-space: nowrap; }
+.cs-map .tilemap { gap: 4px; }
+.cs-map .tl { font-size: .62rem; border-radius: 6px; }
+.cs-map span.tl:hover { transform: none; }
+.cs-map .tl.here, .cs-map span.tl.here:hover { background: var(--gold); color: var(--gold-ink); }
+.cs-map .tl.none, .cs-map .tl.none:hover { background: rgba(255, 255, 255, .07); color: rgba(255, 255, 255, .6); } /* 5.2:1 */
+.cs-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; font-size: .8rem; color: rgba(255, 255, 255, .88); }
+.cs-legend .k::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; background: #23704f; }
+.cs-legend .here::before { background: var(--gold); }
+.cs-legend .none::before { background: rgba(255, 255, 255, .18); }
+.cs-counties h2, .cnear h2, .gtk-head h2 { font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.035em; font-weight: 800; margin: 0 0 6px; }
+.cs-counties .note { margin-top: 0; }
+.cs-counties .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cnear .cnear-list { list-style: none; margin: 12px 0; padding: 0; }
+.cnear .cnear-list li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--ink-3); }
+.cnear .cnear-list li:last-child { border-bottom: 1px solid var(--ink-3); }
+.cnear-n { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--gold); color: var(--gold-ink); border: 1.5px solid var(--ink); display: grid; place-items: center; font-weight: 800; font-size: 1.1rem; }
+.cnear-s { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cnear-s .sn { font-size: 1.08rem; font-weight: 800; text-align: left; }
+.cnear-s .ad, .cnear-d { color: var(--ink-2); font-size: .92rem; }
+.cnear-s .dir { align-self: flex-start; margin-top: 6px; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 10px 18px; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
+.cnear-s .dir:hover { text-decoration: none; opacity: .9; }
+.cnear-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.cnear-acts .btn-gold { height: 46px; padding: 0 18px; }
+.cnear-q { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 999px; color: var(--ink); font-weight: 600; }
+.cnear-q:hover { text-decoration: none; border-color: var(--tint); color: var(--tint); }
+.faq[data-gtk] .gtk-head p { margin: 0 0 8px; color: var(--ink-2); }
+.faq[data-gtk] .gtk-head .note { font-size: .86rem; }
+@media (min-width: 900px) {
+  .faq[data-gtk] { display: grid; grid-template-columns: 1fr 2fr; gap: 40px; align-items: start; }
+}
+@media (max-width: 900px) {
+  .hero.cs .hero-in { flex-direction: column; }
+  .cs-map { width: 100%; max-width: 460px; }
+}
+@media (max-width: 640px) {
+  .hero.cs { padding: 18px 0 52px; }
+  .hero.cs h1 { gap: 10px; font-size: 3.6rem; }
+  .hero.cs h1 .h1w { font-size: 1.3rem; }
+  .cs-counties .cols { grid-template-columns: 1fr; }
+}
+@media print { .cs-map, .cnear { display: none !important; } .hero.cs h1, .hero.cs h1 .h1w { color: #000 !important; } }

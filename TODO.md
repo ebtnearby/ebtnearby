@@ -8,6 +8,8 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   Waiting for the owner's review and go before it is pushed to `main`. The feature branches are superseded by it.
 - `priceprint-tab` (2026-12-22): the PricePrint side tab, built on top of `integrate`. Waiting for review.
 - `state-map` (2026-12-22): home state tile map texture, tooltips and wave, on top of `integrate`. Waiting for review.
+- `more-pages` (2026-12-22, from `integrate`): chain-in-state pages (owner design), Restaurant Meals Program pages,
+  state incentive pages by county and program. Waiting for review.
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
@@ -72,6 +74,16 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
       stores; Google stays the no-JS link; `directions_click` gets `app`, new `map_app_choose`. See CLAUDE.md
       "Directions: choose a map app".
   - [ ] GA4 custom definitions: dimension `app`, dimension `remembered`.
+- [x] **Chain-in-state pages** (owner 2026-12-22), done 2026-12-22 on `more-pages`: `/<state>/<chain>/` for 828
+      chain and state pairs (`CHAIN_STATE_MIN` 15; cut 763 thin, 37 most of the chain), owner design "Chain in
+      state" (huge count, tile map of the other states, By county, Near you right now, Good to know). Slug yields to
+      a town or county (`/indiana/speedway-stores/`). See CLAUDE.md "Chain pages".
+- [x] **Restaurant Meals Program by state** (owner 2026-12-22), done 2026-12-22: `/<state>/restaurant-meals-program/`
+      (9 states, `RMP_MIN` 10) with the USDA explainer, and `/restaurant-meals-program/` with every state and a
+      section for the small ones (New Jersey, 1). Recheck USDA's list of RMP states when a state joins the data.
+- [x] **SNAP incentives per state** (owner 2026-12-22), done 2026-12-22: headline from the list ("19 farmers markets
+      and stores in Indiana offer SNAP incentives"), counts by county, grouped by program; the grantee is shown as
+      grant holder (or as the program name only when it names one).
 - [x] Sticky search bar for computers and tablets (owner 2026-12-22), done 2026-12-22: bottom bar with the same
       search form, near me, a store-type picker on list pages and a "/" shortcut; hides while the cookie banner is
       open; events through `window.track`. See CLAUDE.md Client.
