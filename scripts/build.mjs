@@ -1,0 +1,286 @@
+// Weekly build: pull -> guard (abort on >5% drop) -> diff into a changes file -> clean -> JSON -> HTML
+// -> sitemap (honest lastmod) -> list of changed URLs for IndexNow. Writes dist/ and .cache/state/.
+//
+//   node scripts/build.mjs                 states from EBT_STATES (default GA), live pull
+//   node scripts/build.mjs --states GA,FL  these states;  --states all  every state + DC
+//   node scripts/build.mjs --offline       reuse .cache/raw/<ST>.json from an earlier pull
+//   node scripts/build.mjs --resume        reuse states pulled in the last 24 hours, pull the rest
+//   node scripts/build.mjs --force         skip the 5% drop guard (structural checks still run)
+//   node scripts/build.mjs --date 2026-12-22   pretend the pull happened on this day (tests)
+//   node scripts/build.mjs --if-changed    stop early (exit 0, skip=true) when the feed has not changed since the
+//                                          last pull and that pull is under 28 days old. Used by the weekly workflow.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { CACHE, CITY_MIN_STORES, DIST, FILE_LIMIT, ROOT, SITE, STATES, STATE_DIR, TYPES, slugify } from './lib/config.mjs';
+import { cleanRows } from './lib/clean.mjs';
+import { feedLastEdit, fetchState } from './lib/fetch.mjs';
+import { PULLED, layout } from './lib/html.mjs';
+import { buildState } from './lib/model.mjs';
+import * as P from './lib/pages.mjs';
+import { checkPage } from './lib/safety.mjs';
+import { CHAIN_MIN, chainOf } from './lib/chains.mjs';
+import { cityKey } from './lib/model.mjs';
+import { loadCensus } from './lib/census.mjs';
+import { embedPage } from './lib/embed.mjs';
+import {
+  diffStores, guardDrop, loadMeta, loadPages, loadSnapshot, pruneChanges, recentChanges, saveChanges, saveMeta,
+  savePages, saveSnapshot,
+} from './lib/snapshot.mjs';
+
+const argv = process.argv.slice(2);
+const opt = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : d; };
+const flag = (n) => argv.includes(`--${n}`);
+const log = (...a) => console.log(...a);
+
+const want = (opt('states') || process.env.EBT_STATES || 'GA').toUpperCase();
+const CODES = want === 'ALL' ? STATES.map((s) => s.code) : want.split(',').map((s) => s.trim()).filter(Boolean);
+for (const c of CODES) if (!STATES.some((s) => s.code === c)) throw new Error(`Unknown state ${c}`);
+const TODAY = opt('date') || new Date().toISOString().slice(0, 10);
+const PULLED_TEXT = new Date(`${TODAY}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+// ------------------------------------------------------------------ 0. has the feed changed?
+const meta = loadMeta(STATE_DIR);
+const setOutput = (k, v) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`); };
+let sourceEdit = meta.sourceEdit || null;
+if (!flag('offline')) {
+  sourceEdit = await feedLastEdit().catch((e) => { log(`feed date unknown (${e.message}): full pull`); return null; });
+  const seen = sourceEdit ? new Date(sourceEdit).toISOString().slice(0, 10) : 'unknown';
+  const age = meta.pulledAt ? (Date.parse(TODAY) - Date.parse(meta.pulledAt)) / 864e5 : Infinity;
+  const sameStates = CODES.every((c) => meta.counts?.[c] != null);
+  if (flag('if-changed') && sourceEdit && sourceEdit === meta.sourceEdit && sameStates && age < 28) {
+    log(`feed unchanged since ${seen} (last pull ${meta.pulledAt}): nothing to do`);
+    setOutput('skip', 'true');
+    process.exit(0);
+  }
+  log(`feed data last changed ${seen}`);
+}
+setOutput('skip', 'false');
+
+// ------------------------------------------------------------------ 1. pull
+const raw = new Map();
+fs.mkdirSync(path.join(CACHE, 'raw'), { recursive: true });
+for (const code of CODES) {
+  const f = path.join(CACHE, 'raw', `${code}.json`);
+  const fresh = fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < 864e5;
+  if (flag('offline') || (flag('resume') && fresh)) {
+    if (!fs.existsSync(f)) throw new Error(`--offline: no ${f}`);
+    raw.set(code, JSON.parse(fs.readFileSync(f, 'utf8')));
+  } else {
+    log(`pull ${code}`);
+    const rows = await fetchState(code, flag('verbose') ? log : () => {});
+    fs.writeFileSync(f, JSON.stringify(rows));
+    raw.set(code, rows);
+  }
+  log(`  ${code}: ${raw.get(code).length} rows`);
+}
+
+// ------------------------------------------------------------------ 2. guard on counts
+const counts = Object.fromEntries(CODES.map((c) => [c, raw.get(c).length]));
+if (flag('force')) log('guard: skipped (--force)');
+else log(guardDrop(meta.counts || {}, counts));
+
+// ------------------------------------------------------------------ 3. clean, diff, changes file
+const cleaned = new Map(CODES.map((c) => [c, cleanRows(raw.get(c))]));
+const noHistory = new Set();
+const added = [], removed = [];
+for (const code of CODES) {
+  const prev = loadSnapshot(STATE_DIR, code);
+  if (!prev) { noHistory.add(code); continue; }
+  const d = diffStores(prev, cleaned.get(code));
+  added.push(...d.added); removed.push(...d.removed);
+  log(`  ${code}: ${d.added.length} new, ${d.removed.length} removed`);
+}
+if (noHistory.size < CODES.length) {
+  // Same-day re-run: the snapshot already holds today's pull, so merge with the file instead of emptying it.
+  const f = path.join(STATE_DIR, 'changes', `${TODAY}.json`);
+  const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { added: [], removed: [] };
+  const merge = (a, b) => [...new Map([...a, ...b].map((s) => [s.id, s])).values()];
+  saveChanges(STATE_DIR, TODAY, merge(old.added, added), merge(old.removed, removed));
+}
+pruneChanges(STATE_DIR, TODAY);
+const recent = recentChanges(STATE_DIR, TODAY);
+
+// ------------------------------------------------------------------ 4. model + file budget
+const staticFiles = 23 + 130; // + /my-stores/, chain pages and the chains index (about 110 today) // assets, robots, sitemap, _headers, places.json, key file and root pages
+function plan(cityMin) {
+  const states = CODES.map((c) => buildState(c, cleaned.get(c), cityMin));
+  for (const s of states) {
+    s.typePages = new Set(TYPES.filter((t) => t.slug && s.stores.some((x) => x.t === t.code)).map((t) => t.code));
+  }
+  const zips = new Set(states.flatMap((s) => s.stores.map((x) => x.z.slice(0, 2)).filter(Boolean)));
+  const files = staticFiles + 6 + zips.size + states.reduce((n, s) =>
+    n + 1 + s.typePages.size + 1 + 2 + 1 + s.counties.length * 2 + s.cities.filter((c) => c.hasPage).length
+    + s.cities.reduce((k, c) => k + c.zips.length, 0), 0);
+  return { states, files };
+}
+let cityMin = CITY_MIN_STORES, built;
+for (;;) {
+  built = plan(cityMin);
+  if (built.files <= FILE_LIMIT) break;
+  cityMin++;
+  log(`file budget: ${built.files} files planned, raising the city page minimum to ${cityMin} stores`);
+}
+const { states } = built;
+log(`plan: ${built.files} files, city pages need ${cityMin}+ stores`);
+
+// Recent changes per state, county names resolved for display.
+const changes = new Map(CODES.map((c) => [c, {
+  added: recent.added.filter((s) => s.st === c),
+  removed: recent.removed.filter((s) => s.st === c),
+}]));
+// Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page.
+const chainMap = new Map();
+for (const st of states) for (const s of st.stores) {
+  const c = chainOf(s.n);
+  if (c) (chainMap.get(c) || chainMap.set(c, []).get(c)).push(s);
+}
+const chains = [...chainMap].filter(([, list]) => list.length >= CHAIN_MIN)
+  .map(([name, list]) => ({ name, stores: list, url: `/does-${slugify(name)}-take-ebt/` }))
+  .sort((a, b) => b.stores.length - a.stores.length);
+for (const st of states) st.cityByKey = new Map(st.cities.map((c) => [c.key, c]));
+const census = await loadCensus(STATE_DIR, TODAY, log);
+const ctx = { census, changes, recentFrom: recent.from, firstPull: noHistory.size === CODES.length, chains, states, stateBy: new Map(states.map((s) => [s.code, s])) };
+
+// ------------------------------------------------------------------ 5. render pages
+const pages = [];
+pages.push(P.homePage(states, ctx), P.aboutPage(), P.notFoundPage(states), P.incentivesNational(states, ctx));
+pages.push(P.changesNational('added', states, ctx), P.changesNational('removed', states, ctx));
+pages.push(P.chainsIndex(chains), P.myStoresPage(), P.cardSafetyPage(), P.partnersPage());
+for (const c of chains) pages.push(P.chainPage(c, ctx));
+for (const st of states) {
+  const sctx = { ...ctx, firstPull: noHistory.has(st.code) };
+  pages.push(P.statePage(st, sctx));
+  for (const c of st.counties) pages.push(P.countyPage(c, st, sctx));
+  for (const c of st.cities) if (c.hasPage) pages.push(P.cityPage(c, st, sctx));
+  for (const c of st.cities) for (const z of c.zips) pages.push(P.zipPage(z, c, st));
+  for (const t of TYPES) if (t.slug && st.typePages.has(t.code)) pages.push(P.typePage(t, st, sctx));
+  if (st.stores.some((s) => s.inc)) pages.push(P.incentivePage(st, sctx));
+  pages.push(P.changesPage('added', st, changes.get(st.code).added, sctx));
+  pages.push(P.changesPage('removed', st, changes.get(st.code).removed, sctx));
+}
+const seen = new Set();
+for (const p of pages) {
+  if (seen.has(p.path)) throw new Error(`Two pages want ${p.path}`);
+  seen.add(p.path);
+}
+
+// ------------------------------------------------------------------ 6. write dist
+fs.rmSync(DIST, { recursive: true, force: true });
+fs.mkdirSync(DIST, { recursive: true });
+const write = (rel, body) => {
+  const f = path.join(DIST, rel);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, body);
+};
+
+// Assets, with a version stamp for cache busting.
+const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/favicon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
+const assetV = crypto.createHash('sha1').update(assetFiles.map((f) => fs.readFileSync(path.join(ROOT, f))).join('')).digest('hex').slice(0, 10);
+for (const f of assetFiles) if (f !== 'assets/sw.js') write(f, fs.readFileSync(path.join(ROOT, f)));
+// PWA: service worker at the root (so it covers every page) and the web app manifest.
+write('sw.js', fs.readFileSync(path.join(ROOT, 'assets/sw.js'), 'utf8').replaceAll('__VERSION__', assetV));
+write('manifest.webmanifest', JSON.stringify({
+  name: 'EBTNearby: stores that take EBT', short_name: 'EBTNearby', description: `Find stores that accept SNAP EBT near you. ${SITE.disclaimer}`,
+  start_url: '/?source=app', scope: '/', display: 'standalone', orientation: 'portrait',
+  background_color: '#f2f2f7', theme_color: '#0e5c4a', categories: ['food', 'shopping', 'utilities'],
+  icons: [
+    { src: '/assets/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: '/assets/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    { src: '/assets/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+}));
+
+const oldPages = loadPages(STATE_DIR);
+const newPages = {};
+const changed = [];
+const beacon = process.env.CF_BEACON_TOKEN || '';
+const ga4 = process.env.GA4_ID || '';
+if (ga4 && !/^G-[A-Z0-9]{4,20}$/.test(ga4)) throw new Error('GA4_ID must look like G-XXXXXXX');
+for (const p of pages) {
+  const hash = crypto.createHash('sha1').update(`${p.title}\n${p.description}\n${JSON.stringify(p.hero || {})}\n${p.main}\n${p.aside || ''}\n${p.after || ''}`).digest('hex').slice(0, 16);
+  const html = layout({ ...p, assetV, beacon, ga4 }).replaceAll(PULLED, PULLED_TEXT);
+  checkPage(p.path, html);
+  write(p.path.endsWith('/') ? `${p.path}index.html` : p.path, html);
+  if (p.noindex) continue;
+  const prev = oldPages[p.path];
+  const lastmod = prev && prev.h === hash ? prev.lastmod : TODAY;
+  newPages[p.path] = { h: hash, lastmod };
+  if (lastmod === TODAY && !(prev && prev.lastmod === TODAY && prev.h === hash)) changed.push(SITE.origin + p.path);
+}
+
+// Client JSON: one file per county (store details for the pop-up and ZIP search), a places index and ZIP shards.
+const FIELDS = ['id', 'n', 'a', 'ci', 'z', 'z4', 't', 'lat', 'lon', 'inc', 'g', 'p'];
+const zipIndex = new Map();
+const places = { v: 1, f: { s: ['code', 'name', 'url', 'n'], c: ['label', 'st', 'url', 'n', 'lat', 'lon', 'json'], t: ['name', 'st', 'url', 'n'] }, s: [], c: [], t: [] };
+const r3 = (x) => (x == null ? null : Math.round(x * 1000) / 1000);
+for (const st of states) {
+  places.s.push([st.code, st.name, st.url, st.stores.length]);
+  for (const c of st.counties) {
+    write(c.json.slice(1), JSON.stringify({ st: st.code, county: c.label, url: c.url, f: FIELDS, r: c.stores.map((s) => FIELDS.map((k) => s[k])) }));
+    places.c.push([c.label, st.code, c.url, c.stores.length, r3(c.lat), r3(c.lon), c.json]);
+    const perZip = new Map();
+    for (const s of c.stores) if (s.z) perZip.set(s.z, (perZip.get(s.z) || 0) + 1);
+    for (const [z, n] of perZip) {
+      const shard = z.slice(0, 2);
+      if (!zipIndex.has(shard)) zipIndex.set(shard, {});
+      (zipIndex.get(shard)[z] ||= []).push([c.json, c.url, `${c.label}, ${st.code}`, n]);
+    }
+  }
+  for (const city of st.cities) places.t.push([city.name, st.code, city.url, city.stores.length]);
+}
+write('data/places.json', JSON.stringify(places));
+// Small county index for "near me" on every page: [lat, lon, json, label, state, url].
+write('data/counties.json', JSON.stringify(places.c.filter((c) => c[4] != null).map(([label, st, url, , lat, lon, json]) => [lat, lon, json, label, st, url])));
+for (const [shard, m] of zipIndex) write(`data/zip/${shard}.json`, JSON.stringify(m));
+
+// Embed box for partner sites (noindex, may be framed): /embed/?zip=30303
+{ const html = embedPage(assetV); checkPage('/embed/', html); write('embed/index.html', html); }
+
+// RSS per state: new and removed stores of the last 30 days.
+const xmlEsc = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+for (const st of states) {
+  const ch = changes.get(st.code);
+  const items = [...ch.added.map((s) => ['New', s, `${st.url}new-snap-retailers/`]), ...ch.removed.map((s) => ['Stopped taking SNAP', s, `${st.url}stopped-accepting-snap/`])]
+    .sort((a, b) => b[1].seen.localeCompare(a[1].seen)).slice(0, 200);
+  write(`${st.slug}/feed.xml`, `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>${xmlEsc(`EBT stores in ${st.name}: new and closed`)}</title><link>${SITE.origin}${st.url}</link><description>${xmlEsc(`Stores that started or stopped accepting SNAP EBT in ${st.name}, from weekly USDA data. ${SITE.disclaimer}`)}</description><language>en-us</language>
+${items.map(([what, s, link]) => `<item><title>${xmlEsc(`${what}: ${s.n}, ${s.ci}`)}</title><link>${SITE.origin}${link}</link><guid isPermaLink="false">${what === 'New' ? 'add' : 'rem'}-${s.id}-${s.seen}</guid><pubDate>${new Date(`${s.seen}T12:00:00Z`).toUTCString()}</pubDate></item>`).join('\n')}
+</channel></rss>
+`);
+}
+
+// Sitemap with honest lastmod, robots, Cloudflare headers, IndexNow key file.
+const urls = Object.entries(newPages).sort(([a], [b]) => a.localeCompare(b));
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+  .map(([u, v]) => `<url><loc>${SITE.origin}${u}</loc><lastmod>${v.lastmod}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE.origin}/sitemap.xml\n`);
+write('_headers', [
+  '/*', '  X-Content-Type-Options: nosniff', '  Referrer-Policy: strict-origin-when-cross-origin',
+  '  Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()', '  X-Frame-Options: DENY',
+  '/assets/*', '  Cache-Control: public, max-age=31536000, immutable',
+  '/data/*', '  Cache-Control: public, max-age=3600',
+  '/sw.js', '  Cache-Control: no-cache',
+  '/embed/*', '  ! X-Frame-Options', '  Content-Security-Policy: frame-ancestors *',
+  '/manifest.webmanifest', '  Content-Type: application/manifest+json',
+  '',
+].join('\n'));
+const key = process.env.INDEXNOW_KEY || '';
+if (key) {
+  if (!/^[a-zA-Z0-9-]{8,128}$/.test(key)) throw new Error('INDEXNOW_KEY must be 8 to 128 letters, digits or dashes');
+  write(`${key}.txt`, key);
+}
+
+// File budget, measured on disk.
+let fileCount = 0;
+(function count(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? count(path.join(d, e.name)) : fileCount++; })(DIST);
+if (fileCount > 20000) throw new Error(`dist has ${fileCount} files: over Cloudflare Pages' 20,000 limit`);
+
+// ------------------------------------------------------------------ 7. save state for next week
+for (const code of CODES) saveSnapshot(STATE_DIR, code, cleaned.get(code).map(({ countySlug, ...s }) => s));
+saveMeta(STATE_DIR, { pulledAt: TODAY, sourceEdit, counts: { ...(meta.counts || {}), ...counts }, cityMin });
+savePages(STATE_DIR, newPages);
+fs.writeFileSync(path.join(CACHE, 'changed-urls.json'), JSON.stringify(changed));
+
+log(`built ${pages.length} pages, ${fileCount} files in dist/; ${changed.length} new or changed URLs; `
+  + `${added.length} stores added, ${removed.length} removed this week`);

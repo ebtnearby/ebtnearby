@@ -1,0 +1,219 @@
+# EBTNearby
+
+Where you can use EBT/SNAP: a pure static site (HTML, CSS, vanilla JS, JSON) on Cloudflare Pages, built once a
+week by a GitHub Action from the public USDA SNAP retailer data. No server, no database, no framework, no npm
+dependencies, no AI. Live domain: ebtnearby.com (not deployed yet, see TODO.md).
+
+**Who it is for:** people with an EBT card, mostly on a phone, often standing somewhere with a weak signal. Also
+food banks, churches and caseworkers who print or embed lists. Write plainly, big text, short sentences.
+
+## Read first
+- **Hard rules:** the non-negotiables below. They are checked by `scripts/lib/safety.mjs` and the tests.
+- **Before you change anything:** read TODO.md, then the section here for the area you touch.
+- **Before you report done:** `node scripts/build.mjs --offline --states all` (needs `.cache/raw/`, see Local),
+  then `node scripts/test.mjs` (all pass), then look at the page in the preview (`node scripts/serve.mjs`).
+  Update this file and TODO.md in the same change.
+- **Do not ask what is already decided here.** Ask the owner only for open items in TODO.md ("Owner decisions"),
+  anything that costs money, changes hosting, or publishes a new kind of data.
+
+## Rules that are never broken (owner spec, 2026-12-22)
+- "Not affiliated with USDA or any state agency." in the **header and the footer** of every page (`SITE.disclaimer`).
+  No USDA, FNS or state seals or logos. Nothing that looks like a government site.
+- **Never collect EBT card numbers, PINs, balances or case numbers.** No balance-check forms. The only form on the
+  site is the search card (`form#search`, no action, no method, one input `#q` with no `name`, so nothing is
+  ever submitted) plus the pop-up's `method="dialog"` close form. `safety.mjs` fails the build on anything else.
+- **Home farms:** a "Farmers and Markets" record whose name has no market word (`MARKET_WORDS` in `clean.mjs`)
+  is treated as a farm or home vendor: no street address, ZIP, ZIP+4 or map point anywhere (pages, JSON, schema,
+  snapshot). City and county only. Leans toward hiding.
+- **No personal info in analytics.** Searches and location never leave the browser. GA4 runs with consent
+  denied (cookie-free pings, `allow_google_signals:false`). The search query is never put in a URL.
+- **No page per store.** Store details open in a pop-up from the county JSON.
+- **Store lists are plain HTML text** (Google must see them with JavaScript off).
+- Every list page: H1 with count and place, counts by type, the list, "Get directions", "Call the store to
+  confirm", source and pull date, nearby places, a short FAQ, BreadcrumbList + ItemList schema.
+- **Don't build** (feature PDF, section 7): store hours or phone numbers (not in the data), balance checkers or
+  card/PIN fields, logins or email sign-ups, AI answers about eligibility, payday/cash-advance/gambling ads.
+- **Out of scope (owner, 2026-12-22):** "Can I buy ___ with EBT?" pages, a Spanish version, and anything whose
+  details change often: EBT deposit schedules, online SNAP retailers, SUN Bucks / Summer EBT. Do not add them.
+- Never commit data or generated pages (`dist/`, `.cache/`). Never put a token in code; GitHub secrets only.
+
+## Stack and why (owner decisions)
+- **Node.js build, no Python** (owner 2026-12-22: "no python pure static"; same as DOTDecoded). Node 22+, `.mjs`,
+  built-in `fetch`, `fs`, `crypto` only. Nothing runs on the site except static files.
+- **Cloudflare Pages** (Direct Upload via `wrangler pages deploy`). 20,000 files per deploy, 25 MiB per file.
+- **Weekly** (owner: "keep it weekly"), Mondays 09:00 UTC. Keep the **1 second pause** between API calls (owner).
+
+## Files
+| Path | What |
+| --- | --- |
+| `scripts/build.mjs` | The whole weekly pipeline (pull, guard, diff, model, pages, JSON, sitemap, RSS, PWA files) |
+| `scripts/lib/config.mjs` | Constants: states (50 + DC + GU + VI), store types, limits, slugify |
+| `scripts/lib/fetch.mjs` | ArcGIS pull: per state, 1,000 rows/call, polite backoff, `feedLastEdit()` |
+| `scripts/lib/clean.mjs` | Name junk, title case, place names, home-farm rule |
+| `scripts/lib/model.mjs` | State → counties → cities → ZIP areas; county labels; centroids; nearest |
+| `scripts/lib/snapshot.mjs` | Last week's state: snapshot, 5% guard, diff, changes files, page hashes |
+| `scripts/lib/html.mjs` | Layout (header, hero, search card, sidebar, footer, tab bar, sheet, pop-up), store cards, schema, FAQ |
+| `scripts/lib/pages.mjs` | Every page type |
+| `scripts/lib/chains.mjs` | Chain alias table for "Does ___ take EBT?" pages |
+| `scripts/lib/census.mjs` | SNAP household share (ACS S2201) |
+| `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` |
+| `scripts/lib/safety.mjs` | Hard-rule checks on every page |
+| `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
+| `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html) |
+| `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
+| `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/` | The only client files |
+| `.github/workflows/weekly.yml`, `tests.yml` | Weekly build and deploy; tests on every push |
+
+## Data source
+`https://services1.arcgis.com/RLQu0rK7h4kbsBq5/arcgis/rest/services/snap_retailer_location_data/FeatureServer/0/query`
+Public, no key. About 246,590 stores (2026-12-22). Max 1,000 rows per call: `where=State='GA'`,
+`orderByFields=ObjectId`, `resultOffset`, `outFields=*`, `returnGeometry=false`, `f=json`; loop while
+`exceededTransferLimit`. Fields: Record_ID, Store_Name, Store_Street_Address, Additonal_Address (misspelled in the
+source), City, State, Zip_Code, Zip4, County (ALL CAPS), Store_Type, Latitude, Longitude, Incentive_Program
+(`GusNIP`, `Waiver`), Grantee_Name. Store types: Convenience Store, Farmers and Markets, Grocery Store, Other,
+Restaurant Meals Program, Specialty Store, Super Store, Supermarket.
+The layer info (`.../FeatureServer/0?f=json`) has `editingInfo.dataLastEditDate`: when the data last changed.
+States in the data: 50 + DC + GU + VI (53). Puerto Rico is not in it (it runs NAP, not SNAP).
+
+## Weekly pipeline (`scripts/build.mjs`)
+0. **Skip check** (`--if-changed`, used by the workflow): one call reads `dataLastEditDate`. If unchanged since the
+   last pull, the same states, and the last pull is under 28 days old: exit 0 with `skip=true` (no pull, no deploy,
+   no IndexNow). A full run still happens every 28 days so the "last 30 days" pages move on. If the date call
+   fails, do a full pull.
+1. **Pull** each state, one request at a time, at least 1 s apart. 429/503 or an ArcGIS rate error honors
+   Retry-After and doubles the pause (max 10 s) for the rest of the run; other errors back off 2..60 s; 7 tries.
+   Fails if a state comes back under 99.5% of the server's own count. Raw rows go to `.cache/raw/<ST>.json`.
+2. **Guard:** abort when the total (over states both weeks have) is down more than 5% vs last week. Nothing is
+   written or deployed; last week's site stays live. `--force` skips it (only after checking the source by hand).
+3. **Diff** against last week's snapshot → `changes/<date>.json` (added, removed). A same-day re-run merges.
+   A state with no snapshot yet (first pull) has no diff.
+4. **Clean** (`clean.mjs`), **model** (`model.mjs`), **render** (`pages.mjs`), write `dist/`.
+5. **Honest lastmod:** each page's hash is taken over title + description + `main` with the pull date still a
+   placeholder (`{{PULLED}}`), so a page's `<lastmod>` only moves when its content changes. Hashes live in
+   `pages.json`. New or changed URLs → `.cache/changed-urls.json` → IndexNow after deploy.
+6. **Save state** to `.cache/state/` (snapshot per state, meta with `sourceEdit`, pages.json, census.json).
+   The workflow tars it into a GitHub Release `state-<date>-<run>` **after** a successful deploy, keeps 8.
+
+## Cleaning rules (all from real data, 2026-12-22)
+- Names: strip trailing " 0" only. Trailing " 1", " 2", " 3" are real location numbers ("K K Enterprise 1/2/3").
+  Strip program codes `FFAB`, `NAFMNP`, `NAFNMP`, `SFMNP`, `FMNP` and trailing punctuation. Names are otherwise
+  kept as the feed has them (about 1,400 GA names are ALL CAPS, e.g. "DOLLAR GENERAL 4371"; left alone).
+- Places (`placeName`): title case with `DeKalb`, `McX`, `O'X`, "Mc Rae" → "McRae", "St" → "St.", "Prince
+  George's", "Queen Anne's", "St. Mary's", "DeKalb".
+- **City spellings merge** (`cityKey`: slug without dashes): "La Fayette" + "Lafayette" are one city; the most used
+  spelling names it and every store takes that spelling.
+- Missing county: filled from the city's most common county.
+- County labels (`countyLabel`): Louisiana "Parish"; Alaska mapped to official borough / census area /
+  municipality / city and borough (`AK` table); Virginia independent cities the feed names without "City"
+  (`VA_CITIES`) get "City", while "Charles City" and "James City" are counties; DC "District of Columbia";
+  Guam "Guam"; Virgin Islands "St. Croix", "St. John", "St. Thomas".
+- Home farms: about 3,565 nationwide. About 60 of them share a street address with a public store or market
+  (vendors registered at the market). That is not a leak. Market abbreviations `CFM`, `FM`, `Certified`,
+  `Growers`, `Asn` count as market words.
+
+## Pages and URLs (clean paths, trailing slash)
+| URL | Page |
+| --- | --- |
+| `/` | Home (mockup "v2 Home"): hero search, stat cards, kind picker + state tile map, top 20 chains, FAQ, app card |
+| `/<state>/` | State: counts by type, SNAP household line, counties, top cities, incentives/new/stopped links |
+| `/<state>/<county>-county/` | County. Over 300 stores: towns with their own page are linked, the rest listed |
+| `/<state>/<city>/` | City (5+ stores). Over 300 stores: split into ZIP pages, list of ZIP links |
+| `/<state>/<city>/<zip>/` | ZIP area of a big city (2,097 pages) |
+| `/<state>/<type>/` | Store type per state; over 300 stores lists counties instead |
+| `/<state>/snap-incentives/`, `/snap-incentives/` | GusNIP / Waiver stores |
+| `/<state>/new-snap-retailers/`, `/<state>/stopped-accepting-snap/`, national | Last 30 days; noindex when empty |
+| `/<state>/feed.xml` | RSS: new and closed stores |
+| `/does-<chain>-take-ebt/`, `/chains/` | Chain pages (106 chains with 50+ locations) |
+| `/ebt-card-safety/`, `/partners/`, `/about/`, `/my-stores/` (noindex), `/404.html`, `/embed/` (noindex) | |
+- City slugs never take a reserved slug (type slugs, `snap-incentives`, ...) or a county slug: they get `-city`.
+- **Light pages** (owner 2026-12-22, "break them down by town ... to make them light"): `PAGE_LIST_MAX = 300`
+  for counties, cities and type pages. Largest page about 165 KB, median about 16 KB.
+- **File budget:** `FILE_LIMIT = 19000` planned; the build raises the city minimum above 5 if needed and fails
+  over 20,000 on disk. 2026-12-22: 14,231 pages, 17,534 files.
+- Lists are ordered **real groceries first**: Supermarket, Grocery, Super store, Farmers market, Specialty,
+  Restaurant Meals Program, Convenience, Other; then by name.
+- Nearby: counties near a county, towns near a county/city/ZIP, ZIP codes near a ZIP (centroids of stores).
+
+## Chain pages (`chains.mjs`)
+Alias table of regexes on the lower-cased name, first match wins (put specific before general, e.g. Giant Eagle
+before Giant Food). A page only with `CHAIN_MIN = 50` locations. Wording: "locations in USDA's list", never "all
+stores"; no logos; "EBTNearby is not affiliated with X". Fuel brands (Shell, BP, Exxon...) are left out on
+purpose: the stations are independent. Restaurant chains (McDonald's, Subway, Jack in the Box...) are answered
+"only some locations, through the Restaurant Meals Program" when most of the locations are type RM.
+To find missing chains: count unmatched name stems over the snapshot (see git history of this section's change).
+
+## Client (`assets/js/site.js`), on every page
+- **Search card** under the hero (replaced the sticky bottom bar with the mockup redesign; phones get the tab bar,
+  whose Search tab jumps to it). Focus opens a bottom **sheet** (grabber, Done,
+  drag down to close, grouped rows with chevrons): Stores near me, My stores, suggestions from `/data/places.json`,
+  ZIP results from `/data/zip/<2 digits>.json` + county JSON.
+- **Near me:** location asked only on tap, rounded to 3 decimals (about 100 m), kept in `sessionStorage` for the
+  visit. Nearest 4 counties from `/data/counties.json`, then their store JSON; 20 closest in the sheet and the
+  **closest store of each type** (within 30 miles) in the banner under the header (`#near-top`).
+- **Store pop-up** (`dialog#store-pop`, a bottom sheet on phones): details, Get directions, Save to My stores,
+  Report a problem (only when GA4 is on): event `report_store` with `record_id`, `state`, `reason`
+  (`closed`, `no_ebt`, `wrong_address`, `wrong_type`). Nothing typed is ever sent. Remembered in localStorage.
+- **My stores:** `localStorage` `ebtn-saved` (max 50). `/my-stores/` and home check each against this week's
+  county JSON and mark "No longer accepts SNAP" when gone.
+- **Filters** remember the last type (`ebtn-type`). **Share** (Web Share, `?utm_source=share`) and **Print**.
+- **PWA / Get app** (owner asked for Get app; now the sidebar card on desktop and the menu sheet on phones): `manifest.webmanifest`, icons in
+  `assets/icons/` (rendered from the logo with headless Chrome), `sw.js` at the root (built from `assets/sw.js`
+  with the asset version): pages network-first with cached fallback, `/data/` cached (max 40 files), assets cache
+  first. Chrome/Android: `beforeinstallprompt`. iPhone: a sheet with the Add to Home Screen steps. Hidden when
+  already installed.
+
+## Look (owner mockups "County page · desktop/phone", 2026-12-22)
+Every page: dark green header (gold pin logo, nav; hamburger on phones) with a darker disclaimer strip; a green
+**hero** (breadcrumbs, H1 with the count in gold `.hl`, a date line, type tiles on desktop); a white **search card**
+over the hero's bottom edge (`#q`, Use my location, Search; on phones the field + a gold location button);
+two columns (main + sidebar: Counties nearby rows, Towns nearby tiles, Get the app card); the FAQ as an
+accordion (`<details>`, first open) below; a dark green footer. Phones: iOS **tab bar** (Search, States, Chains,
+My stores); Get app moves into the hamburger menu sheet. Store cards: initials avatar colored by type (chain
+initials via `chainOf`, e.g. DG), name, address, type pill, Directions + bookmark (saves to My stores).
+Pages return `hero`, `main`, `aside`, `after`; a page without `hero` gets one lifted from its leading
+breadcrumbs/H1/lead (`liftHero` in html.mjs). Body stays textured (grain + dotted paper), never flat (owner).
+Sheets and the store pop-up keep the iOS feel (bottom sheets on phones, centered panels on desktop). Dark mode.
+Print: plain list, data date at the bottom. No emojis in visible text.
+**Home** (owner mockup "v2 Home", 2026-12-22): the search sits inside the hero (`hero.home`: pill field + gold
+"Near me"), stat cards (most common type, biggest chain, most stores), "Browse by kind of store, then by state":
+8 kind buttons switch a state **tile map** (`TILE_MAP` in pages.mjs; links go to the state type page when there is
+one) using inline JSON `#kind-data`; without JS the map links to state pages. Puerto Rico is left off (not in the
+data). Then top 20 chains, a flat FAQ "Good to know" and the "Take it with you" app card.
+Header strip: "Not affiliated with USDA or any state agency. Independent guide · we never ask for your card
+number or PIN." (the disclaimer sentence must stay exact: safety.mjs and the tests match it).
+
+## Analytics and secrets
+Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (required); `INDEXNOW_KEY`, `CF_BEACON_TOKEN`,
+`CENSUS_API_KEY` (optional). Variables: `EBT_STATES` (`all`), `CF_PAGES_PROJECT`, `GA4_ID` (optional,
+`G-XXXX`; turns on GA4 cookie-free and the Report button). Census needs a free key (the API now answers
+`missing_key` without one); the line is left out without it.
+
+## Context data repository (planned, owner 2026-12-22)
+Slow-changing context data (the USDA ERS Food Access Research Atlas, possibly the Census SNAP share later) is
+pulled and rolled up to counties in a **separate repository**, which publishes one small file this build reads.
+Large downloads never run in the weekly build. A missing file just leaves the line out. See TODO.md.
+
+## Local
+    node scripts/build.mjs --states all          # live pull (about 250 calls, 5-8 min)
+    node scripts/build.mjs --offline --states all # rebuild from .cache/raw (under a minute)
+    node scripts/build.mjs --resume               # reuse states pulled in the last 24 h
+    node scripts/serve.mjs                        # http://localhost:8080/
+    node scripts/test.mjs
+Local runs write `.cache/state/` too; to simulate a first week, delete `.cache/state/`. Screenshots: drive the
+installed Chrome over the DevTools protocol (headless, fake geolocation); there is no Playwright here.
+
+## Adding a page type
+Write it in `pages.mjs` (return `path`, `title`, `description`, `main`, `schema`, optional `noindex`, `tools`,
+`feed`), push it in `build.mjs` section 5, add its file count to `plan()` / `staticFiles`, link it from somewhere,
+and make sure `site.test.mjs` still passes (one H1; list pages need the count H1, schema and FAQ).
+
+## Pitfalls learned
+- Only " 0" is junk at the end of names; other trailing digits are store numbers.
+- The feed spells some cities two ways and some Virginia cities without "City": see Cleaning rules.
+- CSS: a background list needs one `background-repeat`/`background-size` value per layer, or the list repeats
+  and gradients tile into visible blocks.
+- Cloudflare `_headers`: `/*` sets `X-Frame-Options: DENY`; `/embed/*` detaches it with `! X-Frame-Options`.
+- `site.test.mjs` reads every `/data/**/*.json` store file; new index files (`places.json`, `counties.json`,
+  `zip/`) must be excluded there.
+- `safety.mjs` allows exactly one input (`#q`). A new input anywhere fails the build: that is on purpose.
+- The guard compares only states both weeks have, so adding a state never trips it.

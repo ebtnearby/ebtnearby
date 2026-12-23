@@ -1,0 +1,467 @@
+// EBTNearby client script. Plain JS, no libraries. Every page works without it (store lists are plain HTML).
+// It adds: the bottom search bar and sheet (ZIP / city search, near me), the closest-by-type banner, the store
+// pop-up (details, directions, save, report), type filters, My stores, share and print.
+// Privacy: searches and location never leave the browser. Lookups read static JSON files. The location is
+// rounded (about 100 m) and kept in sessionStorage for this visit. Saved stores stay in localStorage.
+// "Report a problem" sends only the store's record number, its state and the reason picked (GA4, cookie-free).
+(() => {
+  'use strict';
+  const TYPES = {
+    SM: 'Supermarket', SS: 'Super store', GR: 'Grocery store', FM: 'Farmers market or farm',
+    SP: 'Specialty store', CV: 'Convenience store', RM: 'Restaurant Meals Program', OT: 'Other retailer',
+  };
+  const RANK = { SM: 0, GR: 1, SS: 2, FM: 3, SP: 4, RM: 5, CV: 6, OT: 7 };
+  const INC = { GusNIP: 'GusNIP nutrition incentive', Waiver: 'Incentive program under a SNAP waiver' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (n) => Number(n).toLocaleString('en-US');
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
+  };
+
+  // ------------------------------------------------------------ data
+  const cache = new Map();
+  function getJSON(url) {
+    if (!cache.has(url)) {
+      cache.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .catch((e) => { cache.delete(url); throw e; }));
+    }
+    return cache.get(url);
+  }
+  async function countyStores(url) {
+    const d = await getJSON(url);
+    return d.r.map((row) => Object.fromEntries(d.f.map((k, i) => [k, row[i]])));
+  }
+  const address = (s, st) => (s.p ? `${s.ci}, ${st}` : [s.a, s.ci, `${st} ${s.z}`.trim()].filter(Boolean).join(', '));
+  function directions(s, st) {
+    if (s.p) return '';
+    const dest = s.a ? `${s.n}, ${address(s, st)}` : `${s.lat},${s.lon}`;
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
+  }
+  const NAV = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M21 3 3 10.5l7.5 3 3 7.5z"/></svg>';
+  const BOOKMARK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
+  const letter = (n) => (String(n).match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase();
+  // Same card as the build's storeItem() in scripts/lib/html.mjs.
+  function itemHTML(s, st, extra = '') {
+    const dir = directions(s, st);
+    return `<li data-id="${s.id}" data-t="${esc(s.t)}"><span class="av av-${esc(s.t)}" aria-hidden="true">${esc(letter(s.n))}</span>`
+      + `<div class="si"><button type="button" class="sn">${esc(s.n)}</button>`
+      + `<span class="ad">${esc(address(s, st))}${s.p ? ' <em>(small farm or home vendor: street address not shown)</em>' : ''}</span>`
+      + `<span class="tt tt-${esc(s.t)}">${esc(TYPES[s.t] || '')}</span>${extra ? `<span class="seen">${esc(extra)}</span>` : ''}</div><div class="sa">`
+      + (dir ? `<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener nofollow">${NAV}<span class="lg">Directions</span><span class="sm">Get directions</span></a>` : '')
+      + `<button type="button" class="bm" aria-pressed="${isSaved(s.id)}" aria-label="Save ${esc(s.n)} to My stores">${BOOKMARK}</button></div></li>`;
+  }
+  const miles = (a, b) => {
+    const R = 3958.8, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  };
+
+  // ------------------------------------------------------------ saved stores ("My stores")
+  const SAVED = 'ebtn-saved';
+  const saved = () => store.get(SAVED, []);
+  const isSaved = (id) => saved().some((x) => x.id === id);
+  function toggleSaved(entry) {
+    const list = saved();
+    const i = list.findIndex((x) => x.id === entry.id);
+    if (i >= 0) list.splice(i, 1); else list.unshift(entry);
+    store.set(SAVED, list.slice(0, 50));
+    return i < 0;
+  }
+  async function renderSaved(el, { compact = false } = {}) {
+    const list = saved();
+    if (!list.length) {
+      el.innerHTML = compact ? '' : '<p class="empty">No saved stores yet. Tap a store name, then Save to My stores.</p>';
+      return;
+    }
+    el.innerHTML = `${compact ? '<h2>My stores</h2>' : ''}<ul class="stores">${list.map((x) => `<li data-saved="${x.id}"><span class="av av-${esc(x.t)}" aria-hidden="true">${esc(letter(x.n))}</span><div class="si"><a class="sn" href="${esc(x.url)}">${esc(x.n)}</a><span class="ad">${esc(x.ad)}</span><span class="tt tt-${esc(x.t)}">${esc(TYPES[x.t] || '')}</span><span class="seen">Checking this week's list…</span></div></li>`).join('')}</ul>`;
+    for (const x of list) {
+      const li = el.querySelector(`li[data-saved="${x.id}"]`);
+      try {
+        const still = (await getJSON(x.json)).r.some((r) => r[0] === x.id);
+        li.querySelector('.seen').textContent = still ? 'Still in USDA\'s SNAP list this week' : 'No longer accepts SNAP: not in this week\'s USDA list';
+        if (!still) li.classList.add('gone');
+      } catch {
+        li.querySelector('.seen').textContent = '';
+      }
+    }
+  }
+  if ($('my-stores')) renderSaved($('my-stores'));
+  if ($('my-stores-home')) renderSaved($('my-stores-home'), { compact: true });
+
+  // ------------------------------------------------------------ bookmark on each store card
+  const syncMarks = () => {
+    const ids = new Set(saved().map((x) => x.id));
+    for (const b of document.querySelectorAll('li[data-id] .bm')) {
+      const on = ids.has(Number(b.closest('li').dataset.id));
+      b.setAttribute('aria-pressed', String(on));
+    }
+  };
+  syncMarks();
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('.bm');
+    if (!b) return;
+    const li = b.closest('li[data-id]'), holder = li && li.closest('[data-json]');
+    if (!holder) return;
+    const id = Number(li.dataset.id);
+    if (isSaved(id)) { toggleSaved({ id }); syncMarks(); return; }
+    try {
+      const data = await getJSON(holder.dataset.json);
+      const s = (await countyStores(holder.dataset.json)).find((x) => x.id === id);
+      if (!s) return;
+      toggleSaved({ id: s.id, n: s.n, t: s.t, ad: address(s, data.st), json: holder.dataset.json, url: data.url });
+      syncMarks();
+    } catch { /* offline: nothing saved */ }
+  });
+
+  // ------------------------------------------------------------ store pop-up
+  const pop = $('store-pop');
+  const REPORTED = 'ebtn-reported';
+  const canReport = () => typeof window.gtag === 'function';
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button.sn');
+    if (!btn || !pop) return;
+    const li = btn.closest('[data-id]');
+    const holder = li && li.closest('[data-json]');
+    if (!li || !holder) return;
+    const id = Number(li.dataset.id);
+    const body = pop.querySelector('.pop-body');
+    body.innerHTML = `<div class="grabber" aria-hidden="true"></div><h2 id="pop-title">${esc(btn.textContent)}</h2><p>Loading details…</p>`;
+    if (typeof pop.showModal === 'function') pop.showModal(); else pop.setAttribute('open', '');
+    try {
+      const data = await getJSON(holder.dataset.json);
+      const st = data.st;
+      const s = (await countyStores(holder.dataset.json)).find((x) => x.id === id);
+      if (!s) throw new Error('not found');
+      const dir = directions(s, st);
+      const rows = [
+        ['Type', TYPES[s.t]],
+        ['Address', s.p ? `${s.ci}, ${data.county}, ${st} (small farm or home vendor: street address not shown)` : `${address(s, st)}${s.z4 ? `-${s.z4}` : ''}`],
+        ['County', data.county],
+        s.inc ? ['Incentive', `${INC[s.inc] || s.inc}${s.g ? ` (${s.g})` : ''}`] : null,
+        ['Retailer record', String(s.id)],
+      ].filter(Boolean);
+      const entry = { id: s.id, n: s.n, t: s.t, ad: address(s, st), json: holder.dataset.json, url: data.url };
+      const reported = store.get(REPORTED, []).includes(s.id);
+      body.innerHTML = `<div class="grabber" aria-hidden="true"></div><h2 id="pop-title">${esc(s.n)}</h2>`
+        + `<dl class="group">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`
+        + '<div class="actions">'
+        + (dir ? `<a class="act primary" href="${esc(dir)}" target="_blank" rel="noopener nofollow">Get directions</a>` : '')
+        + `<button type="button" class="act save-store" aria-pressed="${isSaved(s.id)}">${isSaved(s.id) ? 'Saved to My stores' : 'Save to My stores'}</button>`
+        + '</div>'
+        + '<p class="confirm"><strong>Call the store to confirm</strong> it still takes EBT before you go.</p>'
+        + (canReport() ? `<div class="report">${reported ? '<p class="note">Thanks, you reported this store.</p>'
+          : `<button type="button" class="linkish report-open">Report a problem with this store</button><div class="report-pick" hidden><p class="note">What is wrong? Only the store number and the reason you pick are sent.</p>${[
+            ['closed', 'Store is closed'], ['no_ebt', 'Does not take EBT'], ['wrong_address', 'Wrong address'], ['wrong_type', 'Wrong store type'],
+          ].map(([k, v]) => `<button type="button" class="act report-reason" data-reason="${k}">${v}</button>`).join('')}</div>`}</div>` : '')
+        + `<p><a href="${esc(data.url)}">All stores in ${esc(data.county)}</a></p>`;
+      body.querySelector('.save-store').addEventListener('click', (ev) => {
+        const on = toggleSaved(entry);
+        ev.currentTarget.setAttribute('aria-pressed', String(on));
+        ev.currentTarget.textContent = on ? 'Saved to My stores' : 'Save to My stores';
+        syncMarks();
+      });
+      body.querySelector('.report-open')?.addEventListener('click', (ev) => { ev.currentTarget.hidden = true; body.querySelector('.report-pick').hidden = false; });
+      for (const b of body.querySelectorAll('.report-reason')) {
+        b.addEventListener('click', () => {
+          window.gtag('event', 'report_store', { record_id: String(s.id), state: st, reason: b.dataset.reason });
+          store.set(REPORTED, [...store.get(REPORTED, []), s.id].slice(-200));
+          body.querySelector('.report').innerHTML = '<p class="note" role="status">Thanks, reported. We check reports against the next weekly USDA update.</p>';
+        });
+      }
+    } catch {
+      body.insertAdjacentHTML('beforeend', '<p>Details could not load. The address on the page is current as of the last weekly update.</p>');
+    }
+  });
+  if (pop) pop.addEventListener('click', (e) => { if (e.target === pop) pop.close(); });
+
+  // ------------------------------------------------------------ type filters (remembered)
+  const TYPE_KEY = 'ebtn-type';
+  for (const bar of document.querySelectorAll('.filters')) {
+    bar.hidden = false;
+    const apply = (t) => {
+      const b = bar.querySelector(`button[data-t="${t}"]`) || bar.querySelector('button[data-t=""]');
+      for (const x of bar.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+      const scope = bar.parentElement;
+      for (const li of scope.querySelectorAll('.stores li')) li.hidden = !!b.dataset.t && li.dataset.t !== b.dataset.t;
+      for (const h of scope.querySelectorAll('.list h3')) {
+        const ul = h.nextElementSibling;
+        if (ul && ul.matches('.stores')) h.hidden = ![...ul.children].some((li) => !li.hidden);
+      }
+    };
+    apply(store.get(TYPE_KEY, ''));
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-t]');
+      if (!b) return;
+      store.set(TYPE_KEY, b.dataset.t);
+      apply(b.dataset.t);
+    });
+  }
+
+  // ------------------------------------------------------------ home: pick a kind of store, then a state
+  const kindData = $('kind-data');
+  if (kindData) {
+    const data = JSON.parse(kindData.textContent);
+    const box = document.querySelector('.mapbox');
+    const NAMES = { '': 'All stores that take EBT', SM: 'Supermarkets', SS: 'Super stores', GR: 'Grocery stores', FM: 'Farmers markets', SP: 'Specialty stores', CV: 'Convenience stores', RM: 'Restaurant Meals Program' };
+    const pick = (k) => {
+      for (const b of document.querySelectorAll('.kind')) b.setAttribute('aria-pressed', String(b.dataset.kind === k));
+      box.querySelector('.kind-name').textContent = NAMES[k];
+      const val = (st) => (k ? data[st][k] : [data[st][''], data[st].u]);
+      for (const a of box.querySelectorAll('.tl')) {
+        const [n, url] = val(a.dataset.st);
+        a.href = url;
+        a.title = `${data[a.dataset.st].n}: ${num(n)} ${k ? NAMES[k].toLowerCase() : 'stores'}`;
+        a.classList.toggle('none', !n);
+      }
+      const top = Object.keys(data).map((st) => [st, ...val(st)]).sort((x, y) => y[1] - x[1]).slice(0, 5);
+      box.querySelector('.toplist').innerHTML = top.map(([st, n, url], i) =>
+        `<li><a href="${esc(url)}"><span>${esc(data[st].n)}</span><b${i ? '' : ' class="hl"'}>${num(n)}</b></a></li>`).join('');
+      const foot = box.querySelector('.map-foot');
+      if (foot) { foot.querySelector('b').textContent = num(top[0][1]); foot.firstChild.textContent = `Most: ${data[top[0][0]].n} `; }
+    };
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('.kind');
+      if (b) pick(b.dataset.kind);
+      if (e.target.closest('[data-open-states]')) { const d = document.querySelector('.allstates'); d.open = true; e.preventDefault(); d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    });
+  }
+
+  // ------------------------------------------------------------ share and print
+  const tools = document.querySelector('.tools');
+  if (tools) {
+    tools.hidden = false;
+    tools.querySelector('.tool-print').addEventListener('click', () => window.print());
+    tools.querySelector('.tool-share').addEventListener('click', async (e) => {
+      const url = `${location.origin}${location.pathname}?utm_source=share`;
+      const title = document.querySelector('h1')?.textContent || document.title;
+      if (navigator.share) { try { await navigator.share({ title, text: title, url }); } catch { /* cancelled */ } return; }
+      try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } catch { prompt('Copy this link', url); }
+    });
+  }
+
+  // ------------------------------------------------------------ bottom bar + sheet
+  const sheet = $('sheet'), scrim = $('scrim'), sbody = $('sheet-body'), stitle = $('sheet-title');
+  const form = $('search'), q = $('q'), goBtn = $('near-go'), top = $('near-top');
+  if (!form || !sheet) return;
+  document.body.classList.add('js');
+  if (!('geolocation' in navigator)) goBtn.hidden = true;
+  // Tab bar "Search": back to the search card and open it.
+  for (const a of document.querySelectorAll('[data-focus-search]')) {
+    a.addEventListener('click', (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); q.focus({ preventScroll: true }); });
+  }
+
+  function openSheet(title) {
+    stitle.textContent = title;
+    if (sheet.hidden) {
+      sheet.hidden = false; scrim.hidden = false;
+      requestAnimationFrame(() => { sheet.classList.add('open'); scrim.classList.add('open'); });
+    }
+  }
+  function closeSheet() {
+    sheet.classList.remove('open'); scrim.classList.remove('open');
+    sheet.style.transform = '';
+    setTimeout(() => { if (!sheet.classList.contains('open')) { sheet.hidden = true; scrim.hidden = true; } }, 320);
+    q.blur();
+  }
+  sheet.querySelector('.sheet-done').addEventListener('click', closeSheet);
+  scrim.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  // Drag the grabber or header down to dismiss, like an iOS sheet.
+  let dragY = null;
+  const head = sheet.querySelector('.sheet-head'), grab = sheet.querySelector('.grabber');
+  for (const el of [head, grab]) {
+    el.addEventListener('touchstart', (e) => { dragY = e.touches[0].clientY; sheet.style.transition = 'none'; }, { passive: true });
+    el.addEventListener('touchmove', (e) => { if (dragY == null) return; const d = Math.max(0, e.touches[0].clientY - dragY); sheet.style.transform = `translateY(${d}px)`; }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      if (dragY == null) return;
+      const d = e.changedTouches[0].clientY - dragY;
+      sheet.style.transition = ''; dragY = null;
+      if (d > 90) closeSheet(); else sheet.style.transform = '';
+    });
+  }
+  for (const b of document.querySelectorAll('[data-open-search]')) { b.hidden = false; b.addEventListener('click', () => q.focus()); }
+
+  // ---- search
+  let places = null, picks = [], active = -1;
+  const loadPlaces = () => (places ||= getJSON('/data/places.json').then((d) => [
+    ...d.t.map(([name, st, url, n]) => ({ label: `${name}, ${st}`, sub: 'City', url, n })),
+    ...d.c.map(([label, st, url, n]) => ({ label: `${label}, ${st}`, sub: 'County', url, n })),
+    ...d.s.map(([, name, url, n]) => ({ label: name, sub: 'State', url, n })),
+  ]));
+  const norm = (s) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const chevron = '<svg class="chev" viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function startScreen() {
+    const n = saved().length;
+    sbody.innerHTML = '<ul class="group rows">'
+      + (goBtn.hidden ? '' : `<li><button type="button" class="row" data-act="near"><span class="ico loc"></span><span class="grow">Stores near me<small>Uses your location on this phone only</small></span>${chevron}</button></li>`)
+      + (n ? `<li><a class="row" href="/my-stores/"><span class="ico star"></span><span class="grow">My stores<small>${n} saved</small></span>${chevron}</a></li>` : '')
+      + '</ul><p class="hint">Type a 5-digit ZIP code, or the first letters of a city or county.</p>';
+  }
+  async function suggest() {
+    const v = norm(q.value);
+    active = -1;
+    if (!v) { startScreen(); return; }
+    if (/^\d+$/.test(v)) {
+      sbody.innerHTML = v.length < 5 ? '<p class="hint">Keep typing: ZIP codes have 5 digits.</p>'
+        : `<ul class="group rows"><li><button type="button" class="row" data-act="zip"><span class="grow">Stores in ZIP ${esc(v)}</span>${chevron}</button></li></ul>`;
+      return;
+    }
+    const all = await loadPlaces();
+    const [word, stHint] = v.split(/ (?=[a-z]{2}$)/);
+    picks = all.map((p) => {
+      const n = norm(p.label);
+      let score = n.startsWith(v) ? 3 : n.startsWith(word) ? 2 : n.split(' ').some((w) => w.startsWith(v)) ? 1 : n.includes(v) ? 0.5 : 0;
+      if (score && stHint && !n.endsWith(` ${stHint}`) && word !== v) score = 0.4;
+      return { p, score };
+    }).filter((x) => x.score).sort((a, b) => b.score - a.score || b.p.n - a.p.n).slice(0, 10).map((x) => x.p);
+    sbody.innerHTML = picks.length
+      ? `<ul class="group rows" role="listbox">${picks.map((p, i) => `<li><a class="row" role="option" id="opt${i}" href="${esc(p.url)}"><span class="grow">${esc(p.label)}<small>${esc(p.sub)} · ${num(p.n)} stores</small></span>${chevron}</a></li>`).join('')}</ul>`
+      : `<p class="hint">No city or county matches “${esc(q.value)}”. Check the spelling, or try a ZIP code.</p>`;
+  }
+  q.addEventListener('focus', () => { openSheet('Search'); loadPlaces(); suggest(); });
+  q.addEventListener('input', () => { openSheet('Search'); suggest(); });
+  q.addEventListener('keydown', (e) => {
+    const rows = [...sbody.querySelectorAll('a.row[role="option"]')];
+    if (!rows.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+      rows.forEach((r, i) => r.setAttribute('aria-selected', String(i === active)));
+      q.setAttribute('aria-activedescendant', `opt${active}`);
+      e.preventDefault();
+    }
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = q.value.trim();
+    if (/^\d{5}$/.test(v)) return zipSearch(v);
+    if (active >= 0 && picks[active]) { location.href = picks[active].url; return; }
+    await suggest();
+    if (picks.length) location.href = picks[0].url;
+  });
+  sbody.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'near') locate();
+    if (b.dataset.act === 'zip') zipSearch(norm(q.value));
+    if (b.dataset.act === 'forget') forget();
+  });
+
+  async function zipSearch(zip) {
+    openSheet(`ZIP ${zip}`);
+    q.blur();
+    sbody.innerHTML = '<p class="hint">Searching…</p>';
+    let m;
+    try { m = (await getJSON(`/data/zip/${zip.slice(0, 2)}.json`))[zip]; } catch { m = null; }
+    if (!m) { sbody.innerHTML = `<p class="hint">No stores that take EBT list ZIP code ${esc(zip)}. Try your city name, or Stores near me.</p>`; return; }
+    const groups = await Promise.all(m.map(async ([json, url, label]) => {
+      const data = await getJSON(json);
+      return { json, url, label, st: data.st, stores: (await countyStores(json)).filter((s) => s.z === zip).sort((a, b) => RANK[a.t] - RANK[b.t] || a.n.localeCompare(b.n)) };
+    }));
+    const total = groups.reduce((n, g) => n + g.stores.length, 0);
+    sbody.innerHTML = `<p class="count">${num(total)} ${total === 1 ? 'store takes' : 'stores take'} EBT in ${esc(zip)}</p>`
+      + groups.map((g) => `<ul class="stores" data-json="${esc(g.json)}">${g.stores.map((s) => itemHTML(s, g.st)).join('')}</ul><p><a href="${esc(g.url)}">All stores in ${esc(g.label)}</a></p>`).join('')
+      + '<p class="confirm"><strong>Call the store to confirm</strong> it still takes EBT before you go.</p>';
+  }
+
+  // ---- near me
+  const LOC = 'ebtn-loc';
+  const TOP_TYPES = ['SS', 'SM', 'GR', 'FM', 'RM', 'SP', 'CV'];
+  const savedLoc = () => { try { const v = JSON.parse(sessionStorage.getItem(LOC)); return v && v.lat != null ? v : null; } catch { return null; } };
+
+  async function nearbyStores(me) {
+    const counties = (await getJSON('/data/counties.json'))
+      .map(([lat, lon, json, label, st, url]) => ({ json, label, st, url, d: miles(me, { lat, lon }) }))
+      .sort((a, b) => a.d - b.d).slice(0, 4);
+    if (!counties.length || counties[0].d > 150) return { counties, found: [] };
+    const found = [];
+    for (const c of counties) {
+      for (const s of await countyStores(c.json)) if (s.lat != null) found.push({ s, st: c.st, json: c.json, d: miles(me, s) });
+    }
+    return { counties, found: found.sort((a, b) => a.d - b.d) };
+  }
+  function banner(found) {
+    if (!top) return;
+    const chips = TOP_TYPES.map((t) => found.find((x) => x.s.t === t && x.d <= 30)).filter(Boolean);
+    top.innerHTML = '<div class="wrap"><span class="near-top-h">Closest to you</span>' + chips.map((x) =>
+      `<span class="chip" data-json="${esc(x.json)}" data-id="${x.s.id}"><b>${esc(TYPES[x.s.t])}</b> <button type="button" class="sn">${esc(x.s.n)}</button> <span>${x.d.toFixed(1)} mi</span></span>`).join('') + '</div>';
+    top.hidden = !chips.length;
+  }
+  async function showNear(me, { quiet = false } = {}) {
+    if (!quiet) { openSheet('Near you'); sbody.innerHTML = '<p class="hint">Finding stores near you…</p>'; }
+    const { counties, found } = await nearbyStores(me);
+    banner(found);
+    goBtn.classList.toggle('on', true);
+    if (quiet) return;
+    if (!found.length) { sbody.innerHTML = '<p class="hint">No stores on this site are near you yet. Try a ZIP code or city.</p>'; return; }
+    const list = found.slice(0, 20);
+    sbody.innerHTML = `<p class="count">${list.length} closest stores that take EBT</p>`
+      + list.map((x) => `<ul class="stores" data-json="${esc(x.json)}">${itemHTML(x.s, x.st, `${x.d.toFixed(1)} mi away (straight line)`)}</ul>`).join('')
+      + `<p><a href="${esc(counties[0].url)}">All stores in ${esc(counties[0].label)}, ${esc(counties[0].st)}</a></p>`
+      + '<ul class="group rows"><li><button type="button" class="row danger" data-act="forget"><span class="grow">Forget my location</span></button></li></ul>';
+  }
+  function locate() {
+    const have = savedLoc();
+    if (have) { showNear(have); return; }
+    openSheet('Near you');
+    sbody.innerHTML = '<p class="hint">Asking your phone for your location… It stays on this device.</p>';
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const me = { lat: Math.round(pos.coords.latitude * 1000) / 1000, lon: Math.round(pos.coords.longitude * 1000) / 1000 };
+      try { sessionStorage.setItem(LOC, JSON.stringify(me)); } catch { /* private mode */ }
+      showNear(me).catch(() => { sbody.innerHTML = '<p class="hint">Stores could not load. Check your connection and try again.</p>'; });
+    }, () => {
+      sbody.innerHTML = '<p class="hint">Location is off or was not allowed. Type a ZIP code or city in the search bar instead.</p>';
+    }, { maximumAge: 600000, timeout: 15000 });
+  }
+  function forget() {
+    try { sessionStorage.removeItem(LOC); } catch { /* ignore */ }
+    if (top) { top.hidden = true; top.innerHTML = ''; }
+    goBtn.classList.remove('on');
+    closeSheet();
+  }
+  goBtn.addEventListener('click', locate);
+
+  // ---- get the app (PWA)
+  // Every [data-get-app] button (sidebar card, menu sheet). Hidden once installed.
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let deferred = null;
+  const hideApp = () => { document.body.classList.add('installed'); };
+  if (standalone) hideApp();
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; });
+  window.addEventListener('appinstalled', () => { hideApp(); deferred = null; });
+  async function getApp() {
+    if (deferred) {
+      deferred.prompt();
+      const { outcome } = await deferred.userChoice;
+      if (outcome === 'accepted') hideApp();
+      deferred = null;
+      return;
+    }
+    openSheet('Get the app');
+    sbody.innerHTML = '<p class="hint">Add EBTNearby to your Home Screen. It opens like an app, and the stores you viewed work with a weak signal. It is free and needs no account.</p>'
+      + (ios ? '<ol class="steps"><li>Tap the <strong>Share</strong> button <svg viewBox="0 0 24 24" width="18" height="18" aria-label="Share icon" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> in the browser toolbar.</li>'
+        + '<li>Scroll down and tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>. EBTNearby appears on your Home Screen.</li></ol>'
+        : '<ol class="steps"><li>Open your browser menu (the three dots or the menu button).</li><li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li><li>Confirm. EBTNearby appears with your other apps.</li></ol>');
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-get-app]')) getApp(); });
+
+  // ---- menu (phones): the header links plus Get app, as a sheet
+  const menuBtn = document.querySelector('.menu-btn');
+  if (menuBtn) {
+    menuBtn.hidden = false;
+    menuBtn.addEventListener('click', () => {
+      openSheet('Menu');
+      const row = (href, label) => `<li><a class="row" href="${href}"><span class="grow">${label}</span>${chevron}</a></li>`;
+      sbody.innerHTML = '<ul class="group rows">' + row('/', 'Home') + row('/#states', 'States') + row('/chains/', 'Chains that take EBT')
+        + row('/my-stores/', 'My stores') + row('/ebt-card-safety/', 'Card safety') + row('/about/', 'About and privacy') + '</ul>'
+        + (document.body.classList.contains('installed') ? '' : '<ul class="group rows"><li><button type="button" class="row" data-get-app><span class="ico app"></span><span class="grow">Get the app<small>Free, no account, works on a weak signal</small></span>' + chevron + '</button></li></ul>');
+    });
+  }
+  const have = savedLoc();
+  if (have && !goBtn.hidden) showNear(have, { quiet: true }).catch(() => {});
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+})();

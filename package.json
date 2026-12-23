@@ -1,0 +1,13 @@
+{
+  "name": "ebtnearby",
+  "private": true,
+  "type": "module",
+  "description": "Static site: where you can use EBT/SNAP. Weekly Node build, no dependencies.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:offline": "node scripts/build.mjs --offline",
+    "serve": "node scripts/serve.mjs",
+    "test": "node scripts/test.mjs"
+  }
+}

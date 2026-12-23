@@ -1,0 +1,108 @@
+# Weekly data and deploy. Mondays 09:00 UTC, or by hand (Actions > Weekly build > Run workflow).
+# Last week's state (store snapshot, changes, page hashes for honest lastmod) is the asset state.tar.gz of the
+# newest GitHub Release tagged state-*. Data and generated pages are never committed.
+#
+# Weeks when the USDA feed has not changed end after one call (build --if-changed): no pull, no deploy, no
+# IndexNow. A full run still happens at least every 28 days so the "last 30 days" pages move on.
+#
+# Order: get last state -> unit tests -> build (pull, 5% guard, diff, clean, JSON, HTML, sitemap) -> site checks
+# -> deploy to Cloudflare Pages -> save the new state as a release -> IndexNow -> prune old state releases.
+# If the guard aborts (store count down more than 5%), the job fails before deploy: last week's site stays live.
+#
+# Secrets: CLOUDFLARE_API_TOKEN (Pages edit), CLOUDFLARE_ACCOUNT_ID, INDEXNOW_KEY (optional),
+#          CF_BEACON_TOKEN (optional, cookie-free Cloudflare Web Analytics), CENSUS_API_KEY (optional, free:
+#          "About 14% of households get SNAP" lines, refreshed every 60 days).
+# Variables: EBT_STATES (default GA; "all" for every state, DC, Guam, Virgin Islands), CF_PAGES_PROJECT (default
+#            ebtnearby), GA4_ID (optional, G-XXXX: cookie-free page counts and the Report a problem button).
+name: Weekly build
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      states:
+        description: 'States to build (GA, GA,FL or all). Empty = the EBT_STATES variable.'
+        required: false
+        default: ''
+      force:
+        description: 'Skip the 5% drop guard (only after checking the source by hand)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # create and delete state-* releases
+
+concurrency:
+  group: weekly-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EBT_STATES: ${{ inputs.states || vars.EBT_STATES || 'GA' }}
+      INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+      CF_BEACON_TOKEN: ${{ secrets.CF_BEACON_TOKEN }}
+      CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
+      GA4_ID: ${{ vars.GA4_ID }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Get last week's state
+        run: |
+          mkdir -p .cache
+          tag=$(gh release list --limit 50 --json tagName,isDraft,publishedAt \
+                --jq '[.[] | select(.isDraft | not) | select(.tagName | startswith("state-"))] | sort_by(.publishedAt) | last | .tagName // ""')
+          if [ -n "$tag" ]; then
+            echo "Using $tag"
+            gh release download "$tag" --pattern state.tar.gz --dir "$RUNNER_TEMP"
+            tar -xzf "$RUNNER_TEMP/state.tar.gz" -C .cache
+          else
+            echo "No state release yet: this is the first pull (no diff, no guard)."
+          fi
+
+      - name: Unit tests
+        run: node scripts/test.mjs
+
+      - name: Build (pull, guard, diff, pages)
+        id: build
+        run: node scripts/build.mjs --if-changed ${{ inputs.force && '--force' || '' }}
+
+      - name: Site checks
+        if: steps.build.outputs.skip != 'true'
+        run: node scripts/test.mjs
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.build.outputs.skip != 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT || 'ebtnearby' }} --branch=main --commit-dirty=true
+
+      - name: Save this week's state
+        if: steps.build.outputs.skip != 'true'
+        run: |
+          day=$(node -p "require('./.cache/state/meta.json').pulledAt")
+          tag="state-$(echo "$day" | tr -d -)-${{ github.run_number }}"
+          tar -czf "$RUNNER_TEMP/state.tar.gz" -C .cache state
+          gh release create "$tag" "$RUNNER_TEMP/state.tar.gz" --title "State $day" \
+            --notes "Weekly snapshot used for next week's diff and lastmod. Built by run ${{ github.run_id }}." --latest=false
+
+      - name: IndexNow
+        if: steps.build.outputs.skip != 'true'
+        run: node scripts/indexnow.mjs
+
+      - name: Prune old state releases (keep 8)
+        if: steps.build.outputs.skip != 'true'
+        run: |
+          gh release list --limit 100 --json tagName,publishedAt \
+            --jq '[.[] | select(.tagName | startswith("state-"))] | sort_by(.publishedAt) | reverse | .[8:] | .[].tagName' |
+          while read -r t; do gh release delete "$t" --yes --cleanup-tag; done
