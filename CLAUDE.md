@@ -51,7 +51,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    `node scripts/tests/site.browser.mjs`, `node scripts/tests/mapapp.browser.mjs` and
    `node scripts/tests/client.browser.mjs [screenshot dir]`, `node scripts/tests/incentive.browser.mjs` and
    `node scripts/tests/embed.browser.mjs` (partner widget), `node scripts/tests/location.browser.mjs [screenshot dir]`
-   (saved location and its chip) (same variable; need the GA4-on build), and for the home
+   (saved location and its chip), `node scripts/tests/markets.browser.mjs [screenshot dir]`
+   (farmers market details; needs `.cache/state/markets.json`) (same variable; need the GA4-on build), and for the home
    tile map `node scripts/tests/statemap.browser.mjs [screenshot dir]`. They answer tiles and GA hits locally. With a
    playwright-core outside a project, point `PLAYWRIGHT` at its `index.mjs`. In any other browser check, route
    `google-analytics.com` and `tile.openstreetmap.org` yourself. Each check starts `serve.mjs`, which also serves
@@ -69,6 +70,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    `near.js` (5.3 KB gz, once a location is shared, cards are drawn in the sheet or a map, or on My stores),
    `mapapp.js`, `statemap.js` (home, after load) and `chainnear.js` (chain-in-state pages).
    Share-card tags add about 0.12 KB gz to every page's HTML (2026-12-22); the card PNGs load only when shared.
+   Farmers market details (2026-12-22): +0.52 KB gz to every first visit (site.js +0.42, site.css +0.10); about
+   0.2 KB gz more HTML on the 269 county pages with a matched market (largest +0.54, Clackamas County, OR).
 7. No dashes: `grep -rlE '—|–|&mdash;|&ndash;' dist --include=*.html` prints nothing.
 7b. Sizes: `dist/` (pages, under 950 MB) and the data site (cards + 3 sets, the build's `data site` line, under
    950 MB). Report changes.
@@ -116,7 +119,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
   is not built and its stores are listed on the parent page; noindex only for utility views ("Quality bar").
 - Every list page: H1 with count and place, counts by type, the list, "Get directions", "Call the store to
   confirm", source and pull date, nearby places, a short FAQ, BreadcrumbList + ItemList schema.
-- **Don't build** (feature PDF, section 7): store hours or phone numbers (not in the data), balance checkers or
+- **Don't build** (feature PDF, section 7): store hours or phone numbers (not in the SNAP data; the one exception is
+  farmers market days from the USDA farmers market directory, owner 2026-12-22, see "Farmers markets"), balance checkers or
   card/PIN fields, logins or email sign-ups, AI answers about eligibility, payday/cash-advance/gambling ads.
 - **Out of scope:** "Can I buy ___ with EBT?" pages, a Spanish version, and anything whose details change often:
   EBT deposit schedules, online SNAP retailers, SUN Bucks / Summer EBT. Do not add them.
@@ -152,6 +156,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/chains.mjs` | Chain alias table for "Does ___ take EBT?" pages |
 | `scripts/lib/census.mjs` | SNAP household share (ACS S2201); `normPlace`, `findCounty` (county matching) |
 | `scripts/lib/foodaccess.mjs` | Food access line from `ebtnearby-data` (`food-access.json`) |
+| `scripts/lib/markets.mjs` | Farmers market days, foods, EBT way and listing date from `ebtnearby-markets` (`markets.json`): loader, `marketInfo`, `attachMarkets` |
 | `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` (also `county`, `type`, `limit`, `theme`; search field; reports its height to embed.js) |
 | `scripts/lib/recent.mjs` | "Changed recently": new-store badges, stop dates, the 3 nearest alternatives of a stopped store, county JSON `nw` / `gone` |
 | `scripts/lib/textsize.mjs` | Text size: the inline head script and the header control |
@@ -168,6 +173,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>`; also serves `dist-files/` with CORS on the port of a localhost `DATA_BASE` |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
 | `scripts/tests/pages.test.mjs` | Chain-in-state, RMP and incentive pages: thresholds, duplicates, slug collisions, 404 guesses, safety; built-site checks |
+| `scripts/tests/markets.test.mjs`, `markets.browser.mjs` | Farmers market details: wording, staleness, home farms, loader, county JSON vs cards; cards, pop-up, AA, screenshots |
 | `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `statemap.browser.mjs`, `mapapp.browser.mjs`, `client.browser.mjs`, `incentive.browser.mjs`, `embed.browser.mjs`, `location.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
 | `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; then the sticky search bar block, the sister-site side tab block and the map app block; `mapapp.js` is the chooser) |
 | `assets/js/ga.js` | GA4 sender, cookie banner, site-wide events (only when `GA4_ID` is set) |
@@ -947,6 +953,34 @@ the line is left out, the build never fails.
   covered: Connecticut planning regions (the 2019 atlas has the old counties), 3 old Alaska areas, Bedford City VA,
   Guam, Virgin Islands.
 
+## Farmers markets (owner 2026-12-22: "put it on its own repository so our site is not big just like data")
+Market days and hours, foods sold, how EBT is taken and the listing date, from the **USDA AMS farmers market
+directory** (usdalocalfoodportal.com, CC BY 4.0 on catalog.data.gov, self-reported by markets). The download and
+matching run in the separate repo **ebtnearby/ebtnearby-markets** (its CLAUDE.md and README: sources, matching
+rules, format), which publishes `markets.json` (about 220 KB) as a release asset monthly, only when it changed.
+Read by `scripts/lib/markets.mjs` from `releases/latest/download/markets.json` (one request, no key; env
+`MARKETS_URL` overrides), cached in `.cache/state/markets.json`, refreshed every 30 days, never in `--offline`
+runs. Missing or broken file: no lines, the build never fails. Compatible with a move of the site's data files to
+`data.ebtnearby.com`: it is a build-time read, nothing is fetched by visitors.
+- **What is in the file:** only high-confidence matches (distance plus name, address as tie-breaker) of listings
+  the market filled in itself. 74% of the directory (5,326 of 7,192 listings) was gathered from the web by USDA in
+  March 2023 with no hours or products; those are never used, so "filled in by the market" stays true.
+  2026-12-22: 7,033 SNAP farmers markets, 1,204 high matches (669 web-gathered, left out), 444 ambiguous (left
+  out), 527 published, **481 cards** get details here (home farms, `s.p`, never do; a market with only an EBT note
+  and no days or foods gets nothing).
+- **Cards** (`marketBlock` in html.mjs and `fmBlock` in site.js, same text): "Market days: June to October:
+  Saturday 9 AM to 1 PM", "Sells: fruit, vegetables, eggs and more" (foods only, six at most), "Listing last
+  updated Dec 2020 (USDA farmers market directory, filled in by the market)." and, for a listing over 2 years old
+  (`STALE_YEARS`), "May be out of date: check with the market before you go." (2026-12-22: most listings are
+  2020 to 2023, so most cards carry it). A dated season shows its own year ("Apr 5 to Dec 13, 2025").
+- **Pop-up:** rows Market days, Sells, EBT at the market ("Pay with your EBT card at the market booth, per the
+  listing"), then the listing date line and "See the listing" (USDA page, new tab, `noopener nofollow`).
+- **County JSON** `fm` { id: { h, f, e, d, l, o } }, only in the 325 county files that have one (+56 KB gz over
+  all of them, at most 0.6 KB in one); `countyStores()` puts it on the store, so cards drawn in the browser show it.
+- **No new pages:** the details make existing cards richer; a market page per listing would be thin.
+- **Checks:** `markets.test.mjs`, `markets.browser.mjs` (37 checks: cards, old marker, pop-up rows and link, AA
+  light 4.95 lowest and dark 7.43, no sideways scroll at 375 and 1440, listing id never in a GA hit).
+
 ## Secrets and variables
 Secrets: `DATA_DISPATCH_TOKEN` (required since the data site, 2026-12-23): a fine-grained personal access token,
 resource owner `ebtnearby`, repository access only `ebtnearby-files`, permission Contents read and write (Metadata
@@ -954,7 +988,7 @@ read-only is automatic); it sends the data site's repository_dispatch. The owner
 `gh secret set DATA_DISPATCH_TOKEN -R ebtnearby/ebtnearby` and pastes it there, never into a chat; if one is pasted
 into a chat anyway, set it with `printf '%s' ... | gh secret set ...`, never echo it into a file, log or commit, and
 suggest regenerating it. It expires: when it does, the update run fails at "Deploy the data site" with the manual
-commands; regenerate it (Settings > Developer settings > Fine-grained tokens) and set it again. Optional: `INDEXNOW_KEY`, `CF_BEACON_TOKEN`, `CENSUS_API_KEY` (free; the Census API answers
+commands; regenerate it (Settings > Developer settings > Fine-grained tokens) and set it again. The farmers market file needs no secret (env `MARKETS_URL` only to test another file). Optional: `INDEXNOW_KEY`, `CF_BEACON_TOKEN`, `CENSUS_API_KEY` (free; the Census API answers
 `missing_key` without one and the SNAP household line is left out). The food access file needs no secret.
 Variables: `DATA_BASE` (unset in production; `/` is the rollback, see "Data site"), `EBT_STATES` (`all`, set), `GA4_ID` (set to `G-FTBNMV7NS1`; turns on `ga.js`, the banner, Cookie
 settings and the Report button).

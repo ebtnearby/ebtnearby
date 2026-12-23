@@ -15,9 +15,11 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - `share-embed` (2026-12-22): share cards per page and the `/embed.js` partner widget, on top of `integrate`.
   Waiting for review.
 
+- `markets` (2026-12-22, from `merge2`): farmers market days, foods and listing date on farmers market cards and
+  the pop-up, from the new repo `ebtnearby/ebtnearby-markets` (local at `~/ebtnearby-markets`, on GitHub since 2026-12-23).
 - `saved-location` (2026-12-23, from `main` at 1abd689): the visitor's rounded location stays on the device for 30
   days (no new prompt each visit) and shows as "Near <county>" with an X in the sticky search bar (above the tab bar
-  on phones). Waiting for review. See CLAUDE.md "Saved location".
+  on phones). See CLAUDE.md "Saved location".
 - `data-split` (2026-12-23, from `merge2` at 7878c0d): JSON, 404 indexes and share cards move to the data site
   data.ebtnearby.com (repo `ebtnearby/ebtnearby-files`), like DOTDecoded. ebtnearby.com 842 MB -> 647 MB; data site
   about 266 MB with 3 data sets. Waiting for review and the owner steps below. See CLAUDE.md "Data site".
@@ -74,6 +76,11 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
       choice, with the banner showing); from a Europe/* time zone nothing arrives before Accept.
 - [ ] GA4 custom definitions for the merged parts too: dimensions `where`, `guess_st`, `guess_kind`, `link_kind`,
       `missing_path` (already listed), metric `stores`.
+
+- [ ] **Farmers market repo** (2026-12-22): create `ebtnearby/ebtnearby-markets` on GitHub (public, like
+      `ebtnearby-data`), push `~/ebtnearby-markets`, allow Actions to write (Settings > Actions > Workflow
+      permissions: read and write), run `gh workflow run markets.yml -R ebtnearby/ebtnearby-markets` once and check
+      the release `markets-*` holds `markets.json`. No key or secret needed. Then the site's next build reads it.
 
 ## Check after the first live run
 - [ ] The state release `state-*` was created and the second run diffs against it.

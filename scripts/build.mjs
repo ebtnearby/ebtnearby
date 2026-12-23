@@ -31,6 +31,7 @@ import { CHAIN_MIN, chainOf } from './lib/chains.mjs';
 import { cityKey } from './lib/model.mjs';
 import { loadCensus } from './lib/census.mjs';
 import { loadFoodAccess } from './lib/foodaccess.mjs';
+import { attachMarkets, loadMarkets } from './lib/markets.mjs';
 import { embedPage } from './lib/embed.mjs';
 import { mapPins, writeCards } from './lib/og.mjs';
 import { CHANGES_MIN, CITY_PAGE_MIN, checkBar, newCut, pickChainStates, pickIncentivePage, pickTypePages } from './lib/quality.mjs';
@@ -202,6 +203,8 @@ for (const st of states) {
 for (const st of states) st.cityByKey = new Map(st.cities.map((c) => [c.key, c]));
 const census = await loadCensus(STATE_DIR, TODAY, log);
 const foodAccess = await loadFoodAccess(STATE_DIR, TODAY, { offline: flag('offline'), log });
+const markets = await loadMarkets(STATE_DIR, TODAY, { offline: flag('offline'), log });
+log(`farmers markets: ${attachMarkets(states, markets, TODAY)} cards get directory details`);
 setRecent(recent, states); // "New: added" badges, stop dates and nearest alternatives (lib/recent.mjs)
 const ctx = { census, foodAccess, changes, recentFrom: recent.from, firstPull: noHistory.size === CODES.length, chains, states, stateBy: new Map(states.map((s) => [s.code, s])) };
 
@@ -282,6 +285,8 @@ const og = await writeCards(pages, {
 }, SPLIT ? FILES_DIR : DIST);
 
 // Client JSON: one file per county (store details for the pop-up and ZIP search), a places index and ZIP shards.
+// `fm`: farmers market directory details by store id, only in counties that have any (lib/markets.mjs).
+const marketExtras = (c) => { const fm = Object.fromEntries(c.stores.filter((s) => s.fm).map((s) => [s.id, s.fm])); return Object.keys(fm).length ? { fm } : {}; };
 const FIELDS = ['id', 'n', 'a', 'ci', 'z', 'z4', 't', 'lat', 'lon', 'inc', 'g', 'p'];
 const zipIndex = new Map();
 const places = { v: 1, f: { s: ['code', 'name', 'url', 'n'], c: ['label', 'st', 'url', 'n', 'lat', 'lon', 'json'], t: ['name', 'st', 'url', 'n'] }, s: [], c: [], t: [] };
@@ -289,7 +294,7 @@ const r3 = (x) => (x == null ? null : Math.round(x * 1000) / 1000);
 for (const st of states) {
   places.s.push([st.code, st.name, st.url, st.stores.length]);
   for (const c of st.counties) {
-    writeData(c.json.slice(1), JSON.stringify({ st: st.code, county: c.label, url: c.url, f: FIELDS, r: c.stores.map((s) => FIELDS.map((k) => s[k])), ...countyExtras(c, changes.get(st.code).removed) }));
+    writeData(c.json.slice(1), JSON.stringify({ st: st.code, county: c.label, url: c.url, f: FIELDS, r: c.stores.map((s) => FIELDS.map((k) => s[k])), ...countyExtras(c, changes.get(st.code).removed), ...marketExtras(c) }));
     places.c.push([c.label, st.code, c.url, c.stores.length, r3(c.lat), r3(c.lon), c.json]);
     const perZip = new Map();
     for (const s of c.stores) if (s.z) perZip.set(s.z, (perZip.get(s.z) || 0) + 1);

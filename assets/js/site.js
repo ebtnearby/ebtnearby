@@ -103,8 +103,13 @@
   }
   async function countyStores(url) {
     const d = await getJSON(url);
-    return d.r.map((row) => Object.fromEntries(d.f.map((k, i) => [k, row[i]])));
+    return d.r.map((row) => { const o = Object.fromEntries(d.f.map((k, i) => [k, row[i]])); if (d.fm && d.fm[o.id]) o.fm = d.fm[o.id]; return o; });
   }
+  // Farmers market directory details (county JSON `fm`, written by scripts/lib/markets.mjs): same text as html.mjs marketBlock().
+  const FM_SRC = 'USDA farmers market directory, filled in by the market';
+  const FM_OLD = 'May be out of date: check with the market before you go.';
+  const fmListed = (fm) => `Listing last updated ${fm.d} (${FM_SRC}).`;
+  const fmBlock = (fm) => (!fm ? '' : `<span class="fmx">${fm.h ? `<span><b>Market days:</b> ${esc(fm.h)}</span>` : ''}${fm.f ? `<span><b>Sells:</b> ${esc(fm.f)}</span>` : ''}<span class="fmd">${esc(fmListed(fm))}${fm.o ? ` <strong>${esc(FM_OLD)}</strong>` : ''}</span></span>`);
   const address = (s, st) => (s.p ? `${s.ci}, ${st}` : [s.a, s.ci, `${st} ${s.z}`.trim()].filter(Boolean).join(', '));
   function directions(s, st) {
     if (s.p) return '';
@@ -124,7 +129,7 @@
       + `<span class="ad">${esc(address(s, st))}${s.p ? ' <em>(small farm or home vendor: street address not shown)</em>' : ''}</span>`
       + (s.inc ? `<span class="tags"><span class="tt tt-${esc(s.t)}">${esc(TYPES[s.t] || '')}</span><span class="xp" title="${esc(incNote(s))}">${LEAF}Extra produce money</span></span>`
         : `<span class="tt tt-${esc(s.t)}">${esc(TYPES[s.t] || '')}</span>`)
-      + `${extra ? `<span class="seen">${esc(extra)}</span>` : ''}</div><div class="sa">`
+      + `${fmBlock(s.fm)}${extra ? `<span class="seen">${esc(extra)}</span>` : ''}</div><div class="sa">`
       + (dir ? `<a class="dir" href="${esc(dir)}"${dirData(s, st)} target="_blank" rel="noopener nofollow">${NAV}<span class="lg">Directions</span><span class="sm">Get directions</span></a>` : '')
       + `<button type="button" class="bm" aria-pressed="${isSaved(s.id)}" aria-label="Save ${esc(s.n)} to My stores">${BOOKMARK}</button></div></li>`;
   }
@@ -273,12 +278,16 @@
         ['Address', s.p ? `${s.ci}, ${data.county}, ${st} (small farm or home vendor: street address not shown)` : `${address(s, st)}${s.z4 ? `-${s.z4}` : ''}`],
         ['County', data.county],
         s.inc ? ['Extra produce money', incNote(s)] : null,
+        s.fm && s.fm.h ? ['Market days', s.fm.h] : null,
+        s.fm && s.fm.f ? ['Sells', s.fm.f] : null,
+        s.fm && s.fm.e ? ['EBT at the market', s.fm.e] : null,
         ['Retailer record', String(s.id)],
       ].filter(Boolean);
       const entry = { id: s.id, n: s.n, t: s.t, ad: address(s, st), json: holder.dataset.json, url: data.url };
       const reported = store.get(REPORTED, []).includes(s.id);
       body.innerHTML = `<div class="grabber" aria-hidden="true"></div><h2 id="pop-title">${esc(s.n)}</h2>`
         + `<dl class="group">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`
+        + (s.fm ? `<p class="fmd">${esc(fmListed(s.fm))}${s.fm.o ? ` <strong>${esc(FM_OLD)}</strong>` : ''} <a href="https://www.usdalocalfoodportal.com/fe/flisting/?lid=${encodeURIComponent(s.fm.l)}&amp;directory_type=farmersmarket" target="_blank" rel="noopener nofollow">See the listing</a></p>` : '')
         + (s.lat != null && !s.p ? '<div class="pop-map"><button type="button" class="pop-map-open">Show on a map</button></div>' : '')
         + '<div class="actions">'
         + (dir ? `<a class="act primary" href="${esc(dir)}"${dirData(s, st)} target="_blank" rel="noopener nofollow">Get directions</a>` : '')
