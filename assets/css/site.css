@@ -651,3 +651,30 @@ body.consent-open { padding-bottom: 180px; }
 @media (prefers-reduced-motion: reduce) { .promo.open, .promo.closing { animation: none; } .promo-tab { transition: none; } }
 body.consent-open .promo, body.sheet-open .promo, body:has(#sheet:not([hidden])) .promo, body:has(#store-pop[open]) .promo { display: none !important; }
 @media print { .promo { display: none !important; } }
+
+/* State tile map (owner 2026-12-22): a textured panel (contour lines and a fine dot grid over the grain), a slow wave
+   across the tiles from left to right. The tip with each state's numbers is assets/js/statemap.js (its own CSS).
+   The wave is transform and opacity only, pauses while the map is in use or out of view, and stops with reduced
+   motion and in print. */
+:root {
+  --map-lines: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 600' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='white' stroke-opacity='.055' stroke-width='1.5'%3E%3Cpath d='M-20 90 C 180 40 330 150 520 100 S 860 20 1220 80'/%3E%3Cpath d='M-20 200 C 160 150 340 260 560 200 S 900 120 1220 190'/%3E%3Cpath d='M-20 310 C 220 250 380 370 600 310 S 940 230 1220 300'/%3E%3Cpath d='M-20 420 C 200 370 400 480 640 420 S 980 340 1220 410'/%3E%3Cpath d='M-20 530 C 240 480 420 590 680 530 S 1000 450 1220 520'/%3E%3Cpath d='M820 300 c 60 -40 170 -30 190 20 s -60 90 -150 70 s -100 -50 -40 -90z'/%3E%3Cpath d='M180 470 c 40 -30 120 -20 130 15 s -40 60 -100 50 s -70 -35 -30 -65z'/%3E%3C/g%3E%3C/svg%3E");
+  --map-dots: radial-gradient(rgba(255, 255, 255, .045) 1px, transparent 1.4px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --map-lines: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 600' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='white' stroke-opacity='.04' stroke-width='1.5'%3E%3Cpath d='M-20 90 C 180 40 330 150 520 100 S 860 20 1220 80'/%3E%3Cpath d='M-20 200 C 160 150 340 260 560 200 S 900 120 1220 190'/%3E%3Cpath d='M-20 310 C 220 250 380 370 600 310 S 940 230 1220 300'/%3E%3Cpath d='M-20 420 C 200 370 400 480 640 420 S 980 340 1220 410'/%3E%3Cpath d='M-20 530 C 240 480 420 590 680 530 S 1000 450 1220 520'/%3E%3Cpath d='M820 300 c 60 -40 170 -30 190 20 s -60 90 -150 70 s -100 -50 -40 -90z'/%3E%3Cpath d='M180 470 c 40 -30 120 -20 130 15 s -40 60 -100 50 s -70 -35 -30 -65z'/%3E%3C/g%3E%3C/svg%3E");
+    --map-dots: radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1.4px);
+  }
+}
+.mapbox { position: relative; background-image: var(--map-lines), var(--grain-strong), var(--map-dots);
+  background-repeat: no-repeat, repeat, repeat; background-size: 100% 100%, 160px 160px, 18px 18px; }
+.tl { position: relative; isolation: isolate; animation: tl-wave 9s ease-in-out infinite; animation-delay: calc(var(--c, 0) * .14s); }
+.tl::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--gold); opacity: 0; pointer-events: none;
+  animation: tl-glow 9s ease-in-out infinite; animation-delay: calc(var(--c, 0) * .14s); }
+.tl:hover::after { opacity: 0; animation: none; }
+@keyframes tl-wave { 0%, 16%, 100% { transform: none; } 7% { transform: translateY(-3.5px); } }
+@keyframes tl-glow { 0%, 16%, 100% { opacity: 0; } 7% { opacity: .15; } }
+.tilemap:hover .tl, .tilemap:focus-within .tl, .tilemap.tip-on .tl, .tilemap.off .tl,
+.tilemap:hover .tl::after, .tilemap:focus-within .tl::after, .tilemap.tip-on .tl::after, .tilemap.off .tl::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .tl, .tl::after { animation: none; } }
+@media print { .tl, .tl::after { animation: none; } .tl::after, .tl-tip { display: none; } }

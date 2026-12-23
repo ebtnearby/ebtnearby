@@ -178,3 +178,30 @@ test('sister-site side tab: on every page but the embed, hidden until JS, link w
   }
   assert.ok(n > 100, `only ${n} pages checked`);
 });
+
+// Home state tile map (owner 2026-12-22): every tile carries its numbers and points at its own tooltip text; ranks
+// agree with the counts (competition ranking, one #1); the rank line shows only for the top 5; the wave column is set.
+test('home tile map: every tile has its numbers and a tooltip target, ranks are consistent', { skip: !has && 'no dist/' }, () => {
+  const s = read(path.join(DIST, 'index.html'));
+  const data = JSON.parse(s.match(/<script type="application\/json" id="kind-data">(.*?)<\/script>/s)[1]);
+  const tiles = [...s.matchAll(/<a class="tl" data-st="([A-Z]{2})" data-n="(\d+)" data-r="(\d+)" href="[^"]+" title="[^"]+" aria-describedby="tip-\1" style="grid-area:\d+\/(\d+);--c:(\d+)">\1<\/a>/g)];
+  assert.equal(tiles.length, (s.match(/class="tl"/g) || []).length, 'every tile has data-n, data-r, aria-describedby and --c');
+  assert.ok(tiles.length >= 50, `${tiles.length} tiles`);
+  const box = s.match(/<div class="tl-tips" hidden>(.*?)<\/div>/s);
+  assert.ok(box, 'hidden tooltip texts');
+  const counts = tiles.map((t) => Number(t[2]));
+  for (const [, st, n, r, col, c] of tiles) {
+    assert.equal(Number(c), Number(col) - 1, `${st} wave column`);
+    assert.equal(Number(n), data[st][''], `${st} count matches kind-data`);
+    assert.equal(Number(r), 1 + counts.filter((x) => x > Number(n)).length, `${st} rank`);
+    const tip = box[1].match(new RegExp(`<span id="tip-${st}">(.*?)</span>(?=<span id="tip-|$)`, 's'));
+    assert.ok(tip, `${st} tooltip text`);
+    const text = tip[1].replace(/<[^>]+>/g, '');
+    assert.ok(text.startsWith(`${data[st].n}: ${Number(n).toLocaleString('en-US')} store`), `${st}: ${text}`);
+    assert.equal(text.includes(`#${r} in the US for stores.`), Number(r) <= 5, `${st} rank line only in the top 5`);
+    for (const [, x] of text.matchAll(/#(\d+) for /g)) assert.ok(Number(x) <= 5, `${st} standout rank ${x} over 5`);
+    assert.ok(!/—|–/.test(text), `${st} dash`);
+  }
+  assert.equal(tiles.filter((t) => t[3] === '1').length, 1, 'one #1 for stores');
+  assert.equal((box[1].match(/ class="t[rx] one"/g) || []).length >= 1, true, '#1 highlighted');
+});

@@ -483,6 +483,43 @@ const kindIcon = (k) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hi
 const KINDS = [['', 'Everything', 'Everything'], ['SM', 'Supermarkets', 'Supermarkets'], ['SS', 'Super stores', 'Super stores'], ['GR', 'Grocery stores', 'Grocery stores'],
   ['FM', 'Farmers markets and farms', 'Farmers markets'], ['SP', 'Specialty stores', 'Specialty stores'], ['CV', 'Convenience stores', 'Convenience'], ['RM', 'Restaurant Meals Program', 'Restaurants (RMP)']];
 
+// Tooltip numbers for the state tile map (owner 2026-12-22): the store count and its national rank, plus one
+// standout rank when it is in the top 5. Competition ranking (ties share a rank; zero is never ranked). Stores per
+// person uses the 2020 Census population in the food access file (50 states and DC); left out without it.
+export const TIP_TOP = 5;
+export function rankBy(values) {
+  const rows = [...values].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const rank = new Map();
+  rows.forEach(([k, v], i) => rank.set(k, i && v === rows[i - 1][1] ? rank.get(rows[i - 1][0]) : i + 1));
+  return rank;
+}
+export function stateTips(states, ctx) {
+  const pop = (st) => ctx.foodAccess?.states?.[normPlace(st.name)]?.sramPop;
+  const metrics = [
+    { k: 'pc', label: 'stores per person', v: (st) => (pop(st) > 0 ? (st.stores.length / pop(st)) * 1e4 : 0), show: (v) => `${v.toFixed(1)} per 10,000 people` },
+    { k: 'FM', label: 'farmers markets and farms', v: (st) => st.stores.filter((x) => x.t === 'FM').length, show: num },
+    { k: 'inc', label: 'stores with a nutrition incentive', v: (st) => st.stores.filter((x) => x.inc).length, show: num },
+    { k: 'RM', label: 'Restaurant Meals Program restaurants', v: (st) => st.stores.filter((x) => x.t === 'RM').length, show: num },
+  ].map((m) => {
+    const vals = new Map(states.map((st) => [st.code, m.v(st)]));
+    return { ...m, vals, rank: rankBy(vals) };
+  });
+  const storeRank = rankBy(states.map((st) => [st.code, st.stores.length]));
+  const out = new Map();
+  for (const st of states) {
+    const n = st.stores.length, r = storeRank.get(st.code);
+    let best = null;
+    for (const m of metrics) { const mr = m.rank.get(st.code); if (mr <= TIP_TOP && (!best || mr < best.r)) best = { ...m, r: mr }; }
+    out.set(st.code, {
+      n, r,
+      line: r <= TIP_TOP ? `#${r} in the US for stores.` : '',
+      x: best ? { k: best.k, r: best.r, text: `#${best.r} for ${best.label}: ${best.show(best.vals.get(st.code))}.` } : null,
+    });
+  }
+  return out;
+}
+const tipHtml = (st, t) => `<span id="tip-${st.code}"><b>${esc(st.name)}:</b> <span class="tc">${plural(t.n, 'store', 'stores')}.</span> <span class="tr${t.r === 1 ? ' one' : ''}">${t.line}</span>${t.x ? ` <span class="tx${t.x.r === 1 ? ' one' : ''}" data-k="${t.x.k}">${esc(t.x.text)}</span>` : ''}</span>`;
+
 export function homePage(states, ctx) {
   const total = states.reduce((a, s) => a + s.stores.length, 0);
   const counts = typeCounts(states.flatMap((s) => s.stores));
@@ -506,10 +543,13 @@ export function homePage(states, ctx) {
     subShort: `<b>${num(total)}</b> SNAP retailers, updated when USDA updates its list.`,
     tiles: `<div class="stats">${common ? statCard('Most common', common.many, counts.get(common.code), 'light') : ''}${chains[0] ? statCard('Biggest chain', chains[0].name, chains[0].stores.length) : ''}${top[0] ? statCard('Most stores', top[0].name, top[0].stores.length) : ''}</div>`,
   };
-  const tiles = TILE_MAP.filter(([c]) => byCode.has(c)).map(([c, r, col]) => {
-    const st = byCode.get(c);
-    return `<a class="tl" data-st="${c}" href="${esc(st.url)}" title="${esc(st.name)}: ${num(st.stores.length)} stores" style="grid-area:${r + 1}/${col + 1}">${c}</a>`;
+  const tips = stateTips(states, ctx);
+  const onMap = TILE_MAP.filter(([c]) => byCode.has(c));
+  const tiles = onMap.map(([c, r, col]) => {
+    const st = byCode.get(c), t = tips.get(c);
+    return `<a class="tl" data-st="${c}" data-n="${t.n}" data-r="${t.r}" href="${esc(st.url)}" title="${esc(st.name)}: ${num(st.stores.length)} stores" aria-describedby="tip-${c}" style="grid-area:${r + 1}/${col + 1};--c:${col}">${c}</a>`;
   }).join('');
+  const tipList = onMap.map(([c]) => tipHtml(byCode.get(c), tips.get(c))).join('');
   const topList = top.slice(0, 5).map((st, i) => `<li><a href="${esc(st.url)}"><span>${esc(st.name)}</span><b${i === 0 ? ' class="hl"' : ''}>${num(st.stores.length)}</b></a></li>`).join('');
   const chainRow = (c) => `<li><a href="${esc(c.url)}"><span>${esc(c.name)}</span><b>${num(c.stores.length)}</b></a></li>`;
   const main = `<div id="my-stores-home"></div>
@@ -520,11 +560,12 @@ export function homePage(states, ctx) {
   <div class="map-side">
     <p class="kicker"><span class="lg">Now showing</span><span class="sm">Then tap a state</span></p>
     <h2 class="map-h"><span class="kind-name">All stores that take EBT</span> <span class="hl">in every state</span></h2>
-    <p class="lg map-note">Tap a state on the map to open its list. Hover shows the count.</p>
+    <p class="lg map-note">Point at a state for its numbers and rank. Click it to open its list.</p>
     <ol class="toplist lg">${topList}</ol>
     <details class="allstates"><summary>All 50 states, DC and territories →</summary><ul>${[...states].sort((x, y) => x.name.localeCompare(y.name)).map((st) => `<li><a href="${esc(st.url)}">${esc(st.name)}</a></li>`).join('')}</ul></details>
   </div>
   <div class="tilemap" aria-label="Map of states">${tiles}</div>
+  <div class="tl-tips" hidden>${tipList}</div>
   <p class="map-foot sm">Most stores: ${esc(top[0]?.name || '')} <b class="hl">${num(top[0]?.stores.length || 0)}</b> <a href="#all-states" data-open-states>All states →</a></p>
   <script type="application/json" id="kind-data">${JSON.stringify(kindData).replace(/</g, '\\u003c')}</script>
 </div>
