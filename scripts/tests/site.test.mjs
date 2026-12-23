@@ -72,3 +72,40 @@ test('every internal link resolves', { skip: !has && 'no dist/' }, () => {
   }
   assert.deepEqual([...missing].slice(0, 10), []);
 });
+
+test('index policy: noindex pages are utility views, out of the sitemap, with no canonical; the rest are in it', { skip: !has && 'no dist/' }, () => {
+  const xml = read(path.join(DIST, 'sitemap.xml'));
+  const inMap = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].slice(SITE.origin.length)));
+  const utility = new Set(['/404.html', '/my-stores/', '/embed/', '/new-snap-retailers/', '/stopped-accepting-snap/']);
+  const bad = [];
+  for (const f of html) {
+    const s = read(f), p = rel(f).replace(/^\/404\.html$/, '/404.html');
+    const noindex = /<meta name="robots" content="noindex/.test(s);
+    const canon = [...s.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map((m) => m[1]);
+    if (noindex) {
+      if (!utility.has(p)) bad.push(`${p}: noindex on a content page`);
+      if (inMap.has(p)) bad.push(`${p}: noindex but in the sitemap`);
+      if (canon.length) bad.push(`${p}: noindex and a canonical`);
+    } else {
+      if (!inMap.has(p)) bad.push(`${p}: indexable but not in the sitemap`);
+      if (canon.length !== 1 || canon[0] !== SITE.origin + p) bad.push(`${p}: canonical ${canon.join(' ') || 'missing'}`);
+    }
+  }
+  assert.deepEqual(bad.slice(0, 10), []);
+});
+
+test('links to a section of another page (#place) find that section', { skip: !has && 'no dist/' }, () => {
+  const ids = new Map();
+  const idsOf = (p) => {
+    if (!ids.has(p)) {
+      const f = path.join(DIST, p, 'index.html');
+      ids.set(p, fs.existsSync(f) ? new Set([...read(f).matchAll(/ id="([^"]+)"/g)].map((m) => m[1])) : new Set());
+    }
+    return ids.get(p);
+  };
+  const missing = new Set();
+  for (const f of html) {
+    for (const [, p, frag] of read(f).matchAll(/href="(\/[^"#?]*)#([^"]+)"/g)) if (!idsOf(p).has(frag)) missing.add(`${p}#${frag}`);
+  }
+  assert.deepEqual([...missing].slice(0, 10), []);
+});

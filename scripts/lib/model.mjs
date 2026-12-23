@@ -1,5 +1,6 @@
 // Group one state's stores into counties and cities, with URLs and centroids.
 import { PAGE_LIST_MAX, RESERVED, STATE_BY_CODE, TYPES, slugify } from './config.mjs';
+import { CITY_SPLIT_MIN, COUNTY_MIN, ZIP_MIN, listsAll, newCut, sameShare, DUP_OVERLAP } from './quality.mjs';
 
 const ENDINGS = /\b(county|parish|borough|census area|municipality|city and borough|city)$/i;
 
@@ -58,10 +59,16 @@ export const cityKey = (name) => slugify(name).replace(/-/g, '');
 
 export const byName = (a, b) => a.n.localeCompare(b.n) || a.id - b.id;
 
+/**
+ * One state's counties, cities and ZIP areas, with the quality bar (quality.mjs) applied: a place below its
+ * minimum, or a city whose stores are most of its county's list, gets no page and its `url` points at the
+ * section of the parent page that lists it (`/georgia/#taliaferro-county`, `/georgia/meriwether-county/#luthersville`).
+ * What the bar cut is counted in `state.cut`.
+ */
 export function buildState(code, stores, cityMin) {
   const st = STATE_BY_CODE.get(code);
   const lc = code.toLowerCase();
-  const state = { ...st, url: `/${st.slug}/`, stores, counties: [], cities: [] };
+  const state = { ...st, url: `/${st.slug}/`, stores, counties: [], cities: [], cut: newCut() };
 
   const counties = new Map();
   for (const s of stores) {
@@ -75,6 +82,10 @@ export function buildState(code, stores, cityMin) {
     const c = counties.get(slug);
     c.stores.push(s);
     s.countySlug = slug;
+  }
+  for (const c of counties.values()) {
+    c.hasPage = c.stores.length >= COUNTY_MIN;
+    if (!c.hasPage) { c.url = `/${st.slug}/#${c.slug}`; state.cut.countyThin++; }
   }
   const taken = new Set([...RESERVED, ...counties.keys()]);
 
@@ -98,18 +109,30 @@ export function buildState(code, stores, cityMin) {
     for (const s of city.stores) tally.set(s.countySlug, (tally.get(s.countySlug) || 0) + 1);
     city.counties = [...tally].sort((a, b) => b[1] - a[1]).map(([k]) => counties.get(k));
     city.county = city.counties[0];
-    city.hasPage = city.stores.length >= cityMin;
-    city.url = city.hasPage ? `/${st.slug}/${slug}/` : city.county.url;
+    // A city whose list is mostly the same stores as a county page that lists every store would repeat that
+    // page (Fort Wayne and Allen County). The county page then names the city in its title (`mainCity`).
+    const dup = listsAll(city.county) && sameShare(city.stores, city.county.stores) >= DUP_OVERLAP;
+    if (dup && city.stores.length >= cityMin) city.county.mainCity = city;
+    const min = city.county.stores.length > PAGE_LIST_MAX ? Math.min(cityMin, CITY_SPLIT_MIN) : cityMin;
+    city.hasPage = city.stores.length >= min && !dup;
+    if (!city.hasPage) state.cut[city.stores.length < 5 ? 'cityUnder5' : city.stores.length < min ? 'cityThin' : 'cityDup']++;
+    city.url = city.hasPage ? `/${st.slug}/${slug}/` : (city.county.hasPage ? `${city.county.url}#${slug}` : city.county.url);
     Object.assign(city, centroid(city.stores));
     city.stores.sort(byName);
-    // A big city is split into ZIP areas, each with its own light page.
+    // A big city is split into ZIP areas, each with its own light page when it has ZIP_MIN+ stores; the smaller
+    // ZIP codes are listed on the city page (`smallZips`, url `#zip-<zip>`).
     city.zips = [];
+    city.smallZips = [];
     if (city.hasPage && city.stores.length > PAGE_LIST_MAX) {
       const by = new Map();
       for (const s of city.stores) if (s.z) (by.get(s.z) || by.set(s.z, []).get(s.z)).push(s);
-      city.zips = [...by].sort(([a], [b]) => a.localeCompare(b)).map(([zip, list]) => ({
-        zip, name: `ZIP ${zip}`, stores: list, url: `${city.url}${zip}/`, ...centroid(list),
-      }));
+      for (const [zip, list] of [...by].sort(([a], [b]) => a.localeCompare(b))) {
+        const big = list.length >= ZIP_MIN;
+        if (!big) state.cut.zipThin++;
+        (big ? city.zips : city.smallZips).push({
+          zip, name: `ZIP ${zip}`, stores: list, url: big ? `${city.url}${zip}/` : `${city.url}#zip-${zip}`, ...centroid(list),
+        });
+      }
     }
   }
   for (const c of counties.values()) {

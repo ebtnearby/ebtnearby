@@ -34,6 +34,13 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.
 - [ ] Watch the chain table: add chains that reach 50+ locations (count unmatched name stems).
 
+- [x] **No thin pages** (owner 2026-12-22, "like dotdecoded.com"), done 2026-12-22: quality bar in
+      `scripts/lib/quality.mjs` (county 5, city 15, ZIP 10, type 10, incentive 5, new/stopped 5, 60% same-list
+      check); below the bar no page, stores listed on the parent page; place notes from each page's numbers;
+      `checkBar()` and site tests. Sitemap 14,121 -> 7,885 URLs. See CLAUDE.md "Quality bar".
+  - [ ] Two weeks after launch: check Search Console "Crawled, not indexed" for county and city pages near the
+        minimums; raise `CITY_PAGE_MIN` / `COUNTY_MIN` if many are refused.
+
 ## Owner decisions
 - None open.
 
@@ -43,12 +50,14 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - Store hours or phone numbers, balance checkers or card/PIN fields, logins, AI answers, payday/gambling ads.
 
 ## Done (2026-12-22)
+- [x] Smart 404 like DOTDecoded (2026-12-22): "Did you mean" links from the missing address (state, town or county,
+  ZIP, chain, store type, incentives, new/closed), only to pages or sections this build made. See CLAUDE.md "Not found page".
 - Redesign from the owner mockups (County page desktop + phone): green hero with gold count, search card, store
   cards with avatar + bookmark, sidebar, FAQ accordion, dark footer, iOS tab bar on phones, menu sheet with Get app.
 - Home page from the owner mockup "v2 Home": hero search, stat cards, kind picker + state tile map, chains, FAQ.
 - Weekly Node pipeline: pull (1 s pause, backoff), skip when the feed is unchanged, 5% guard, diff, honest
   lastmod, IndexNow, state as a GitHub Release.
-- All 53 places (50 states, DC, Guam, Virgin Islands): 246,590 stores, 14,231 pages, 17,534 files.
+- All 53 places (50 states, DC, Guam, Virgin Islands): 246,590 stores, 7,889 pages, 11,192 files (after the quality bar).
 - County, city, ZIP-area, store type, incentive, new/stopped (+ RSS) pages; light pages (300-store cap).
 - Cleaning: name junk, place names, city spelling merge, Virginia/Alaska/territory labels, home farms hidden.
 - Chain pages (106) and chains index; card safety page; partners page; embed box; SNAP household line (needs key).
