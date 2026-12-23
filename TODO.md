@@ -15,6 +15,9 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - `share-embed` (2026-12-22): share cards per page and the `/embed.js` partner widget, on top of `integrate`.
   Waiting for review.
 
+- `saved-location` (2026-12-23, from `main` at 1abd689): the visitor's rounded location stays on the device for 30
+  days (no new prompt each visit) and shows as "Near <county>" with an X in the sticky search bar (above the tab bar
+  on phones). Waiting for review. See CLAUDE.md "Saved location".
 - `data-split` (2026-12-23, from `merge2` at 7878c0d): JSON, 404 indexes and share cards move to the data site
   data.ebtnearby.com (repo `ebtnearby/ebtnearby-files`), like DOTDecoded. ebtnearby.com 842 MB -> 647 MB; data site
   about 266 MB with 3 data sets. Waiting for review and the owner steps below. See CLAUDE.md "Data site".

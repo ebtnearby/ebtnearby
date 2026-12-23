@@ -169,7 +169,7 @@
   // Directions links of the other map apps (site.js "map app" block): like Google Maps links, their address is never sent.
   const MAPS = /^(maps\.apple\.com\/|(www\.)?waze\.com\/ul|www\.openstreetmap\.org\/directions)/;
   const AREAS = [['#consent', 'consent'], ['#map-app', 'map_app'], ['#store-pop', 'popup'], ['#sheet', 'sheet'], ['.tabbar', 'tabbar'], ['#near-top', 'near_top'],
-    ['.scroll-btns', 'scroll_buttons'], ['#promo', 'side_tab'], ['#sbar', 'sticky_search'], ['.site-head', 'header'], ['.site-foot', 'footer'], ['.crumbs', 'breadcrumbs'], ['#search', 'search'],
+    ['.scroll-btns', 'scroll_buttons'], ['#promo', 'side_tab'], ['#loc-chip', 'loc_chip'], ['#sbar', 'sticky_search'], ['.site-head', 'header'], ['.site-foot', 'footer'], ['.crumbs', 'breadcrumbs'], ['#search', 'search'],
     ['.hero', 'hero'], ['.faq', 'faq'], ['.sidebar', 'sidebar'], ['.filters', 'filters'], ['.smap', 'map'], ['.stores', 'list'], ['.tools', 'tools'], ['main', 'main'], ['.after', 'after']];
   const SHEETS = { Search: 'search', 'Near you': 'near_me', Menu: 'menu', 'Get the app': 'app' };
   const sheetName = () => { const t = document.getElementById('sheet-title')?.textContent || ''; return SHEETS[t] || (/^ZIP /.test(t) ? 'zip' : 'other'); };
@@ -199,7 +199,8 @@
       }
     }
     const store = el.closest('[data-id], [data-saved], .chip');
-    p.click_text = near && store ? 'store' : clip(p.link_type === 'directions' ? 'Directions' : el.getAttribute('aria-label') || el.textContent);
+    // data-ga-text: a fixed label for controls whose own label holds something personal (the location chip's place).
+    p.click_text = near && store ? 'store' : clip(p.link_type === 'directions' ? 'Directions' : el.dataset.gaText || el.getAttribute('aria-label') || el.textContent);
     const li = el.closest('li');
     if (li && li.parentElement && /^(UL|OL)$/.test(li.parentElement.tagName)) p.position = [...li.parentElement.children].indexOf(li) + 1;
     else if (area === 'tabbar') p.position = [...el.parentElement.children].indexOf(el) + 1;

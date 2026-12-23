@@ -552,6 +552,36 @@ dialog form { padding: 4px 16px 16px; }
 @media (prefers-reduced-motion: reduce) { .sbar, .sbar.show { transition: none; } }
 @media print { .sbar { display: none !important; } }
 
+/* ================================================================ saved location chip (owner 2026-12-23)
+   "Near Fulton County, GA" with an X (site.js "saved location chip" block). From 641px it sits in the sticky search
+   bar after the docked form, in place of the bar's Near me button (the chip opens the same results); on phones it floats just above
+   the tab bar on the left, clear of the scroll buttons (right). 44px targets; hidden in print, while the cookie banner
+   or a sheet is open on phones. Colors from the variables. */
+.lchip { display: flex; align-items: stretch; min-width: 0; max-width: 100%; height: 48px; border-radius: 999px; border: 1.5px solid var(--sep); background: var(--card); color: var(--ink); box-shadow: var(--shadow), 0 6px 18px rgba(18, 51, 39, .14); }
+.lchip[hidden] { display: none; }
+.lchip button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.lchip-go { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 13px; font-size: .95rem; font-weight: 700; border-radius: 999px 0 0 999px; }
+.lchip-go svg { flex: none; color: var(--tint); }
+.lchip-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lchip-x { flex: none; width: 44px; display: grid; place-items: center; border-radius: 0 999px 999px 0; }
+.lchip button:hover { background: var(--fill); }
+.lchip button:focus-visible { outline: 3px solid var(--tint); outline-offset: -3px; }
+@media (max-width: 640px) {
+  body > .lchip { position: fixed; z-index: 39; left: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); max-width: calc(100vw - 80px); }
+  body.has-loc .site-foot { padding-bottom: calc(152px + env(safe-area-inset-bottom)); }
+  body.consent-open .lchip, body.sheet-open .lchip, body:has(#sheet:not([hidden])) .lchip { display: none; }
+}
+@media (min-width: 641px) {
+  body > .lchip { display: none; }
+  .sbar .lchip { flex: 0 1 auto; max-width: 260px; height: 50px; border-radius: 12px; box-shadow: none; }
+  .sbar .lchip-go { border-radius: 11px 0 0 11px; }
+  .sbar .lchip-x { border-radius: 0 11px 11px 0; }
+  body.has-loc .sbar #search #near-go { display: none; }
+}
+@media (min-width: 641px) and (max-width: 899px) { .sbar .lchip { max-width: 180px; } }
+@media (min-width: 1100px) { .sbar .lchip { max-width: 340px; } }
+@media print { .lchip { display: none !important; } }
+
 /* ---------------------------------------------------------------- cookie banner (ga.js, only when GA4 is on)
    Phone first: a compact card just above the tab bar (never over its buttons or the search card), two equal buttons.
    Shown on every first visit (owner 2026-12-22). Desktop: a

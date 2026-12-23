@@ -2,7 +2,8 @@
 // It adds: the bottom search bar and sheet (ZIP / city search, near me), the closest-by-type banner, the store
 // pop-up (details, directions, save, report), type filters, My stores, share and print.
 // Privacy: the location never leaves the browser. Lookups read static JSON files. The location is rounded
-// (about 100 m) and kept in sessionStorage for this visit. Saved stores stay in localStorage.
+// (about 100 m) and kept on the device (localStorage `ebtn-loc`, 30 days, the X on the location chip removes it).
+// Saved stores stay in localStorage.
 // Analytics: track() hands events to the light GA4 sender (ga.js, window.ebtnTrack), which applies the consent
 // rules and masks every string (card-like numbers, emails, phones). Near-me results never send a store's
 // details or any distance-free position; only counts and the nearest county. Events: CLAUDE.md "Analytics events".
@@ -32,6 +33,60 @@
     get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
     set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
   };
+
+  // ---- saved location (CLAUDE.md "Saved location"): localStorage ebtn-loc { lat, lon, at, place? }, rounded,
+  // 30 days, one store for every script, never sent. Changes fire ebtn:loc on window.
+  // loc-store start (run in node:vm by client.test.mjs)
+  const LOC_KEY = 'ebtn-loc', LOC_DAYS = 30;
+  const round3 = (n) => Math.round(Number(n) * 1000) / 1000;
+  // null when broken or too old; no `at` = the old sessionStorage value, counted from now.
+  function readLoc(raw, now) {
+    let v = null;
+    try { v = JSON.parse(raw); } catch { return null; }
+    if (!v || typeof v !== 'object' || !Number.isFinite(+v.lat) || !Number.isFinite(+v.lon) || v.lat === null || v.lon === null) return null;
+    const at = Number.isFinite(+v.at) && v.at !== null ? +v.at : now;
+    if (now - at > LOC_DAYS * 864e5 || at - now > 864e5) return null;
+    const out = { lat: round3(v.lat), lon: round3(v.lon), at };
+    if (typeof v.place === 'string' && v.place) out.place = v.place.slice(0, 80);
+    return out;
+  }
+  // loc-store end
+  const locFire = (v) => { try { window.dispatchEvent(new CustomEvent('ebtn:loc', { detail: v })); } catch { /* old browser */ } };
+  const ebtnLoc = {
+    get() {
+      const now = Date.now();
+      let raw = null;
+      try { raw = localStorage.getItem(LOC_KEY); } catch { /* private mode */ }
+      let v = raw == null ? null : readLoc(raw, now);
+      if (raw != null && !v) { try { localStorage.removeItem(LOC_KEY); } catch { /* ignore */ } }
+      if (!v) { // the old sessionStorage value: moved over once
+        let old = null;
+        try { old = sessionStorage.getItem(LOC_KEY); sessionStorage.removeItem(LOC_KEY); } catch { /* private mode */ }
+        v = old == null ? null : readLoc(old, now);
+        if (v) { try { localStorage.setItem(LOC_KEY, JSON.stringify(v)); } catch { /* private mode: lost after this page */ } }
+      }
+      return v;
+    },
+    set(lat, lon) {
+      const v = { lat: round3(lat), lon: round3(lon), at: Date.now() };
+      try { localStorage.setItem(LOC_KEY, JSON.stringify(v)); } catch { /* private mode */ }
+      locFire(v);
+      return v;
+    },
+    name(v, place) {
+      const cur = ebtnLoc.get();
+      if (!cur || !place || cur.lat !== v.lat || cur.lon !== v.lon || cur.place === place) return;
+      cur.place = place;
+      try { localStorage.setItem(LOC_KEY, JSON.stringify(cur)); } catch { /* private mode */ }
+      locFire(cur);
+    },
+    clear() {
+      try { localStorage.removeItem(LOC_KEY); sessionStorage.removeItem(LOC_KEY); } catch { /* ignore */ }
+      locFire(null);
+    },
+  };
+  window.ebtnLoc = ebtnLoc;
+  window.addEventListener('storage', (e) => { if (e.key === LOC_KEY || e.key === null) locFire(ebtnLoc.get()); });
 
   // ------------------------------------------------------------ data
   const cache = new Map();
@@ -272,7 +327,7 @@
   let mapMod = null;
   const loadMap = () => (mapMod ||= import(`/assets/js/map.js?v=${ASSET_V}`).catch((e) => { mapMod = null; throw e; }));
   // GA4: map_open { where: county|city|zip|store, stores }, map_pin_click { type }, through track() above. Never a location.
-  const mapApi = { openStore, getJSON, countyStores, itemHTML, miles, esc, num, TYPES, RANK, track, locKey: 'ebtn-loc' };
+  const mapApi = { openStore, getJSON, countyStores, itemHTML, miles, esc, num, TYPES, RANK, track, loc: () => ebtnLoc.get(), setLoc: (lat, lon) => ebtnLoc.set(lat, lon) };
   window.ebtnApi = mapApi; // also for the distance / changes / text size block at the end of this file
   for (const box of document.querySelectorAll('.smap')) {
     box.hidden = false;
@@ -528,7 +583,7 @@
     if (!b) return;
     if (b.dataset.act === 'near') locate('sheet_row');
     if (b.dataset.act === 'zip') { searched = true; zipSearch(norm(q.value), 'row'); }
-    if (b.dataset.act === 'forget') forget();
+    if (b.dataset.act === 'forget') forget('sheet');
   });
 
   async function zipSearch(zip, via) {
@@ -550,15 +605,15 @@
   }
 
   // ---- near me
-  const LOC = 'ebtn-loc';
   const TOP_TYPES = ['SS', 'SM', 'GR', 'FM', 'RM', 'SP', 'CV'];
-  const savedLoc = () => { try { const v = JSON.parse(sessionStorage.getItem(LOC)); return v && v.lat != null ? v : null; } catch { return null; } };
+  const savedLoc = () => ebtnLoc.get();
 
   async function nearbyStores(me) {
     const counties = (await getJSON('/data/counties.json'))
       .map(([lat, lon, json, label, st, url]) => ({ json, label, st, url, d: miles(me, { lat, lon }) }))
       .sort((a, b) => a.d - b.d).slice(0, 4);
     if (!counties.length || counties[0].d > 150) return { counties, found: [] };
+    ebtnLoc.name(me, `${counties[0].label}, ${counties[0].st}`); // for the location chip, on the device only
     const found = [];
     for (const c of counties) {
       for (const s of await countyStores(c.json)) if (s.lat != null) found.push({ s, st: c.st, json: c.json, d: miles(me, s) });
@@ -596,22 +651,35 @@
     openSheet('Near you');
     sbody.innerHTML = '<p class="hint">Asking your phone for your location… It stays on this device.</p>';
     navigator.geolocation.getCurrentPosition((pos) => {
-      const me = { lat: Math.round(pos.coords.latitude * 1000) / 1000, lon: Math.round(pos.coords.longitude * 1000) / 1000 };
-      try { sessionStorage.setItem(LOC, JSON.stringify(me)); } catch { /* private mode */ }
+      asking = true; const me = ebtnLoc.set(pos.coords.latitude, pos.coords.longitude); asking = false; shown = me;
       showNear(me).catch(() => { track('near_me_result', { outcome: 'load_failed' }); sbody.innerHTML = '<p class="hint">Stores could not load. Check your connection and try again.</p>'; });
     }, (err) => {
       track('near_me_result', { outcome: ['error', 'denied', 'unavailable', 'timeout'][err && err.code] || 'error' });
       sbody.innerHTML = '<p class="hint">Location is off or was not allowed. Type a ZIP code or city in the search bar instead.</p>';
     }, { maximumAge: 600000, timeout: 15000 });
   }
-  function forget() {
-    track('near_me_forget', {});
-    try { sessionStorage.removeItem(LOC); } catch { /* ignore */ }
-    if (top) { top.hidden = true; top.innerHTML = ''; }
-    goBtn.classList.remove('on');
-    closeSheet('forget');
+  // "Forget my location" and the chip's X; near.js, maps and chain panels follow ebtn:loc.
+  function forget(via) {
+    track('near_me_forget', { via });
+    ebtnLoc.clear();
+    if (!sheet.hidden && sheetName() === 'near_me') closeSheet('forget');
   }
+  let shown = savedLoc(), asking = false;
+  window.addEventListener('ebtn:loc', (e) => {
+    const v = e.detail;
+    if (asking) return; // locate() draws it
+    if (!v) {
+      shown = null;
+      if (top) { top.hidden = true; top.innerHTML = ''; }
+      goBtn.classList.remove('on');
+      return;
+    }
+    // A location saved elsewhere (a map, a chain page): draw the banner for it.
+    if (!shown || shown.lat !== v.lat || shown.lon !== v.lon) { shown = v; if (!goBtn.hidden) showNear(v, { quiet: true }).catch(() => {}); }
+  });
   goBtn.addEventListener('click', () => locate('button'));
+  window.ebtnNearMe = (via) => locate(via); // the location chip (sticky bar block below)
+  window.ebtnForgetLoc = forget;
 
   // ---- get the app (PWA)
   // Every [data-get-app] button (sidebar card, menu sheet). Hidden once installed.
@@ -656,8 +724,7 @@
       if (window.ebtnMapApp) window.ebtnMapApp.paint(sbody);
     });
   }
-  const have = savedLoc();
-  if (have && !goBtn.hidden) showNear(have, { quiet: true }).catch(() => {});
+  if (shown && !goBtn.hidden) showNear(shown, { quiet: true }).catch(() => {});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const first = !navigator.serviceWorker.controller;
@@ -785,6 +852,48 @@
   form.addEventListener('submit', () => { if (docked()) track('search_bar_use', { via: 'sticky', kind: 'submit' }); });
   document.getElementById('near-go')?.addEventListener('click', () => { if (docked()) track('search_bar_use', { via: 'sticky', kind: 'near' }); });
   sheet?.addEventListener('click', (e) => { if (docked() && e.target.closest('a.row[role="option"], [data-act="zip"]')) track('search_bar_use', { via: 'sticky', kind: 'pick' }); });
+})();
+
+// ============================================================ saved location chip (owner 2026-12-23, CLAUDE.md "Saved location")
+// "Near Fulton County, GA" + X: in the sticky bar from 641px, above the tab bar on phones. Tap: near-me results; X:
+// forget. Its label holds the place, so ga.js gets data-ga-text instead.
+(() => {
+  'use strict';
+  const L = window.ebtnLoc, go = document.getElementById('near-go');
+  if (!L || !go || go.hidden || typeof window.ebtnNearMe !== 'function') return;
+  const body = document.body, wide = matchMedia('(min-width: 641px)');
+  const chip = document.createElement('div');
+  chip.id = 'loc-chip'; chip.className = 'lchip'; chip.hidden = true;
+  chip.innerHTML = '<button type="button" class="lchip-go" data-ga-text="Location chip"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span class="lchip-t"></span></button>'
+    + '<button type="button" class="lchip-x" aria-label="Remove my location" title="Remove my location"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button>';
+  const say = document.createElement('p');
+  say.className = 'vh'; say.setAttribute('role', 'status');
+  body.append(say);
+  const [btn, x] = chip.children, text = btn.querySelector('.lchip-t');
+  function place() {
+    const dock = document.querySelector('#sbar .sbar-dock');
+    if (wide.matches && dock) { if (chip.previousElementSibling !== dock) dock.after(chip); }
+    else if (chip.parentElement !== body) body.append(chip);
+  }
+  function paint(v) {
+    if (!v) { chip.hidden = true; body.classList.remove('has-loc'); return; }
+    const label = v.place ? `Near ${v.place}` : 'Location saved';
+    text.textContent = label;
+    btn.title = label;
+    btn.setAttribute('aria-label', `${label}: show stores near me`);
+    chip.hidden = false;
+    body.classList.add('has-loc');
+  }
+  btn.addEventListener('click', () => window.ebtnNearMe('chip'));
+  x.addEventListener('click', () => {
+    if (typeof window.ebtnForgetLoc === 'function') window.ebtnForgetLoc('chip'); else L.clear();
+    say.textContent = 'Your location was removed from this device. Near me will ask again.';
+    go.focus({ preventScroll: true });
+  });
+  window.addEventListener('ebtn:loc', (e) => { paint(e.detail); if (e.detail) say.textContent = ''; });
+  wide.addEventListener('change', place);
+  place();
+  paint(L.get());
 })();
 
 // ------------------------------------------------------------ sister-site side tab (owner 2026-12-22, PricePrint)
@@ -977,9 +1086,10 @@
   const V = ((document.currentScript && document.currentScript.src) || '').split('v=')[1] || '';
   let mod = null;
   const load = () => (mod ||= import(`/assets/js/near.js?v=${V}`).then((m) => m.start(api)).catch(() => { mod = null; return null; }));
-  const hasLoc = () => { try { return !!JSON.parse(sessionStorage.getItem(api.locKey)); } catch { return false; } };
+  const hasLoc = () => !!api.loc();
   document.addEventListener('ebtn:saved', (e) => load().then((n) => n && n.mine(e.target).catch(() => {})));
   if (hasLoc()) { load(); return; }
+  window.addEventListener('ebtn:loc', (e) => { if (e.detail) load(); });
   const watch = (el, opts, test) => { if (el) new MutationObserver((r, ob) => { if (test()) { ob.disconnect(); load(); } }).observe(el, opts); };
   const sbody = document.getElementById('sheet-body');
   watch(sbody, { childList: true }, () => !!sbody.querySelector('ul.stores'));

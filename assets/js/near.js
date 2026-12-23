@@ -2,7 +2,7 @@
 // badges and text size"). An ES module loaded by site.js (last blocks) only when it is needed: a location shared this
 // visit, store cards drawn in the search sheet or a map list, or My stores checked. The build imports the pure helpers
 // below (scripts/lib/recent.mjs), so the build and the browser use one implementation (tests: client.test.mjs).
-//  - Distance: once the visitor has shared a location (near me; rounded, sessionStorage, this visit only), store cards
+//  - Distance: once the visitor has shared a location (near me; rounded, kept on the device 30 days: site.js ebtnLoc), store cards
 //    show the straight-line distance and lists offer "Sort by distance" (remembered for the visit). Home farms have no
 //    map point, so no distance (near me skips them too). A sorted list carries data-near-list, which ga.js treats as a
 //    near-me area (store clicks carry the type only). Only `distance_sort` { on, where } is sent, never a distance.
@@ -44,7 +44,7 @@ export function start(api) {
   const { getJSON, countyStores, esc, TYPES, track } = api;
   const SORT = 'ebtn-dsort', MAX_FILES = 8;
   const ses = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch { /* private mode */ } return null; };
-  const loc = () => { try { const v = JSON.parse(sessionStorage.getItem(api.locKey)); return v && v.lat != null ? v : null; } catch { return null; } };
+  const loc = () => api.loc();
   const built = new WeakSet(document.querySelectorAll('li[data-id]')); // cards in the page HTML: badge already built
   const PT = new WeakMap(); // card -> store point
   const rows = new Map();
@@ -231,17 +231,23 @@ export function start(api) {
     new MutationObserver((recs) => { for (const r of recs) if (r.target.classList?.contains('smap-here')) return mapList(r.target).catch(() => {}); })
       .observe(box, { childList: true, subtree: true });
   }
-  // The closest-by-type banner is redrawn when a location arrives and emptied by "Forget my location".
+  // A location arriving or removed (site.js fires ebtn:loc: Near me, a map, a chain panel, "Forget my location", the X
+  // on the location chip, another tab): distances are drawn or taken away everywhere. The banner is redrawn too.
   const top = document.getElementById('near-top');
   let had = !!loc();
-  if (top) new MutationObserver(soon(() => {
+  const resync = soon(() => {
     const now = !!loc();
     if (now === had && now) return;
     had = now;
     page().catch(() => {});
     for (const el of document.querySelectorAll('#my-stores, #my-stores-home')) { if (now) mine(el).catch(() => {}); else clear(el); }
-    if (!now) document.querySelectorAll('.dist, [data-dist]').forEach((el) => el.remove());
-  })).observe(top, { childList: true });
+    if (!now) {
+      if (sbody) clear(sbody);
+      document.querySelectorAll('.dist, [data-dist], .dist-note[data-x]').forEach((el) => el.remove());
+    }
+  });
+  window.addEventListener('ebtn:loc', resync);
+  if (top) new MutationObserver(resync).observe(top, { childList: true });
   if (had) page().catch(() => {});
   if (sbody) sheet().catch(() => {});
   for (const here of document.querySelectorAll('.smap-here')) mapList(here).catch(() => {});

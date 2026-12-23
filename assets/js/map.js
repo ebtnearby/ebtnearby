@@ -56,19 +56,13 @@ function calmWheel(map) {
   map.on('mouseout blur', () => map.scrollWheelZoom.disable());
 }
 
-function savedLoc(key) {
-  try { const v = JSON.parse(sessionStorage.getItem(key)); return v && v.lat != null ? v : null; } catch { return null; }
-}
-function askLoc(key) {
-  const have = savedLoc(key);
+// The saved location (site.js ebtnLoc: rounded, on the device, 30 days): used first, asked only when there is none.
+function askLoc(api) {
+  const have = api.loc();
   if (have) return Promise.resolve(have);
   return new Promise((res, rej) => {
     if (!('geolocation' in navigator)) { rej(new Error('no geolocation')); return; }
-    navigator.geolocation.getCurrentPosition((pos) => {
-      const me = { lat: Math.round(pos.coords.latitude * 1000) / 1000, lon: Math.round(pos.coords.longitude * 1000) / 1000 };
-      try { sessionStorage.setItem(key, JSON.stringify(me)); } catch { /* private mode */ }
-      res(me);
-    }, rej, { maximumAge: 600000, timeout: 15000 });
+    navigator.geolocation.getCurrentPosition((pos) => res(api.setLoc(pos.coords.latitude, pos.coords.longitude)), rej, { maximumAge: 600000, timeout: 15000 });
   });
 }
 
@@ -84,7 +78,7 @@ export async function storeMap(el, s, api) {
   tiles(L, map, el.querySelector('.smap-off'));
   calmWheel(map);
   L.marker([s.lat, s.lon], { icon: pin(L), keyboard: false, interactive: false }).addTo(map);
-  const me = savedLoc(api.locKey);
+  const me = api.loc();
   if (me && api.miles(me, s) <= 30) {
     L.marker([me.lat, me.lon], { icon: meIcon(L), keyboard: false, interactive: false }).addTo(map);
     map.fitBounds(L.latLngBounds([[me.lat, me.lon], [s.lat, s.lon]]), { padding: [28, 28], maxZoom: 16 });
@@ -228,7 +222,7 @@ export async function openPlaceMap(box, api) {
     here.dataset.near = '1'; // ga.js: stores listed here are near the visitor, so their details are never sent
     here.innerHTML = '<p class="hint">Asking for your location. It stays on this device.</p>';
     try {
-      const me = await askLoc(api.locKey);
+      const me = await askLoc(api);
       if (meMark) meMark.remove();
       meMark = L.marker([me.lat, me.lon], { icon: meIcon(L), title: 'You are here', keyboard: false, zIndexOffset: 1000 }).addTo(map);
       const near = pts.map((p) => ({ ...p, d: api.miles(me, p.s) })).sort((a, c) => a.d - c.d).slice(0, 5);
@@ -244,13 +238,21 @@ export async function openPlaceMap(box, api) {
     }
     b.disabled = false;
   });
+  // The location removed (the X on the location chip, "Forget my location"): "You are here" and its list go.
+  window.addEventListener('ebtn:loc', (e) => {
+    if (e.detail) return;
+    if (meMark) { meMark.remove(); meMark = null; }
+    if (here.dataset.near) { delete here.dataset.near; here.innerHTML = ''; }
+  });
 
   done();
   setTimeout(() => map.invalidateSize(), 60);
   // Keep the opened map clear of a fixed bottom bar (the desktop search bar #sbar, the phone tab bar).
   const bars = [document.getElementById('sbar'), document.querySelector('.tabbar')]
     .filter((x) => x && getComputedStyle(x).position === 'fixed' && x.offsetHeight);
-  box.style.scrollMarginBottom = `${Math.max(0, ...bars.map((x) => x.offsetHeight)) + 16}px`;
+  const chip = document.getElementById('loc-chip'); // phones: the location chip floats just above the tab bar
+  const chipUp = chip && !chip.hidden && getComputedStyle(chip).position === 'fixed' ? innerHeight - chip.getBoundingClientRect().top : 0;
+  box.style.scrollMarginBottom = `${Math.max(0, chipUp, ...bars.map((x) => x.offsetHeight)) + 16}px`;
   box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   api.track('map_open', { where: zip ? 'zip' : city ? 'city' : 'county', stores: pts.length });
 }
