@@ -1,7 +1,7 @@
 // Food access line on county pages: share of people who live far from a supermarket or large grocery store
 // (USDA ERS Food Access Research Atlas). The rollup from census tracts to counties runs in the separate repo
 // ebtnearby/ebtnearby-data, which publishes one small file as a GitHub Release asset. This build downloads it
-// (one request, no key), keeps it in .cache/state/food-access.json (part of the weekly state release) and
+// (one request, no key), keeps it in .cache/state/food-access.json (part of the state release) and
 // refreshes it at most every 30 days. If the file is missing or broken, the line is left out; never fails the build.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +25,7 @@ export async function loadFoodAccess(stateDir, today, { offline = false, log = (
   const fresh = have && (Date.parse(today) - Date.parse(have.fetchedAt)) / 864e5 < 30;
   if (fresh || offline) return have;
   try {
-    const res = await fetch(FOOD_ACCESS_URL, { headers: { 'User-Agent': 'EBTNearby-weekly-build/1.0' }, signal: AbortSignal.timeout(60000) });
+    const res = await fetch(FOOD_ACCESS_URL, { headers: { 'User-Agent': 'EBTNearby-build/1.0' }, signal: AbortSignal.timeout(60000) });
     if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.length > MAX_BYTES) throw new Error(`${buf.length} bytes, over the ${MAX_BYTES} limit`);

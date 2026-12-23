@@ -1,0 +1,175 @@
+# Update when USDA data changes. Checks every 6 hours (one call), or by hand (Actions > Update > Run workflow).
+# The last run's state (store snapshot, raw rows of every state, per-state fingerprints, changes, page hashes for
+# honest lastmod) is the asset state.tar.gz of the newest GitHub Release tagged state-*. Data and generated pages
+# are never committed.
+#
+# Change-driven (owner 2026-12-22: "update only data that had changed"):
+#  - Feed edit date (layer editingInfo.dataLastEditDate) unchanged: the run ends after that one call. No pull, no
+#    deploy, no IndexNow. (It still rebuilds from cached rows, no pulls, when an entry ages out of the 30-day lists.)
+#  - Edit date moved: one grouped statistics call fingerprints every state; only states whose fingerprint changed
+#    are pulled (1,000 rows per call, 1 s apart). The rest come from the cached raw rows. If no state changed,
+#    nothing deploys.
+#  - Every 28 days every state is pulled anyway (safety net for edits a fingerprint cannot see).
+#  - A run by hand always builds and deploys (ships code changes) but still pulls only changed states;
+#    tick "full" to pull every state.
+#
+# Order: get last state -> unit tests -> build (check, pull changed states, 5% guard, diff, clean, JSON, HTML,
+# sitemap) -> site checks -> deploy to GitHub Pages (custom domain ebtnearby.com, Cloudflare DNS in front) -> save
+# the new state as a release -> IndexNow -> prune old state releases.
+# If a guard aborts (store count down more than 5%), the job fails before deploy: the last site stays live.
+#
+# Hosting: GitHub Pages, source "GitHub Actions" (owner 2026-12-22). 1 GB per site; the size check stops at 950 MB.
+# Secrets: none required. INDEXNOW_KEY (optional),
+#          CF_BEACON_TOKEN (optional, cookie-free Cloudflare Web Analytics), CENSUS_API_KEY (optional, free:
+#          "About 14% of households get SNAP" lines, refreshed every 60 days).
+# Variables: EBT_STATES (default GA; "all" for every state, DC, Guam, Virgin Islands), GA4_ID (optional, G-XXXX: cookie-free page counts and the Report a problem button).
+name: Update when USDA data changes
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # every 6 hours; an unchanged feed costs one API call
+  workflow_dispatch:
+    inputs:
+      states:
+        description: 'States to build (GA, GA,FL or all). Empty = the EBT_STATES variable.'
+        required: false
+        default: ''
+      full:
+        description: 'Pull every state, changed or not'
+        type: boolean
+        default: false
+      force:
+        description: 'Skip the 5% drop guard (only after checking the source by hand)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # create and delete state-* releases
+  pages: write      # deploy to GitHub Pages
+  id-token: write   # required by actions/deploy-pages
+
+concurrency:
+  group: data-update
+  cancel-in-progress: false
+
+jobs:
+  # Scheduled runs only: the cheap check (one call to the layer info). No environment here, so the many runs
+  # that end here leave no deployment record.
+  check:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    env:
+      EBT_STATES: ${{ vars.EBT_STATES || 'GA' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Get the last state
+        run: |
+          mkdir -p .cache
+          tag=$(gh release list --limit 50 --json tagName,isDraft,publishedAt \
+                --jq '[.[] | select(.isDraft | not) | select(.tagName | startswith("state-"))] | sort_by(.publishedAt) | last | .tagName // ""')
+          if [ -n "$tag" ]; then
+            echo "Using $tag"
+            gh release download "$tag" --pattern state.tar.gz --dir "$RUNNER_TEMP"
+            tar -xzf "$RUNNER_TEMP/state.tar.gz" -C .cache   # state/ and raw/
+          else
+            echo "No state release yet: this is the first pull (no diff, no guard)."
+          fi
+
+      - name: Has anything changed?
+        id: check
+        run: node scripts/build.mjs --if-changed --check
+
+  build:
+    needs: check
+    # Runs by hand (check skipped) or when the check found something to do.
+    if: ${{ !cancelled() && (needs.check.result == 'skipped' || (needs.check.result == 'success' && needs.check.outputs.skip != 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      EBT_STATES: ${{ inputs.states || vars.EBT_STATES || 'GA' }}
+      INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+      CF_BEACON_TOKEN: ${{ secrets.CF_BEACON_TOKEN }}
+      CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
+      GA4_ID: ${{ vars.GA4_ID }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Get the last state
+        run: |
+          mkdir -p .cache
+          tag=$(gh release list --limit 50 --json tagName,isDraft,publishedAt \
+                --jq '[.[] | select(.isDraft | not) | select(.tagName | startswith("state-"))] | sort_by(.publishedAt) | last | .tagName // ""')
+          if [ -n "$tag" ]; then
+            echo "Using $tag"
+            gh release download "$tag" --pattern state.tar.gz --dir "$RUNNER_TEMP"
+            tar -xzf "$RUNNER_TEMP/state.tar.gz" -C .cache   # state/ and raw/
+          else
+            echo "No state release yet: this is the first pull (no diff, no guard)."
+          fi
+
+      - name: Unit tests
+        run: node scripts/test.mjs
+
+      - name: Build (check, pull changed states, guard, diff, pages)
+        id: build
+        run: node scripts/build.mjs ${{ github.event_name == 'schedule' && '--if-changed' || '' }} ${{ inputs.full && '--full' || '' }} ${{ inputs.force && '--force' || '' }}
+
+      - name: Site checks
+        if: steps.build.outputs.skip != 'true'
+        run: node scripts/test.mjs
+
+      # GitHub Pages allows 1 GB per site; stop before the deploy fails halfway (the last site stays live).
+      - name: Size check
+        if: steps.build.outputs.skip != 'true'
+        run: |
+          mb=$(du -sm dist | cut -f1)
+          echo "dist: ${mb} MB, $(find dist -type f | wc -l) files"
+          if [ "$mb" -gt 950 ]; then echo "::error::dist is ${mb} MB, over the 950 MB safety line (GitHub Pages limit 1 GB)"; exit 1; fi
+
+      - name: Package for GitHub Pages
+        if: steps.build.outputs.skip != 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        if: steps.build.outputs.skip != 'true'
+        id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Save this run's state
+        if: steps.build.outputs.skip != 'true'
+        run: |
+          day=$(node -p "require('./.cache/state/meta.json').pulledAt")
+          tag="state-$(echo "$day" | tr -d -)-${{ github.run_number }}"
+          tar -czf "$RUNNER_TEMP/state.tar.gz" -C .cache state raw   # about 25 MB (2026-12-22)
+          gh release create "$tag" "$RUNNER_TEMP/state.tar.gz" --title "State $day" \
+            --notes "State used by the next run: fingerprints, raw rows, snapshot for the diff, page hashes for lastmod. Built by run ${{ github.run_id }}." --latest=false
+
+      - name: IndexNow
+        if: steps.build.outputs.skip != 'true'
+        run: node scripts/indexnow.mjs
+
+      - name: Prune old state releases (keep 8)
+        if: steps.build.outputs.skip != 'true'
+        run: |
+          gh release list --limit 100 --json tagName,publishedAt \
+            --jq '[.[] | select(.tagName | startswith("state-"))] | sort_by(.publishedAt) | reverse | .[8:] | .[].tagName' |
+          while read -r t; do gh release delete "$t" --yes --cleanup-tag; done

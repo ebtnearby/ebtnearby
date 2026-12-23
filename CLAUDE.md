@@ -1,7 +1,7 @@
 # EBTNearby
 
-Where you can use EBT/SNAP: a pure static site (HTML, CSS, vanilla JS, JSON) on GitHub Pages, built once a
-week by a GitHub Action from the public USDA SNAP retailer data. No server, no database, no framework, no npm
+Where you can use EBT/SNAP: a pure static site (HTML, CSS, vanilla JS, JSON) on GitHub Pages, rebuilt by a
+GitHub Action whenever the public USDA SNAP retailer data changes (only the changed states are pulled). No server, no database, no framework, no npm
 dependencies, no AI. Live domain: ebtnearby.com (not deployed yet, see TODO.md).
 
 **Who it is for:** people with an EBT card, mostly on a phone, often standing somewhere with a weak signal. Also
@@ -43,23 +43,28 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 ## Stack and why (owner decisions)
 - **Node.js build, no Python** (owner 2026-12-22: "no python pure static"; same as DOTDecoded). Node 22+, `.mjs`,
   built-in `fetch`, `fs`, `crypto` only. Nothing runs on the site except static files.
-- **GitHub Pages, deployed by the weekly GitHub Action** (owner 2026-12-22: "the weekly has to be done on github").
+- **GitHub Pages, deployed by the update GitHub Action** (owner 2026-12-22: "the weekly has to be done on github").
   Pages source "GitHub Actions" (`upload-pages-artifact` + `deploy-pages`), custom domain ebtnearby.com, DNS on
   Cloudflare (proxied CNAME to `ebtnearby.github.io`). Limit 1 GB per site: the workflow stops at 950 MB
   (2026-12-22: 702 MB). No token or secret needed to deploy.
-- **Weekly** (owner: "keep it weekly"), Mondays 09:00 UTC. Keep the **1 second pause** between API calls (owner).
+- **Change-driven updates** (owner 2026-12-22: "update only data that had changed", replacing "keep it weekly"):
+  `update.yml` checks every 6 hours with one call (the layer's `dataLastEditDate`); when it moved, one grouped
+  statistics call fingerprints every state and only the changed states are pulled; nothing deploys when nothing
+  changed; every state is pulled every 28 days as a safety net. See "Update pipeline". Keep the **1 second pause**
+  between API calls (owner).
 
 ## Files
 | Path | What |
 | --- | --- |
-| `scripts/build.mjs` | The whole weekly pipeline (pull, guard, diff, model, pages, JSON, sitemap, RSS, PWA files) |
+| `scripts/build.mjs` | The whole update pipeline (check, pull changed states, guard, diff, model, pages, JSON, sitemap, RSS, PWA files) |
 | `scripts/lib/config.mjs` | Constants: states (50 + DC + GU + VI), store types, limits, slugify |
-| `scripts/lib/fetch.mjs` | ArcGIS pull: per state, 1,000 rows/call, polite backoff, `feedLastEdit()` |
+| `scripts/lib/fetch.mjs` | ArcGIS pull: per state, 1,000 rows/call, polite backoff, `feedLastEdit()`, `stateFingerprints()` |
+| `scripts/lib/fingerprint.mjs` | Per-state fingerprint terms (SQL + the same in JS), `statesToPull`, `FULL_REFRESH_DAYS` |
 | `scripts/lib/clean.mjs` | Name junk, title case, place names, home-farm rule |
 | `scripts/lib/model.mjs` | State → counties → cities → ZIP areas (quality bar applied); county labels; centroids; nearest |
 | `scripts/lib/quality.mjs` | Quality bar: thresholds, duplicate check, `checkBar()` (fails the build on a thin page) |
 | `scripts/lib/notes.mjs` | Place notes: sentences chosen by the page's own numbers |
-| `scripts/lib/snapshot.mjs` | Last week's state: snapshot, 5% guard, diff, changes files, page hashes |
+| `scripts/lib/snapshot.mjs` | The last run's state: snapshot, 5% guards (total, per state), diff, changes files, 30-day window, page hashes |
 | `scripts/lib/html.mjs` | Layout (header, hero, search card, sidebar, footer, tab bar, sheet, pop-up), store cards, schema, FAQ |
 | `scripts/lib/pages.mjs` | Every page type |
 | `scripts/lib/chains.mjs` | Chain alias table for "Does ___ take EBT?" pages |
@@ -73,7 +78,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html) |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
 | `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/` | The only client files |
-| `.github/workflows/weekly.yml`, `tests.yml` | Weekly build and deploy; tests on every push |
+| `.github/workflows/update.yml`, `tests.yml` | Update when USDA data changes (check every 6 h, build and deploy); tests on every push |
 
 ## Data source
 `https://services1.arcgis.com/RLQu0rK7h4kbsBq5/arcgis/rest/services/snap_retailer_location_data/FeatureServer/0/query`
@@ -83,28 +88,56 @@ Public, no key. About 246,590 stores (2026-12-22). Max 1,000 rows per call: `whe
 source), City, State, Zip_Code, Zip4, County (ALL CAPS), Store_Type, Latitude, Longitude, Incentive_Program
 (`GusNIP`, `Waiver`), Grantee_Name. Store types: Convenience Store, Farmers and Markets, Grocery Store, Other,
 Restaurant Meals Program, Specialty Store, Super Store, Supermarket.
-The layer info (`.../FeatureServer/0?f=json`) has `editingInfo.dataLastEditDate`: when the data last changed.
+The layer info (`.../FeatureServer/0?f=json`) has `editingInfo.dataLastEditDate`: when the data last changed
+(2026-12-17T19:06Z on 2026-12-22). What the layer offers (checked 2026-12-22): capabilities `Query` only,
+`hasStaticData: true`, no `editFieldsInfo`, editor tracking off, no change tracking or `extractChanges`, no
+GlobalID, no edit-date field. It does support grouped statistics with SQL expressions (`supportsSqlExpression`,
+`groupByFieldsForStatistics`), which `fingerprint.mjs` uses. ObjectId is not a stable key (use Record_ID).
 States in the data: 50 + DC + GU + VI (53). Puerto Rico is not in it (it runs NAP, not SNAP).
 
-## Weekly pipeline (`scripts/build.mjs`)
-0. **Skip check** (`--if-changed`, used by the Monday scheduled run only; a run by hand always pulls, builds and deploys,
-   so code changes ship with Actions > Weekly build > Run workflow): one call reads `dataLastEditDate`. If unchanged since the
-   last pull, the same states, and the last pull is under 28 days old: exit 0 with `skip=true` (no pull, no deploy,
-   no IndexNow). A full run still happens every 28 days so the "last 30 days" pages move on. If the date call
-   fails, do a full pull.
-1. **Pull** each state, one request at a time, at least 1 s apart. 429/503 or an ArcGIS rate error honors
+## Update pipeline (`scripts/build.mjs`, change-driven)
+The workflow `update.yml` checks every 6 hours. Only data that changed is pulled; every page is still rebuilt
+(offline, under a minute) so national totals, chains and nearby lists stay right, and only pages whose content hash
+changed get a new lastmod and go to IndexNow.
+0. **Check** (`--if-changed`, scheduled runs; the `check` job runs it with `--check` and has no environment, so
+   the many runs that end there leave no deployment record): one call reads `dataLastEditDate`. Unchanged since the
+   last run, every state has cached rows, no full refresh due, and no entry aged out of the 30-day lists
+   (`windowMoved`): exit 0 with `skip=true` (no pull, no deploy, no IndexNow). Feed unchanged but a 30-day entry
+   aged out: rebuild from cached rows with no pulls and deploy.
+1. **Which states changed** (`fingerprint.mjs`): the edit date says only that *something* changed (the layer is
+   overwritten in place: no change tracking, no edit-date field). One grouped statistics call
+   (`groupByFieldsForStatistics=State`, POST, about 15 s) returns per state: count, sum of Record_ID, exact map
+   points, ZIP, every text field's length, and where digits and vowels first appear in name and street, each row
+   weighted by `Record_ID mod 997 + 1`. A state whose numbers differ from the saved ones (or with no saved
+   fingerprint or no cached rows) is pulled. Edit date moved but no state differs: nothing deploys. If the call
+   fails, every state is pulled.
+2. **Pull** only those states, one request at a time, at least 1 s apart. 429/503 or an ArcGIS rate error honors
    Retry-After and doubles the pause (max 10 s) for the rest of the run; other errors back off 2..60 s; 7 tries.
-   Fails if a state comes back under 99.5% of the server's own count. Raw rows go to `.cache/raw/<ST>.json`.
-2. **Guard:** abort when the total (over states both weeks have) is down more than 5% vs last week. Nothing is
-   written or deployed; last week's site stays live. `--force` skips it (only after checking the source by hand).
-3. **Diff** against last week's snapshot → `changes/<date>.json` (added, removed). A same-day re-run merges.
+   Fails if a state comes back under 99.5% of the server's own count. A fresh pull is checked against the
+   server's fingerprint (warning only: the saved pre-pull fingerprint makes the next run pull it again if the data
+   moved mid-pull). Unchanged states load `.cache/raw/<ST>.json` from the state release.
+3. **Full refresh** every 28 days (`FULL_REFRESH_DAYS`), and with `--full` (workflow input "full"): every state is
+   pulled. Safety net for edits the fingerprint cannot see (a case-only change, or a letter swap that keeps every
+   length and tracked position, e.g. "Bob's" to "Rob's").
+4. **Guard:** per pulled state, abort when it is down more than 5% **and** at least 20 stores (`STATE_DROP_MIN`,
+   so a 90-store territory losing 5 does not stop the site); the old total check (over states both runs have)
+   still runs. Nothing is written or deployed; the last site stays live. `--force` skips it (only after checking
+   the source by hand).
+5. **Diff** against the last snapshot → `changes/<date>.json` (added, removed). Unchanged states diff to nothing,
+   so the file is right when only some states were pulled. A same-day re-run merges.
    A state with no snapshot yet (first pull) has no diff.
-4. **Clean** (`clean.mjs`), **model** (`model.mjs`), **render** (`pages.mjs`), write `dist/`.
-5. **Honest lastmod:** each page's hash is taken over title + description + `main` with the pull date still a
+6. **Clean** (`clean.mjs`), **model** (`model.mjs`), **render** (`pages.mjs`), write `dist/`.
+7. **Honest lastmod:** each page's hash is taken over title + description + `main` with the pull date still a
    placeholder (`{{PULLED}}`), so a page's `<lastmod>` only moves when its content changes. Hashes live in
    `pages.json`. New or changed URLs → `.cache/changed-urls.json` → IndexNow after deploy.
-6. **Save state** to `.cache/state/` (snapshot per state, meta with `sourceEdit`, pages.json, census.json).
-   The workflow tars it into a GitHub Release `state-<date>-<run>` **after** a successful deploy, keeps 8.
+8. **Save state** to `.cache/state/` (snapshot per state, meta with `sourceEdit`, `fingerprints`, `fullAt`,
+   `builtAt`, `pulled`, pages.json, census.json) and `.cache/raw/`. The workflow tars both into a GitHub Release
+   `state-<date>-<run>` (about 25 MB, 2026-12-22; the asset limit is 2 GB) **after** a successful deploy, keeps 8.
+
+API calls per run (1 s apart): feed unchanged 1; edit date moved but nothing differs 2 (repeats each check until
+the next real change, since nothing is saved without a deploy); one state changed 2 + 1 + ceil(rows / 1,000)
+(Georgia 12, Virgin Islands 4); all changed or a full refresh about 325 (about 6 min). A run by hand always builds and deploys
+(ships code changes) and still pulls only changed states.
 
 ## Cleaning rules (all from real data, 2026-12-22)
 - Names: strip trailing " 0" only. Trailing " 1", " 2", " 3" are real location numbers ("K K Enterprise 1/2/3").
@@ -205,7 +238,7 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
 - **Store pop-up** (`dialog#store-pop`, a bottom sheet on phones): details, Get directions, Save to My stores,
   Report a problem (only when GA4 is on): event `report_store` with `record_id`, `state`, `reason`
   (`closed`, `no_ebt`, `wrong_address`, `wrong_type`). Nothing typed is ever sent. Remembered in localStorage.
-- **My stores:** `localStorage` `ebtn-saved` (max 50). `/my-stores/` and home check each against this week's
+- **My stores:** `localStorage` `ebtn-saved` (max 50). `/my-stores/` and home check each against the current
   county JSON and mark "No longer accepts SNAP" when gone.
 - **Filters** remember the last type (`ebtn-type`). **Share** (Web Share, `?utm_source=share`) and **Print**.
 - **PWA / Get app** (owner asked for Get app; now the sidebar card on desktop and the menu sheet on phones): `manifest.webmanifest`, icons in
@@ -288,7 +321,7 @@ runs of 6+ masked, cut to 100 characters. Nothing typed is ever sent.
 ## Context data repository (owner 2026-12-22): `ebtnearby/ebtnearby-data`
 Slow-changing context data is pulled and rolled up to counties in the public repo **ebtnearby/ebtnearby-data**
 (its own CLAUDE.md and README), which publishes small JSON files as release assets. Large downloads never run in
-the weekly build. Today: `food-access.json` (USDA ERS Food Access Research Atlas, tract level -> county; workflow
+the site build. Today: `food-access.json` (USDA ERS Food Access Research Atlas, tract level -> county; workflow
 there twice a year, publishes only when ERS's zips change). Read here by `scripts/lib/foodaccess.mjs` from
 `releases/latest/download/food-access.json` (one request, no key; override with env `FOOD_ACCESS_URL`), cached
 in `.cache/state/food-access.json`, refreshed every 30 days, never in `--offline` runs. Missing or broken file:
@@ -304,12 +337,14 @@ the line is left out, the build never fails.
   Guam, Virgin Islands.
 
 ## Local
-    node scripts/build.mjs --states all          # live pull (about 250 calls, 5-8 min)
+    node scripts/build.mjs --states all          # check, then pull only changed states (first run: all, 5-8 min)
+    node scripts/build.mjs --states all --full   # pull every state (about 325 calls)
+    node scripts/build.mjs --if-changed --check  # only the check (one call): prints skip or "something to do"
     node scripts/build.mjs --offline --states all # rebuild from .cache/raw (under a minute)
     node scripts/build.mjs --resume               # reuse states pulled in the last 24 h
     node scripts/serve.mjs                        # http://localhost:8080/
     node scripts/test.mjs
-Local runs write `.cache/state/` too; to simulate a first week, delete `.cache/state/`. Screenshots: drive the
+Local runs write `.cache/state/` too; to simulate a first run, delete `.cache/state/`. Screenshots: drive the
 installed Chrome over the DevTools protocol (headless, fake geolocation); there is no Playwright here.
 
 ## Adding a page type
@@ -329,4 +364,10 @@ and make sure `site.test.mjs` still passes (one H1; list pages need the count H1
 - `site.test.mjs` reads every `/data/**/*.json` store file; new index files (`places.json`, `counties.json`,
   `zip/`) must be excluded there.
 - `safety.mjs` allows exactly one input (`#q`). A new input anywhere fails the build: that is on purpose.
-- The guard compares only states both weeks have, so adding a state never trips it.
+- The guard compares only states both runs have, so adding a state never trips it.
+- Fingerprint SQL (ArcGIS hosted, SQL Server rules): integer sums overflow and the whole query answers only
+  "Unable to perform query", so every weighted term starts with `CAST(... AS FLOAT)`; values stay integers under
+  2^53 so sums are exact in any order. `CHAR_LENGTH` ignores trailing spaces and `POSITION` is case-insensitive
+  (the JS side copies both). `Zip4` has non-numeric values ("94ND", blanks), so it is never CAST. If a new term
+  is added, check it matches `fingerprintRows` on all 53 states before relying on it (a mismatch only warns, but
+  costs a re-pull).

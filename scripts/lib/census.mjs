@@ -1,6 +1,6 @@
 // Share of households that get SNAP, by county and state: Census ACS 5-year table S2201, variable
 // S2201_C04_001E ("Percent households receiving food stamps/SNAP"). Needs a free key (CENSUS_API_KEY).
-// Changes once a year, so it is kept in .cache/state/census.json (part of the weekly state release) and
+// Changes once a year, so it is kept in .cache/state/census.json (part of the state release) and
 // refreshed at most every 60 days. Without a key, or if the API fails, pages simply leave the line out.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,7 +50,7 @@ export function findCounty(table, label, stateName) {
 
 async function pull(year, geo, key) {
   const url = `https://api.census.gov/data/${year}/acs/acs5/subject?get=NAME,${VAR}&for=${geo}&key=${encodeURIComponent(key)}`;
-  const res = await fetch(url, { headers: { 'User-Agent': 'EBTNearby-weekly-build/1.0' }, redirect: 'manual', signal: AbortSignal.timeout(60000) });
+  const res = await fetch(url, { headers: { 'User-Agent': 'EBTNearby-build/1.0' }, redirect: 'manual', signal: AbortSignal.timeout(60000) });
   if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
   const rows = await res.json();
   return rows.slice(1).map(([name, pct]) => [name, Number(pct)]).filter(([, p]) => Number.isFinite(p) && p >= 0);
