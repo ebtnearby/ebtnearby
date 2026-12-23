@@ -43,7 +43,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    `serve.mjs`, see "Data site"; never commit it). Read its `data site ...` line too. The
    build runs `safety.mjs` and `checkBar()` on every page and fails on a broken rule. Read its `plan:`, `cut:`,
    `pages by kind:` and `built ... pages, ... files` lines; report changes to them.
-2. `node scripts/test.mjs`: every test passes (111 on 2026-12-23).
+2. `node scripts/test.mjs`: every test passes (117 and 1 skipped on 2026-12-23).
 3. Build once more **with GA4 off** (`DATA_BASE=http://localhost:8766/ node scripts/build.mjs --offline --states all`, no `GA4_ID`) and run
    `node scripts/test.mjs` again: no page may load `ga.js` or talk to Google, and everything else must still work.
 4. Browser checks (Playwright is not in the repo; a scratch `playwright-core` with the installed Chrome works):
@@ -65,7 +65,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    16.1, site.js 20.7, ga.js 7.3.
    A change that adds more than 1 KB gz to every page says so and why. Recorded additions (2026-12-22): the state
    map 0.9 KB to every page and 1.8 KB to the home HTML; client features (distance, badges, text size) about 2.2 KB
-   (site.js +1.2, site.css +0.7, HTML +0.25); the incentive badge and chip 0.9 KB (site.js +0.67, site.css +0.24); map apps about 2.4 KB (site.js +2.1); chain pages site.css +0.9. Saved location and its chip (2026-12-23) about 2.3 KB (site.js +1.7, site.css +0.5, ga.js +0.07): the location store every script now shares, the chip and its CSS.
+   (site.js +1.2, site.css +0.7, HTML +0.25); the incentive badge and chip 0.9 KB (site.js +0.67, site.css +0.24); map apps about 2.4 KB (site.js +2.1); chain pages site.css +0.9. Saved location and its chip (2026-12-23) about 2.3 KB (site.js +1.7, site.css +0.5, ga.js +0.07): the location store every script now shares, the chip and its CSS. Near me from anywhere (2026-12-23, `near-fix`): site.js +0.77 KB gz (the fresh-position check and "Update my location"); map.js +0.6 (loads only on tap).
    Maps (Leaflet, map.js and map.css, about 52 KB gz) and the tiles never count: they load only on tap; nor do
    `near.js` (5.3 KB gz, once a location is shared, cards are drawn in the sheet or a map, or on My stores),
    `mapapp.js`, `statemap.js` (home, after load) and `chainnear.js` (chain-in-state pages).
@@ -435,6 +435,15 @@ footer with an x to remove the location".
   the `storage` event); site.js (banner, near-me button), near.js (distances, sort), map.js ("You are here" and its
   list) and chainnear.js (its list) follow it. Everything that asks for a location (Near me, the sheet row, the map's
   Stores near me, the chain panel) uses the saved one first, so a saved location never prompts again.
+- **A saved point is checked on an explicit tap** (fix 2026-12-23, owner: "the store near me on the map dont work
+  when i am in another county or place"; before it a month-old Atlanta point answered Near me in Omaha with Atlanta
+  stores and never asked): Near me (button, sheet row) and the map's Stores near me draw the saved point at once,
+  then `refreshLoc()` in site.js asks the browser for a fresh position, but only when that cannot show a prompt
+  (`navigator.permissions` says `granted`) or when the visitor taps a second time on the same page. A fresh point
+  more than `MOVED` (0.5 mi) from the saved one replaces it (`ebtnLoc.set`, rounded, `at` renewed) and the results
+  are drawn again (`nearSeq` keeps a slower first draw from overwriting them). When it was not checked, the sheet
+  adds "Not where you are? Update my location" (`data-act="update"`, `near_me_click` via `update`), which always
+  asks. The chip opens the saved point's results as they are (no browser call).
 - **Place name**, worked out on the device: the nearest county centroid in `/data/counties.json` (the file Near me
   already reads), "Fulton County, GA", added by `ebtnLoc.name()` the first time `nearbyStores()` runs for that point
   (on the tap, or quietly on the next page). None within 150 miles (outside the US): "Location saved". No geocoder.
@@ -574,8 +583,14 @@ visit cost: the button styles and the hooks in site.js only (about 1.2 KB gz).
   county (also the towns that have their own page). Dots coloured by store type (`--av-XX`), a legend, a grid
   clustering written in map.js (64 px cells, no plugin; from zoom 17 only same-spot stores group and a tap lists
   them), the page's type chips filter the map too. A dot opens the same store pop-up (`openStore` in site.js).
-  "Stores near me" centers on the visitor (the same saved location as the search sheet, `api.loc()`; asks only when none is saved),
-  draws "You are here" locally and lists the 5 closest stores on this map. Los Angeles County (8,024 points,
+  "Stores near me" centers on the visitor (the same saved location as the search sheet, `api.loc()`; asks only when none is saved,
+  then checks it, see "Saved location"), draws "You are here" locally and lists the 5 closest stores **to the
+  visitor, wherever they are**: map.js calls `api.nearby(me)` (site.js `nearbyStores`, the 4 county files nearest
+  the visitor from `/data/counties.json`, the same as the search sheet), adds their stores to the map as dots
+  (deduplicated by file and id, home farms skipped), recentres on the visitor and the 5 closest, and links "All
+  stores in <their county>" when that is not this map's county. Nothing within 30 miles: says so. Before
+  2026-12-23 it only looked at this map's own stores, so from another county or state it showed an empty map and
+  "You are N miles from the stores on this map". Los Angeles County (8,024 points,
   910 KB JSON, 262 KB gz) opens in about 0.1 s after the data arrives.
 - **Store pop-up:** "Show on a map" (only for stores with a point, never home farms) loads a small map with a pin;
   when Leaflet is already loaded (a map was opened on this page), it shows at once.
@@ -603,7 +618,9 @@ visit cost: the button styles and the hooks in site.js only (about 1.2 KB gz).
 - **Checks:** `safety.mjs` fails a page whose HTML references Leaflet, map.js, map.css or tiles; `maps.test.mjs`
   and `site.test.mjs` check the button, the stamped config, the attribution and the licence header;
   `PLAYWRIGHT=<path to playwright-core> node scripts/tests/map.browser.mjs` opens a county map and a pop-up in
-  headless Chrome with every tile request answered by a 1x1 PNG.
+  headless Chrome with every tile request answered by a 1x1 PNG, and checks Stores near me on the Fulton County map
+  from Savannah, Omaha and Los Angeles, with an old saved Atlanta point (location allowed, and not yet allowed:
+  no prompt on the first tap, a second tap asks), and the sheet's "Update my location", at 390 and 1440.
 
 ## Look (owner mockups "County page · desktop/phone", 2026-12-22)
 Every page: dark green header (gold pin logo, nav; hamburger on phones) with a darker disclaimer strip; a green
@@ -802,7 +819,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `state_tile_hover` | `statemap.js`, home tile map: the tip shown for 400 ms (hover or keyboard focus) or a first tap; once per state per page view | `state` (code) |
 | `filter_select`, `kind_pick` | `site.js`, type chips and the "Extra produce money" chip on lists; the home kind buttons | `store_type` (code or `all`; the type picked when the incentive chip is tapped), `incentive` (yes/no: the incentive chip is on), `shown` (cards left); `kind` |
 | `search`, `search_select`, `search_abandon` | `site.js`, the search card and sheet | search (submit, ZIP row): `search_term` (masked), `query_kind` (`zip`, `number`, `place`, `place_number`), `query_length`, `results`, `counties` (ZIP), `outcome` (`zip`, `place`, `no_results`), `via` (`submit`, `row`); select: `search_term`, `position`, `place_type` (`City`, `County`, `State`), `link_path`, `via` (`tap`, `keyboard`); abandon (sheet closed with text and no search): `search_term`, `suggestions` |
-| `near_me_click`, `near_me_result`, `near_me_forget` | `site.js`, Use my location / Near me; `chainnear.js` (chain-in-state panel) | click: `via` (`button`, `sheet_row`, `chain_panel`, `chip` for the saved location chip), `cached`; forget: `via` (`sheet` "Forget my location", `chip` the X); result: `outcome` (`found`, `none`, `denied`, `unavailable`, `timeout`, `error`, `load_failed`), `results` (max 20), `banner_types`, `nearest_state`, `nearest_county` (slug), `cached`. Never a position or a distance |
+| `near_me_click`, `near_me_result`, `near_me_forget` | `site.js`, Use my location / Near me; `chainnear.js` (chain-in-state panel) | click: `via` (`button`, `sheet_row`, `chain_panel`, `chip` for the saved location chip, `update` for "Update my location"), `cached`; forget: `via` (`sheet` "Forget my location", `chip` the X); result: `outcome` (`found`, `none`, `denied`, `unavailable`, `timeout`, `error`, `load_failed`), `results` (max 20), `banner_types`, `nearest_state`, `nearest_county` (slug), `cached`. Never a position or a distance |
 | `sheet_open`, `sheet_close`, `menu_open` | `site.js`, the bottom sheet and the phone menu | `sheet` (`search`, `near_me`, `zip`, `menu`, `app`); close: `how` (`done`, `scrim`, `escape`, `drag`, `forget`) |
 | `share`, `page_jump` | `site.js`, Share button; scroll buttons | `method` (`web_share`, `clipboard`, `prompt`), `outcome` (`shared`, `cancelled`, `copied`, `shown`); `dir` (`top`, `bottom`), `from_pct` |
 | `get_app_click`, `app_install_prompt`, `app_installed`, `sw_install` | `site.js`, Get app (tab bar, sidebar, menu), the install prompt, the service worker | `via` (area), `method` (`prompt`, `ios_steps`, `steps`); `outcome` (`accepted`, `dismissed`); none; `kind` (`first`, `update`) |

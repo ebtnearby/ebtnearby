@@ -47,6 +47,16 @@ test('one store for every script: no script keeps the location in sessionStorage
   for (const js of [near, map, chain]) assert.match(js, /ebtn:loc/, 'listens for the location removed');
 });
 
+test('Near me from anywhere: the map reads the counties around the visitor; an explicit tap checks a saved point', () => {
+  const map = read('assets/js/map.js');
+  assert.match(map, /await api\.nearby\(me\)/, 'the map loads the county files nearest the visitor, not only its own');
+  assert.match(map, /api\.refreshLoc\(have, again\)/, 'the map checks a saved point after drawing it');
+  assert.match(SITE_JS, /nearby: \(me\) => nearbyStores\(me\), refreshLoc: \(have, force\) => refreshLoc\(have, force\)/);
+  assert.match(SITE_JS, /if \(via !== 'chip'\) \{\s*refreshLoc\(have, again, true\)/, 'Near me checks a saved point; the chip opens it as it is');
+  assert.match(SITE_JS, /state === 'granted'/, 'no prompt unless asked again');
+  assert.match(SITE_JS, /const MOVED = 0\.5;/);
+});
+
 test('the location and the place name never go to analytics', () => {
   const all = ['site.js', 'near.js', 'map.js', 'chainnear.js'].map((f) => read(`assets/js/${f}`)).join('\n');
   for (const m of all.matchAll(/track\('([a-z_]+)', \{([^}]*)\}/g)) {

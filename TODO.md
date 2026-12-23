@@ -20,6 +20,9 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - `saved-location` (2026-12-23, from `main` at 1abd689): the visitor's rounded location stays on the device for 30
   days (no new prompt each visit) and shows as "Near <county>" with an X in the sticky search bar (above the tab bar
   on phones). See CLAUDE.md "Saved location".
+- `near-fix` (2026-12-23, from `main` at 1c24485): "Stores near me" works from anywhere (owner: "the store near me
+  on the map dont work when i am in another county or place"). The map reads the county files around the visitor,
+  and an explicit Near me checks a saved location against a fresh one. Waiting for review. See CLAUDE.md "Maps".
 - `data-split` (2026-12-23, from `merge2` at 7878c0d): JSON, 404 indexes and share cards move to the data site
   data.ebtnearby.com (repo `ebtnearby/ebtnearby-files`), like DOTDecoded. ebtnearby.com 842 MB -> 647 MB; data site
   about 266 MB with 3 data sets. Waiting for review and the owner steps below. See CLAUDE.md "Data site".
