@@ -6,6 +6,9 @@
 //  - other failures back off 2, 4, 8, 16, 32, 60 s with jitter before giving up;
 //  - a plain User-Agent that names the project (no personal contact details).
 import { API, PAGE_SIZE, SLEEP_MS } from './config.mjs';
+import { OUT_STATISTICS, parseFingerprints } from './fingerprint.mjs';
+
+const UA = { 'User-Agent': 'EBTNearby-build/1.0' };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pace = SLEEP_MS;          // current pause between calls; grows when the server pushes back
@@ -23,14 +26,16 @@ function slowDown(why) {
   if (pace !== before) console.log(`  throttled (${why}): now ${pace / 1000} s between calls`);
 }
 
-async function query(params, tries = 7) {
-  const url = `${API}?${new URLSearchParams({ f: 'json', ...params })}`;
+// GET by default; `post` for long statistics queries (the fingerprint call is about 6 KB of SQL).
+async function query(params, tries = 7, post = false) {
+  const body = new URLSearchParams({ f: 'json', ...params });
+  const url = post ? API : `${API}?${body}`;
   let last;
   for (let i = 0; i < tries; i++) {
     await waitTurn();
     let retryAfter = 0;
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'EBTNearby-weekly-build/1.0' }, signal: AbortSignal.timeout(60000) });
+      const res = await fetch(url, post ? { method: 'POST', body, headers: UA, signal: AbortSignal.timeout(120000) } : { headers: UA, signal: AbortSignal.timeout(60000) });
       if (res.status === 429 || res.status === 503) {
         retryAfter = Number(res.headers.get('retry-after')) * 1000 || 0;
         slowDown(`HTTP ${res.status}`);
@@ -56,10 +61,21 @@ async function query(params, tries = 7) {
 /** When the feed's data last changed (ms since 1970), from the layer info: one call. */
 export async function feedLastEdit() {
   await waitTurn();
-  const res = await fetch(`${API.replace(/\/query$/, '')}?f=json`, { headers: { 'User-Agent': 'EBTNearby-weekly-build/1.0' }, signal: AbortSignal.timeout(60000) });
+  const res = await fetch(`${API.replace(/\/query$/, '')}?f=json`, { headers: UA, signal: AbortSignal.timeout(60000) });
   if (!res.ok) throw new Error(`layer info HTTP ${res.status}`);
   const j = await res.json();
   return j.editingInfo?.dataLastEditDate || j.editingInfo?.lastEditDate || null;
+}
+
+/**
+ * Fingerprint of every state in ONE grouped statistics call (about 15 s on the server): { ST: { n, ids, ... } }.
+ * See fingerprint.mjs for what it detects.
+ */
+export async function stateFingerprints() {
+  const j = await query({ where: '1=1', groupByFieldsForStatistics: 'State', outStatistics: OUT_STATISTICS }, 4, true);
+  const fp = parseFingerprints(j);
+  if (Object.keys(fp).length < 50) throw new Error(`fingerprints for only ${Object.keys(fp).length} states`);
+  return fp;
 }
 
 /** All rows for one state (attributes only). Throws when the pull is short of the server's own count. */

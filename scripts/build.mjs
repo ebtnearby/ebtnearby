@@ -1,20 +1,27 @@
-// Weekly build: pull -> guard (abort on >5% drop) -> diff into a changes file -> clean -> JSON -> HTML
-// -> sitemap (honest lastmod) -> list of changed URLs for IndexNow. Writes dist/ and .cache/state/.
+// Change-driven build: what changed? -> pull only the changed states -> guard (abort on >5% drop) -> diff into a
+// changes file -> clean -> JSON -> HTML -> sitemap (honest lastmod) -> list of changed URLs for IndexNow.
+// Every page is rebuilt each run (unchanged states come from cached raw rows), so national totals stay right.
+// Writes dist/ and .cache/state/ (+ .cache/raw/).
 //
-//   node scripts/build.mjs                 states from EBT_STATES (default GA), live pull
+//   node scripts/build.mjs                 states from EBT_STATES (default GA): pull the states whose fingerprint
+//                                          changed (all of them on a first run or every FULL_REFRESH_DAYS days)
 //   node scripts/build.mjs --states GA,FL  these states;  --states all  every state + DC
-//   node scripts/build.mjs --offline       reuse .cache/raw/<ST>.json from an earlier pull
-//   node scripts/build.mjs --resume        reuse states pulled in the last 24 hours, pull the rest
+//   node scripts/build.mjs --full          pull every state, changed or not
+//   node scripts/build.mjs --offline       no calls at all: rebuild from .cache/raw/<ST>.json
+//   node scripts/build.mjs --resume        pull every state, reusing files pulled in the last 24 hours
 //   node scripts/build.mjs --force         skip the 5% drop guard (structural checks still run)
-//   node scripts/build.mjs --date 2026-12-22   pretend the pull happened on this day (tests)
-//   node scripts/build.mjs --if-changed    stop early (exit 0, skip=true) when the feed has not changed since the
-//                                          last pull and that pull is under 28 days old. Used by the weekly workflow.
+//   node scripts/build.mjs --date 2026-12-22   pretend the run happened on this day (tests)
+//   node scripts/build.mjs --if-changed    stop early (exit 0, skip=true) when nothing needs a deploy: feed edit date
+//                                          unchanged (or no state fingerprint changed), no full refresh due and no
+//                                          entry aged out of the 30-day lists. Used by the scheduled workflow.
+//   node scripts/build.mjs --if-changed --check   only that first check (one call), then exit: skip=true|false
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CACHE, CITY_MIN_STORES, DIST, FILE_LIMIT, ROOT, SITE, STATES, STATE_DIR, TYPES, slugify } from './lib/config.mjs';
 import { cleanRows } from './lib/clean.mjs';
-import { feedLastEdit, fetchState } from './lib/fetch.mjs';
+import { feedLastEdit, fetchState, stateFingerprints } from './lib/fetch.mjs';
+import { FULL_REFRESH_DAYS, fingerprintRows, sameFingerprint, statesToPull } from './lib/fingerprint.mjs';
 import { PULLED, layout } from './lib/html.mjs';
 import { buildState } from './lib/model.mjs';
 import * as P from './lib/pages.mjs';
@@ -28,6 +35,7 @@ import {
   diffStores, guardDrop, loadMeta, loadPages, loadSnapshot, pruneChanges, recentChanges, saveChanges, saveMeta,
   savePages, saveSnapshot,
 } from './lib/snapshot.mjs';
+import { guardStates, windowMoved } from './lib/snapshot.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : d; };
@@ -40,46 +48,70 @@ for (const c of CODES) if (!STATES.some((s) => s.code === c)) throw new Error(`U
 const TODAY = opt('date') || new Date().toISOString().slice(0, 10);
 const PULLED_TEXT = new Date(`${TODAY}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-// ------------------------------------------------------------------ 0. has the feed changed?
+// ------------------------------------------------------------------ 0. what changed? (change-driven, see fingerprint.mjs)
 const meta = loadMeta(STATE_DIR);
 const setOutput = (k, v) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`); };
+const rawFile = (c) => path.join(CACHE, 'raw', `${c}.json`);
+const daysSince = (d) => (d ? (Date.parse(TODAY) - Date.parse(d)) / 864e5 : Infinity);
+const skip = (why) => { log(`${why}: nothing to do`); setOutput('skip', 'true'); process.exit(0); };
 let sourceEdit = meta.sourceEdit || null;
-if (!flag('offline')) {
-  sourceEdit = await feedLastEdit().catch((e) => { log(`feed date unknown (${e.message}): full pull`); return null; });
-  const seen = sourceEdit ? new Date(sourceEdit).toISOString().slice(0, 10) : 'unknown';
-  const age = meta.pulledAt ? (Date.parse(TODAY) - Date.parse(meta.pulledAt)) / 864e5 : Infinity;
-  const sameStates = CODES.every((c) => meta.counts?.[c] != null);
-  if (flag('if-changed') && sourceEdit && sourceEdit === meta.sourceEdit && sameStates && age < 28) {
-    log(`feed unchanged since ${seen} (last pull ${meta.pulledAt}): nothing to do`);
-    setOutput('skip', 'true');
-    process.exit(0);
+let serverFp = null;                       // this run's fingerprints from the server, when asked
+let toPull = new Set(CODES);               // --resume: pull all, reusing files under 24 h old
+if (flag('offline')) toPull = new Set();
+else if (!flag('resume')) {
+  sourceEdit = await feedLastEdit().catch((e) => { log(`feed date unknown (${e.message})`); return null; });
+  log(`feed data last changed ${sourceEdit ? new Date(sourceEdit).toISOString().slice(0, 10) : 'unknown'}`);
+  const haveAll = CODES.every((c) => meta.counts?.[c] != null && fs.existsSync(rawFile(c)));
+  const fullDue = daysSince(meta.fullAt) >= FULL_REFRESH_DAYS;
+  const moved = windowMoved(STATE_DIR, meta.builtAt, TODAY);
+  const sameEdit = !!sourceEdit && sourceEdit === meta.sourceEdit && haveAll;
+  if (flag('if-changed') && sameEdit && !fullDue && !moved) skip(`feed unchanged since the last run (${meta.pulledAt})`);
+  if (flag('check')) { log('something to do'); setOutput('skip', 'false'); process.exit(0); }
+  if (sameEdit && !fullDue && !flag('full')) {
+    toPull = new Set();
+    log(moved ? 'feed unchanged; the 30-day lists moved on: rebuild from cached rows' : 'feed unchanged: rebuild from cached rows');
+  } else {
+    serverFp = await stateFingerprints().catch((e) => { log(`fingerprints unknown (${e.message}): pull every state`); return null; });
+    if (flag('full') || fullDue) log(flag('full') ? 'full pull (--full)' : `full refresh (last full pull ${meta.fullAt || 'never'})`);
+    else {
+      const { pull, reasons } = statesToPull(CODES, meta.fingerprints, serverFp, (c) => fs.existsSync(rawFile(c)));
+      for (const c of pull) log(`  ${c}: ${reasons[c]}`);
+      if (!pull.length && flag('if-changed') && !moved) skip('feed date moved but no state changed');
+      toPull = new Set(pull);
+      log(`${pull.length} of ${CODES.length} states changed`);
+    }
   }
-  log(`feed data last changed ${seen}`);
 }
 setOutput('skip', 'false');
 
-// ------------------------------------------------------------------ 1. pull
+// ------------------------------------------------------------------ 1. pull the changed states, reuse the rest
 const raw = new Map();
 fs.mkdirSync(path.join(CACHE, 'raw'), { recursive: true });
 for (const code of CODES) {
-  const f = path.join(CACHE, 'raw', `${code}.json`);
+  const f = rawFile(code);
   const fresh = fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < 864e5;
-  if (flag('offline') || (flag('resume') && fresh)) {
-    if (!fs.existsSync(f)) throw new Error(`--offline: no ${f}`);
+  if (!toPull.has(code) || (flag('resume') && fresh)) {
+    if (!fs.existsSync(f)) throw new Error(`no cached rows ${f} (run without --offline)`);
     raw.set(code, JSON.parse(fs.readFileSync(f, 'utf8')));
   } else {
     log(`pull ${code}`);
     const rows = await fetchState(code, flag('verbose') ? log : () => {});
+    // The pull must give the numbers the server gave just before it. If not, the data changed during the pull
+    // (the saved pre-pull fingerprint makes the next run pull this state again) or the JS terms drifted.
+    if (serverFp?.[code] && !sameFingerprint(fingerprintRows(rows), serverFp[code])) log(`  ${code}: warning: rows do not match the server fingerprint`);
     fs.writeFileSync(f, JSON.stringify(rows));
     raw.set(code, rows);
   }
-  log(`  ${code}: ${raw.get(code).length} rows`);
+  log(`  ${code}: ${raw.get(code).length} rows${toPull.has(code) ? '' : ' (cached)'}`);
 }
+const pulled = CODES.filter((c) => toPull.has(c));
+const fingerprints = { ...(meta.fingerprints || {}) };
+for (const c of pulled) fingerprints[c] = serverFp?.[c] || fingerprintRows(raw.get(c));
 
 // ------------------------------------------------------------------ 2. guard on counts
 const counts = Object.fromEntries(CODES.map((c) => [c, raw.get(c).length]));
 if (flag('force')) log('guard: skipped (--force)');
-else log(guardDrop(meta.counts || {}, counts));
+else { log(guardDrop(meta.counts || {}, counts)); for (const l of guardStates(meta.counts || {}, counts, pulled)) log(l); }
 
 // ------------------------------------------------------------------ 3. clean, diff, changes file
 const cleaned = new Map(CODES.map((c) => [c, cleanRows(raw.get(c))]));
@@ -278,9 +310,9 @@ let fileCount = 0;
 (function count(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? count(path.join(d, e.name)) : fileCount++; })(DIST);
 if (fileCount > 20000) throw new Error(`dist has ${fileCount} files: over Cloudflare Pages' 20,000 limit`);
 
-// ------------------------------------------------------------------ 7. save state for next week
+// ------------------------------------------------------------------ 7. save state for the next run
 for (const code of CODES) saveSnapshot(STATE_DIR, code, cleaned.get(code).map(({ countySlug, ...s }) => s));
-saveMeta(STATE_DIR, { pulledAt: TODAY, sourceEdit, counts: { ...(meta.counts || {}), ...counts }, cityMin });
+saveMeta(STATE_DIR, { pulledAt: TODAY, builtAt: TODAY, fullAt: pulled.length === CODES.length ? TODAY : meta.fullAt || null, sourceEdit, counts: { ...(meta.counts || {}), ...counts }, fingerprints, pulled, cityMin });
 savePages(STATE_DIR, newPages);
 fs.writeFileSync(path.join(CACHE, 'changed-urls.json'), JSON.stringify(changed));
 

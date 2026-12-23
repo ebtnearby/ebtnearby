@@ -4,13 +4,13 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
-- [x] Hosting: GitHub Pages from the weekly Action (owner 2026-12-22), custom domain ebtnearby.com set, DNS CNAMEs
+- [x] Hosting: GitHub Pages from the update Action (owner 2026-12-22), custom domain ebtnearby.com set, DNS CNAMEs
       to `ebtnearby.github.io` on Cloudflare.
 - [ ] Optional secrets: `INDEXNOW_KEY`, `CENSUS_API_KEY` (free), `CF_BEACON_TOKEN`.
 - [ ] Security headers as Cloudflare Transform Rules (GitHub Pages ignores `_headers`; see CLAUDE.md Pitfalls).
 - [ ] Cloudflare SSL/TLS mode Full; GitHub "Enforce HTTPS" once GitHub has a certificate.
 - [x] GitHub variables: `EBT_STATES=all`, `GA4_ID` set to `G-FTBNMV7NS1` (2026-12-22; turns on Report a problem).
-- [ ] Run "Weekly build" by hand once (first run: no diff, no guard).
+- [ ] Run "Update when USDA data changes" by hand once (first run: pulls every state, no diff, no guard).
 - [ ] Spot-check 2 or 3 stores in the official USDA SNAP Retailer Locator (feed vs site already matched 10/10).
 - [ ] Submit `https://ebtnearby.com/sitemap.xml` to Google Search Console and Bing Webmaster Tools.
 - [ ] Redirect EBTFinder, EBTAround and TakesEBT to ebtnearby.com (Cloudflare redirect rule, 301, keep path).
@@ -18,6 +18,9 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 
 ## Check after the first live run
 - [ ] The state release `state-*` was created and the second run diffs against it.
+- [ ] Change-driven (2026-12-22): a scheduled run with an unchanged feed ends in the `check` job after one call;
+      after USDA's next edit, the log lists which states changed and pulls only those (`N of 53 states changed`).
+- [ ] The state release holds `raw/` (about 25 MB) and `meta.json` has `fingerprints` and `fullAt`.
 - [ ] IndexNow answered 200/202; the key file `<key>.txt` is served.
 - [ ] Get app: install prompt on Android Chrome; Add to Home Screen steps on iPhone; offline page opens.
 - [ ] Report a problem events arrive in GA4 (`report_store`), with no personal data.
@@ -35,7 +38,11 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [ ] Watch the chain table: add chains that reach 50+ locations (count unmatched name stems).
 
 ## Owner decisions
-- None open.
+- [ ] Visitor wording still says "Updated weekly" / "every week" (page descriptions, source line, FAQ, About,
+      partners, embed, RSS). Data now updates when USDA changes it, checked every 6 hours. Suggested: "Checked
+      every day against USDA data" or "Updated when USDA updates its list". Left for after the `index-policy`
+      merge (those strings live in pages.mjs/html.mjs). Changing them moves every page's lastmod once.
+- [ ] Per-state guard floor: a pulled state must drop 5% **and** 20+ stores to abort (`STATE_DROP_MIN`). Keep 20?
 
 ## Out of scope (owner, 2026-12-22): do not build
 - "Can I buy ___ with EBT?" pages. Spanish version.
@@ -46,8 +53,11 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - Redesign from the owner mockups (County page desktop + phone): green hero with gold count, search card, store
   cards with avatar + bookmark, sidebar, FAQ accordion, dark footer, iOS tab bar on phones, menu sheet with Get app.
 - Home page from the owner mockup "v2 Home": hero search, stat cards, kind picker + state tile map, chains, FAQ.
-- Weekly Node pipeline: pull (1 s pause, backoff), skip when the feed is unchanged, 5% guard, diff, honest
+- Node pipeline: pull (1 s pause, backoff), skip when the feed is unchanged, 5% guard, diff, honest
   lastmod, IndexNow, state as a GitHub Release.
+- Change-driven updates (2026-12-22, owner: "update only data that had changed"): `update.yml` (was
+  `weekly.yml`) checks every 6 hours, per-state fingerprints in one statistics call, pulls only changed states,
+  raw rows in the state release, per-state 5% guard, full refresh every 28 days, tests in `fingerprint.test.mjs`.
 - All 53 places (50 states, DC, Guam, Virgin Islands): 246,590 stores, 14,231 pages, 17,534 files.
 - County, city, ZIP-area, store type, incentive, new/stopped (+ RSS) pages; light pages (300-store cap).
 - Cleaning: name junk, place names, city spelling merge, Virginia/Alaska/territory labels, home farms hidden.

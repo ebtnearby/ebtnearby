@@ -1,4 +1,4 @@
-// Tell IndexNow (Bing, Yandex, Seznam, Naver...) about the URLs this week's build added or changed.
+// Tell IndexNow (Bing, Yandex, Seznam, Naver...) about the URLs this run's build added or changed.
 // Run after the deploy is live: the search engines fetch <key>.txt from the site to verify the key.
 //   INDEXNOW_KEY=... node scripts/indexnow.mjs [--dry-run]
 import fs from 'node:fs';

@@ -1,24 +1,28 @@
 # EBTNearby
 
 A pure static site (HTML, CSS, vanilla JS, JSON) on GitHub Pages that shows where SNAP EBT is accepted.
-A weekly GitHub Action runs a Node.js build that pulls the public USDA SNAP retailer data and writes the
-static files. No server, no database, no framework, no npm dependencies, no AI.
+A GitHub Action checks the public USDA SNAP retailer data every 6 hours and, when it changed, pulls only the
+states that changed and rebuilds the static files with Node.js. No server, no database, no framework, no npm dependencies, no AI.
 
 **Not affiliated with USDA or any state agency.** The site never collects EBT card numbers, PINs or balances.
 
 ## Commands (Node 22+)
 
     node scripts/build.mjs                  # live pull of EBT_STATES (default GA), writes dist/
-    node scripts/build.mjs --states all     # every state + DC (about 250 API calls, 1 s apart)
+    node scripts/build.mjs --states all     # every state + DC: pulls only states that changed (1 s apart)
+    node scripts/build.mjs --states all --full   # pull every state (about 325 API calls)
     node scripts/build.mjs --offline        # rebuild from .cache/raw without pulling
     node scripts/serve.mjs                  # preview dist/ at http://localhost:8080/
     node scripts/test.mjs                   # unit tests, plus site checks when dist/ exists
 
-## Weekly pipeline (scripts/build.mjs)
+## Update pipeline (scripts/build.mjs, change-driven)
 
-1. Pull each state from the ArcGIS feed (1,000 rows per call, ordered by ObjectId, 1 s between calls).
-2. **Guard**: abort when the store count is down more than 5% vs last week. Nothing deploys.
-3. Diff against last week's snapshot: a changes file `changes/<date>.json` with new and removed stores.
+0. Check the layer's edit date (one call). Unchanged: stop, nothing deploys.
+1. Changed: one grouped statistics call fingerprints every state (count, ids, points, ZIPs, text lengths and
+   character positions). Only states whose fingerprint changed are pulled from the ArcGIS feed (1,000 rows per
+   call, 1 s between calls); the others come from the cached rows. Every state is pulled every 28 days anyway.
+2. **Guard**: abort when a pulled state is down more than 5% (and 20+ stores) vs the last run. Nothing deploys.
+3. Diff against the last snapshot: a changes file `changes/<date>.json` with new and removed stores.
 4. Clean: title-case counties and cities, merge city spellings, trim junk from names (trailing " 0",
    program codes). "Farmers and Markets" records that look like home farms keep only city and county.
 5. JSON per county (`/data/<st>/<county>.json`), places index, ZIP shards.
@@ -26,7 +30,8 @@ static files. No server, no database, no framework, no npm dependencies, no AI.
 7. Sitemap with honest lastmod (a page's date changes only when its content hash changes), IndexNow list.
 8. File budget: the city page minimum rises above 5 stores if the site would pass 19,000 files.
 
-Last week's state is never committed: it is `state.tar.gz` on the newest `state-*` GitHub Release.
+The last run's state (snapshot, raw rows, fingerprints, page hashes) is never committed: it is `state.tar.gz`
+on the newest `state-*` GitHub Release.
 
 ## Pages
 
@@ -63,4 +68,5 @@ No page per store: details open in a pop-up from the county JSON.
    (8+ letters/digits), `CF_BEACON_TOKEN` (cookie-free Cloudflare Web Analytics). Variable `GA4_ID`
    (optional) turns on cookie-free GA4 and the Report a problem button.
 3. GitHub variable `EBT_STATES`: `all` (every state, DC, Guam and the Virgin Islands).
-4. Run the workflow by hand once (Actions > Weekly build). The first run has no diff and no guard.
+4. Run the workflow by hand once (Actions > Update when USDA data changes). The first run pulls every state and
+   has no diff and no guard.
