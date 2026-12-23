@@ -35,7 +35,9 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [ ] Watch the chain table: add chains that reach 50+ locations (count unmatched name stems).
 
 ## Owner decisions
-- None open.
+- Map tiles: OpenStreetMap's free servers for now (light use only). If map traffic grows, pick a provider (some need
+  an account or key: MapTiler, Stadia Maps, Thunderforest, Mapbox) or a Cloudflare-cached proxy; one constant
+  `MAP` in config.mjs. Not signed up for anything.
 
 ## Out of scope (owner, 2026-12-22): do not build
 - "Can I buy ___ with EBT?" pages. Spanish version.
@@ -43,6 +45,9 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - Store hours or phone numbers, balance checkers or card/PIN fields, logins, AI answers, payday/gambling ads.
 
 ## Done (2026-12-22)
+- Maps (owner request 2026-12-22), done 2026-12-22: county, city and ZIP pages get "Show these stores on a map"
+  (self-hosted Leaflet, OpenStreetMap, loaded only on tap, type colours, clustering, Stores near me); the store pop-up
+  gets "Show on a map". Home farms never mapped. See CLAUDE.md "Maps".
 - Redesign from the owner mockups (County page desktop + phone): green hero with gold count, search card, store
   cards with avatar + bookmark, sidebar, FAQ accordion, dark footer, iOS tab bar on phones, menu sheet with Get app.
 - Home page from the owner mockup "v2 Home": hero search, stat cards, kind picker + state tile map, chains, FAQ.

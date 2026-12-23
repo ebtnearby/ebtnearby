@@ -484,3 +484,15 @@ dialog form { padding: 4px 16px 16px; }
 .map-foot.sm { display: none; }
 @media (max-width: 640px) { .map-foot.sm { display: flex; } .map-side .lg, .chainrows.lg, .toplist.lg { display: none; } }
 @media (max-width: 640px) { .searchhero .field { flex: none; height: 52px; } .btn-near { height: 52px; } }
+
+/* ---------------------------------------------------------------- maps: the buttons shown before a map is opened.
+   The map styles themselves are in assets/css/map.css, loaded by assets/js/map.js with Leaflet (only on tap).
+   map.js sets the scroll margin from a fixed bottom bar (#sbar on computers, the tab bar on phones). */
+.smap { margin: 12px 0 16px; }
+.smap-open { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--tint); font: inherit; font-weight: 700; cursor: pointer; box-shadow: var(--shadow); }
+.smap-open[aria-expanded="true"] { background: var(--fill-2); box-shadow: none; }
+.smap-open:disabled { opacity: .7; cursor: progress; }
+.pop-map { position: relative; margin: 0 0 12px; height: 180px; border-radius: var(--r); overflow: hidden; display: grid; place-items: center; background: var(--fill) var(--dots); background-size: auto, 12px 12px; }
+.pop-map-open { min-height: 44px; padding: 0 18px; border: 0; border-radius: 11px; background: var(--card); color: var(--tint); font: inherit; font-weight: 700; cursor: pointer; box-shadow: var(--shadow); }
+@media (max-width: 640px) { .smap-open { width: 100%; justify-content: center; } }
+@media print { .smap, .pop-map { display: none !important; } }

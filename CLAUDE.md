@@ -65,7 +65,10 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html) |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
-| `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/` | The only client files |
+| `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/` | The client files loaded with every page |
+| `assets/js/map.js`, `assets/css/map.css` | Maps, imported by site.js only when a visitor opens one (see Maps) |
+| `assets/vendor/leaflet/` | Self-hosted Leaflet 1.9.4 (BSD-2, `LICENSE` beside it), loaded by map.js only |
+| `scripts/tests/map.browser.mjs` | Headless Chrome check of the maps (needs Playwright; not in `test.mjs`) |
 | `.github/workflows/weekly.yml`, `tests.yml` | Weekly build and deploy; tests on every push |
 
 ## Data source
@@ -167,6 +170,45 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   first. Chrome/Android: `beforeinstallprompt`. iPhone: a sheet with the Add to Home Screen steps. Hidden when
   already installed.
 
+## Maps (owner 2026-12-22: "a light map version like the one in the lawyer project")
+Same approach as the contractors site (`js/shared/maps.mjs` there): self-hosted Leaflet, OpenStreetMap tiles, no
+API key, loaded only when asked. **Nothing map-related loads with a page** (no Leaflet, no map.js, no tile): first
+visit weight went from 24.4 KB to 25.6 KB gz on Fulton County (button styles and the hooks in site.js only).
+- **County, city and ZIP pages:** `mapPanel()` (html.mjs) writes a hidden `div.smap` with the county JSON files
+  (`data-map`) and, on city/ZIP pages, `data-city` / `data-zip` to narrow them. site.js shows it; the button
+  imports `assets/js/map.js`, which loads `leaflet.js`, `leaflet.css` and `map.css`. A county map shows the whole
+  county (also the towns that have their own page). Dots coloured by store type (`--av-XX`), a legend, a grid
+  clustering written in map.js (64 px cells, no plugin; from zoom 17 only same-spot stores group and a tap lists
+  them), the page's type chips filter the map too. A dot opens the same store pop-up (`openStore` in site.js).
+  "Stores near me" centers on the visitor (same rounded location and `sessionStorage` key as the search sheet),
+  draws "You are here" locally and lists the 5 closest stores on this map. Los Angeles County (8,024 points,
+  910 KB JSON, 262 KB gz) opens in about 0.1 s after the data arrives.
+- **Store pop-up:** "Show on a map" (only for stores with a point, never home farms) loads a small map with a pin;
+  when Leaflet is already loaded (a map was opened on this page), it shows at once.
+- **Home farms:** their coordinates are already null in every JSON (clean.mjs); map.js also skips `p = 1` rows.
+  `site.test.mjs` checks both. The note under the map counts the stores without a point.
+- **Not the only way:** the plain HTML list stays the full text alternative; the map region's label says so.
+  Hidden in print.
+- **Phones and keyboard:** on touch, one finger scrolls the page and pinch zooms; "Move the map" turns on
+  one-finger drag. Wheel zoom only after clicking into the map. Dots and clusters are focusable buttons (Enter or
+  Space). Buttons 44 px or more. Dark mode inverts and dims the tiles (CSS filter). map.js keeps the opened map
+  clear of a fixed bottom bar (`#sbar` on computers, the tab bar on phones).
+- **Tiles and policy:** the provider is one constant, `MAP` in `config.mjs` (URL, attribution, max zoom), stamped
+  into map.js at build time and part of the asset version. OpenStreetMap's tile servers are free but for light use:
+  the attribution "(c) OpenStreetMap contributors" (linked to the copyright page) must stay visible (never copy the
+  contractors code that hides it), the Referer is sent (Referrer-Policy strict-origin-when-cross-origin), no
+  prefetching or offline tiles. **Traffic risk:** if maps get heavy use, OSM can block the site; then switch `MAP.tiles`
+  to another raster provider or a Cloudflare-cached proxy of a provider that allows it, and update the attribution.
+  Providers that need an account or API key (MapTiler, Stadia Maps, Thunderforest, Mapbox) are an owner decision.
+- **Service worker:** map.js, map.css and Leaflet are under `/assets/`, so they are kept after the first use;
+  tiles are cross-origin and never cached.
+- **Analytics:** `map_open` (`where`: county, city, zip, store; `stores`: count) and `map_pin_click` (`type`), sent
+  through `window.track()` when it exists. Never a location.
+- **Checks:** `safety.mjs` fails a page whose HTML references Leaflet, map.js, map.css or tiles; `maps.test.mjs`
+  and `site.test.mjs` check the button, the stamped config, the attribution and the licence header;
+  `PLAYWRIGHT=<path to playwright-core> node scripts/tests/map.browser.mjs` opens a county map and a pop-up in
+  headless Chrome with every tile request answered by a 1x1 PNG.
+
 ## Look (owner mockups "County page · desktop/phone", 2026-12-22)
 Every page: dark green header (gold pin logo, nav; hamburger on phones) with a darker disclaimer strip; a green
 **hero** (breadcrumbs, H1 with the count in gold `.hl`, a date line, type tiles on desktop); a white **search card**
@@ -239,4 +281,5 @@ and make sure `site.test.mjs` still passes (one H1; list pages need the count H1
 - `site.test.mjs` reads every `/data/**/*.json` store file; new index files (`places.json`, `counties.json`,
   `zip/`) must be excluded there.
 - `safety.mjs` allows exactly one input (`#q`). A new input anywhere fails the build: that is on purpose.
+- Leaflet marker buttons answer Enter only for Leaflet's own popups: map.js listens for Enter/Space itself (`onPress`).
 - The guard compares only states both weeks have, so adding a state never trips it.

@@ -47,7 +47,7 @@ test('home farms never show a street address', { skip: !has && 'no dist/' }, () 
   for (const f of files.filter((x) => x.endsWith('.json') && x.includes(`${path.sep}data${path.sep}`) && !x.includes('zip') && !x.endsWith('places.json') && !x.endsWith('counties.json'))) {
     const d = JSON.parse(read(f));
     const i = Object.fromEntries(d.f.map((k, j) => [k, j]));
-    for (const r of d.r) if (r[i.p]) assert.ok(!r[i.a] && !r[i.z] && r[i.lat] == null, `${f} ${r[i.id]}`);
+    for (const r of d.r) if (r[i.p]) assert.ok(!r[i.a] && !r[i.z] && r[i.lat] == null && r[i.lon] == null, `${f} ${r[i.id]}`);
   }
 });
 
@@ -71,4 +71,29 @@ test('every internal link resolves', { skip: !has && 'no dist/' }, () => {
     }
   }
   assert.deepEqual([...missing].slice(0, 10), []);
+});
+
+// Maps (assets/js/map.js): nothing map-related in the page HTML, attribution kept, home farms never a point
+// (the county JSON test above covers the coordinates the maps read).
+test('maps: loaded only on tap, attribution present, map buttons point at real data', { skip: !has && 'no dist/' }, () => {
+  const MAP_ASSET = /vendor\/leaflet|leaflet\.(js|css)|tile\.openstreetmap|\/assets\/js\/map\.js|\/assets\/css\/map\.css/;
+  let boxes = 0;
+  for (const f of html) {
+    const s = read(f);
+    assert.ok(!MAP_ASSET.test(s), `${rel(f)} references map code or tiles`);
+    for (const m of s.matchAll(/<div class="smap" data-map="([^"]*)"[^>]*>/g)) {
+      boxes++;
+      assert.ok(/\bhidden\b/.test(m[0]), `${rel(f)} map button not hidden without JavaScript`);
+      for (const j of m[1].split(' ')) assert.ok(fs.existsSync(path.join(DIST, j)), `${rel(f)} map data ${j} missing`);
+    }
+  }
+  assert.ok(boxes > 1000, `map buttons on county, city and ZIP pages (${boxes})`);
+  const js = read(path.join(DIST, 'assets/js/map.js'));
+  assert.ok(js.includes('https://www.openstreetmap.org/copyright') && js.includes('OpenStreetMap</a> contributors'), 'attribution text');
+  assert.ok(!js.includes('__MAP_CONFIG__'), 'tile config stamped in');
+  assert.ok(!/attributionControl:\s*false/.test(js), 'attribution control never turned off');
+  assert.ok(/!p\.s\.p && p\.s\.lat != null/.test(js), 'map skips home farms');
+  for (const f of ['assets/vendor/leaflet/leaflet.js', 'assets/vendor/leaflet/leaflet.css', 'assets/vendor/leaflet/LICENSE', 'assets/css/map.css']) assert.ok(fs.existsSync(path.join(DIST, f)), f);
+  assert.ok(read(path.join(DIST, 'assets/vendor/leaflet/leaflet.js')).startsWith('/* @preserve\n * Leaflet 1.9.4'), 'Leaflet licence header kept');
+  assert.ok(!/openstreetmap/.test(read(path.join(DIST, 'sw.js')).replace(/^\/\/.*$/gm, '')), 'service worker never handles tiles');
 });

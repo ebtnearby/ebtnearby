@@ -98,6 +98,14 @@ export function filters(counts) {
   return `<div class="filters"><span>Show</span><button type="button" data-t="" aria-pressed="true">All <i>${num(total)}</i></button>${chips.join('')}</div>`;
 }
 
+/** "Show these stores on a map": hidden without JavaScript; site.js shows it and loads assets/js/map.js only on tap.
+ *  `json` are the county files the map reads; `city` or `zip` narrow them to this page's stores. No map code or tile
+ *  is in the page HTML. The plain list stays the way to see every store (the map is an extra). */
+export function mapPanel(label, { json = [], city = '', zip = '' } = {}) {
+  return `<div class="smap" data-map="${esc([...new Set(json)].join(' '))}" data-label="${esc(label)}"${city ? ` data-city="${esc(city)}"` : ''}${zip ? ` data-zip="${esc(zip)}"` : ''} hidden>`
+    + `<button type="button" class="smap-open" aria-expanded="false">${I.map}<span>Show these stores on a map</span></button></div>`;
+}
+
 export const confirmNote =
   `<p class="confirm">${I.phone}<span><strong>Call the store to confirm</strong> it still takes EBT before you go. Stores can stop accepting SNAP at any time, and this list is updated once a week.</span></p>`;
 
