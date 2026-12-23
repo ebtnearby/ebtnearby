@@ -4,7 +4,7 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
-- [ ] Cloudflare Pages project `ebtnearby` (Direct Upload); attach ebtnearby.com.
+- [ ] Attach ebtnearby.com (and www) to the Cloudflare Pages project `ebtnearby` (the first weekly run creates the project).
 - [ ] GitHub secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; optional `INDEXNOW_KEY`,
       `CENSUS_API_KEY` (free), `CF_BEACON_TOKEN`.
 - [ ] GitHub variables: `EBT_STATES=all`. `GA4_ID` set to `G-FTBNMV7NS1` (2026-12-22; turns on Report a problem).
