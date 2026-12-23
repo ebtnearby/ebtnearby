@@ -313,6 +313,7 @@ ${after ? `<div class="wrap after">${after}</div>` : ''}
       <a class="logo" href="/">EBT<span>Nearby</span></a>
       <p><strong>${esc(SITE.disclaimer)}</strong> EBTNearby is an independent site. It is not a government website.</p>
       <p>We never ask for your EBT card number, PIN or balance. To check your balance, call the number on the back of your card or use your state's official EBT site.</p>
+      <p class="made">Built with <svg class="heart" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="love"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.4C.9 8 3.1 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.5 0 5.7 3.5 4.2 7.1C19.5 16.4 12 21 12 21z"/></svg> by <a href="https://artivicolab.com/?utm_source=ebtnearby&amp;utm_medium=referral&amp;utm_campaign=footer" target="_blank" rel="noopener">ArtivicoLab</a></p>
     </div>
     <ul class="foot-links">
       <li><a href="/">Home</a></li><li><a href="/chains/">Chains that take EBT</a></li>

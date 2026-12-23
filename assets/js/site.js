@@ -72,11 +72,25 @@
   const SAVED = 'ebtn-saved';
   const saved = () => store.get(SAVED, []);
   const isSaved = (id) => saved().some((x) => x.id === id);
+  // Saved-store count badge on the My stores links (header and phone tab bar). Big numbers show as 99+; the label says the real count.
+  function syncCount() {
+    const n = saved().length, show = n > 99 ? '99+' : String(n);
+    document.querySelectorAll('.site-head nav a[href="/my-stores/"], .tabbar a[href="/my-stores/"]').forEach((a) => {
+      let b = a.querySelector('.count');
+      if (!n) { if (b) b.remove(); a.removeAttribute('aria-label'); return; }
+      if (!b) { b = document.createElement('span'); b.className = 'count'; b.setAttribute('aria-hidden', 'true'); a.appendChild(b); }
+      b.textContent = show; b.classList.toggle('wide', show.length > 1);
+      a.setAttribute('aria-label', `My stores, ${n} saved`);
+    });
+  }
+  syncCount();
+  window.addEventListener('storage', (e) => { if (e.key === SAVED) syncCount(); });
   function toggleSaved(entry) {
     const list = saved();
     const i = list.findIndex((x) => x.id === entry.id);
     if (i >= 0) list.splice(i, 1); else list.unshift(entry);
     store.set(SAVED, list.slice(0, 50));
+    syncCount();
     return i < 0;
   }
   async function renderSaved(el, { compact = false } = {}) {

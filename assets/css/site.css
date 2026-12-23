@@ -600,3 +600,22 @@ body.consent-open { padding-bottom: 180px; }
   -webkit-text-stroke: 1px rgba(245, 196, 67, .35); opacity: .16; }
 @media (max-width: 640px) { .ver { font-size: clamp(1.6rem, 9vw, 2.6rem); left: 58%; opacity: .14; } }
 @media print { .ver { display: none; } }
+
+/* Saved-store count on the My stores links (owner 2026-12-22). Up to 99, then "99+"; pill widens, never wraps. */
+.count { display: inline-grid; place-items: center; min-width: 1.35em; height: 1.35em; padding: 0 .35em; box-sizing: border-box; border-radius: 999px;
+  background: var(--gold); color: var(--gold-ink); font-size: .72rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.site-head nav a .count { margin-left: 6px; vertical-align: 2px; }
+.tabbar a .count { position: absolute; top: 0; left: calc(50% + 7px); font-size: .66rem; box-shadow: 0 0 0 2px var(--bg, #faf9f5); }
+.tabbar a .count.wide { left: calc(50% + 3px); }
+@media print { .count { display: none; } }
+
+/* Header link with the saved count stays on the same line as the others. */
+.site-head nav a { display: inline-flex; align-items: center; }
+
+/* Footer credit with a beating heart (owner 2026-12-22). Still with reduced motion. */
+.site-foot .made { display: flex; align-items: center; gap: 6px; margin-top: 14px; color: rgba(255, 255, 255, .85); font-weight: 600; }
+.site-foot .made a { color: var(--gold); font-weight: 800; }
+.heart { color: #ff5a7a; transform-origin: 50% 60%; animation: heartbeat 1.3s ease-in-out infinite; flex: none; }
+@keyframes heartbeat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.25); } 28% { transform: scale(1); } 42% { transform: scale(1.18); } 70% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .heart { animation: none; } }
+@media print { .heart { animation: none; } }
