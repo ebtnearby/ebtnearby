@@ -1,0 +1,328 @@
+// EBT deposit dates: when monthly SNAP benefits reach the card, per state (page type "Deposit dates",
+// /<state>/deposit-dates/, owner design "Deposit dates · Nebraska", 2026-12-22).
+//
+// RULES (CLAUDE.md "Deposit dates"):
+//  - Every fact comes from the state agency's own official page (or its official manual, rule or PDF), fetched on
+//    the `checked` date and named in `source` (plus `also` when a second official page was needed). Never a blog,
+//    a benefits app's site, a news site or memory. A state with no official page that states the schedule gets no
+//    page: it is simply not in this file (the skipped states and why are listed in SKIPPED below).
+//  - Phone numbers and site names only when they are printed on an official page. Weekend and holiday wording
+//    only when the official page says it (`weekend`); otherwise the page says to check with the number on the
+//    back of the card.
+//  - Schedules change. Recheck every state every 6 months (next by 2027-06-22) and update `checked`.
+//
+// Schema, one entry per state code:
+//  key     how a visitor finds their day: 'digit' (one digit, 0 to 9), 'digits2' (last two digits, 00 to 99),
+//          'letter' (first letter of a last name), 'month-half' (birth month, then last name A to K or L to Z),
+//          'single' (everyone on the same day)
+//  ask     the label over the picker, as the official page names the thing that decides the day
+//  rule    the same in a sentence ("the last digit of ...")
+//  groups  [keys, day]: keys are '1,2' (digits or two-digit values), '00-04' (a range), 'A-B' (letters),
+//          'January:A-K' (month-half); day is the calendar day of the month
+//  time    when on that day, from the official page (plain words, no dashes), or null
+//  weekend one sentence on weekends and holidays, only when the official page says it, else null
+//  notes   extra facts from the official page that change someone's date (older cases, other groups)
+//  phone   [label, number] printed on an official page; site [name, url] official sites named there
+//  source  { name, url } the page the schedule is taken from; also: more official pages used
+export const DEPOSIT_CHECKED = '2026-12-22';
+
+export const DEPOSIT = {
+  NE: {
+    key: 'digit', ask: "Last digit of the head of household's Social Security number",
+    rule: "the last digit of the head of household's Social Security number",
+    groups: [['1,2', 1], ['3,4', 2], ['5,6', 3], ['7,8', 4], ['9,0', 5]],
+    time: 'by 8:00 a.m. Central Time', weekend: null,
+    phone: [['Nebraska EBT Customer Service', '1-877-247-6328']], site: [['ebtEDGE', 'https://www.ebtedge.com']],
+    source: { name: 'Nebraska DHHS, "EBT Questions and Answers"', url: 'https://dhhs.ne.gov/Documents/EBT Q & A.pdf' },
+  },
+  IA: {
+    key: 'letter', ask: 'First letter of the last name of the person the case is named for',
+    rule: 'the first letter of the last name of the person the case is named for',
+    groups: [['A-B', 1], ['C-D', 2], ['E-G', 3], ['H-I', 4], ['J-L', 5], ['M-O', 6], ['P-R', 7], ['S', 8], ['T-V', 9], ['W-Z', 10]],
+    time: null, weekend: 'Iowa HHS says benefits come on the same date each month, even if the date falls on a weekend or a holiday.',
+    phone: [['EBT Customer Service', '1-800-359-5802']], site: [['ConnectEBT', 'https://www.connectebt.com']],
+    source: { name: 'Iowa HHS, "SNAP FAQ"', url: 'https://hhs.iowa.gov/assistance-programs/food-assistance/snap/faqs' },
+  },
+  KS: {
+    key: 'letter', ask: "First letter of the primary applicant's last name",
+    rule: "the first letter of the primary applicant's last name",
+    groups: [['A-B', 1], ['C-D', 2], ['E-G', 3], ['H-J', 4], ['K-L', 5], ['M', 6], ['N-R', 7], ['S', 8], ['T-V', 9], ['W-Z', 10]],
+    time: 'at 6 a.m.', weekend: 'Kansas DCF says benefits are available at 6 a.m. on your date, even if it is a weekend or holiday.',
+    phone: [['EBT Customer Service', '1-800-997-6666']], site: [['ebtEDGE', 'https://www.ebtedge.com/']],
+    source: { name: 'Kansas DCF, "Electronic Benefit Transfer (EBT) Cards"', url: 'https://www.dcf.ks.gov/services/ees/Pages/EBT-Online.aspx' },
+  },
+  SD: {
+    key: 'single', ask: '', rule: '',
+    groups: [['all', 10]],
+    time: null, weekend: 'South Dakota DSS says benefits come on the 10th even if the 10th falls on a weekend or a holiday.',
+    notes: ['This is for ongoing recipients. New applicants get a notice from their DSS Benefits Specialist with their first date.'],
+    phone: [['Cardholder Customer Service', '1-800-604-5099']], site: [['ebtEDGE', 'https://www.ebtedge.com']],
+    source: { name: 'South Dakota DSS, "SD EBT FAQs"', url: 'https://dss.sd.gov/sdebt/faqs.aspx' },
+  },
+  WY: {
+    key: 'letter', ask: "First letter of the recipient's last name",
+    rule: "the first letter of the recipient's last name",
+    groups: [['A-D', 1], ['E-K', 2], ['L-R', 3], ['S-Z', 4]],
+    time: null, weekend: null,
+    phone: [['EBT card balance', '1-877-290-9401']], site: [['ebtEDGE', 'https://www.ebtedge.com/gov/portal/PortalHome.do']],
+    source: { name: 'Wyoming DFS, "SNAP and POWER Policy Manual", section 1302 Issuance Dates', url: 'https://dfs.wyo.gov/accordions/snap-and-power-policy-manual-1300-extended-menu/' },
+    also: [{ name: 'Wyoming DFS, "SNAP: How Do I Get My Benefits?"', url: 'https://dfs.wyo.gov/assistance-programs/food-assistance/supplemental-nutrition-assistance-program-snap/snap-how-do-i-get-my-benefits' }],
+  },
+  MO: {
+    key: 'month-half', ask: 'Your birth month, then the first letter of your last name',
+    rule: 'your birth month and the first letter of your last name',
+    groups: [
+      ['January:A-K', 1], ['January:L-Z', 2], ['February:A-K', 3], ['February:L-Z', 4], ['March:A-K', 5], ['March:L-Z', 6],
+      ['April:A-K', 7], ['April:L-Z', 7], ['May:A-K', 8], ['May:L-Z', 9], ['June:A-K', 10], ['June:L-Z', 11],
+      ['July:A-K', 12], ['July:L-Z', 13], ['August:A-K', 14], ['August:L-Z', 15], ['September:A-K', 16], ['September:L-Z', 17],
+      ['October:A-K', 18], ['October:L-Z', 19], ['November:A-K', 20], ['November:L-Z', 21], ['December:A-K', 22], ['December:L-Z', 22],
+    ],
+    time: null, weekend: null,
+    phone: [['EBT help desk', '1-800-997-7777']], site: [],
+    source: { name: 'Missouri DSS, "Monthly EBT Benefit Schedule"', url: 'https://dss.mo.gov/monthly-ebt-benefit-schedule' },
+    also: [{ name: 'Missouri DSS, "Food Stamp Program"', url: 'https://dss.mo.gov/food-assistance/food-stamp-program' }],
+  },
+  ND: {
+    key: 'single', ask: '', rule: '',
+    groups: [['all', 1]],
+    time: null, weekend: 'North Dakota HHS says ongoing clients get benefits on the 1st even if the first falls on a weekend or a holiday.',
+    notes: ['This is for ongoing clients. New clients get a notice from their human service zone office with their first date.'],
+    phone: [['ebtEDGE Customer Service', '1-800-630-4655']], site: [['ebtEDGE', 'https://www.ebtedge.com']],
+    source: { name: 'North Dakota HHS, "Electronic Benefits Transfer (EBT)"', url: 'https://www.hhs.nd.gov/applyforhelp/snap/ebt' },
+  },
+  AL: {
+    key: 'digits2', ask: 'Last two digits of your case number',
+    rule: 'the last two digits of your case number',
+    groups: [['00-04', 4], ['05-09', 5], ['10-14', 6], ['15-19', 7], ['20-24', 8], ['25-29', 9], ['30-34', 10], ['35-39', 11], ['40-44', 12], ['45-49', 13],
+      ['50-54', 14], ['55-59', 15], ['60-64', 16], ['65-69', 17], ['70-74', 18], ['75-79', 19], ['80-84', 20], ['85-89', 21], ['90-94', 22], ['95-99', 23]],
+    time: null, weekend: null,
+    notes: ['Residents of drug and alcohol treatment centers get half of their benefits on the 4th and half on the 16th.'],
+    phone: [], site: [['ConnectEBT', 'https://www.connectebt.com/']],
+    source: { name: 'Alabama DHR, "EBT Issuance Schedule, Food Assistance (SNAP)"', url: 'https://dhr.alabama.gov/wp-content/uploads/2019/07/EBT_Issuance_Schedule_07122013.pdf' },
+  },
+  AK: {
+    key: 'single', ask: '', rule: '',
+    groups: [['all', 1]],
+    time: null, weekend: null,
+    phone: [['Quest card customer service', '1-888-997-8111']], site: [['ebtEDGE', 'https://cardholder.ebtedge.com']],
+    source: { name: 'Alaska Division of Public Assistance, "Using Your Quest Card"', url: 'https://health.alaska.gov/media/iaiostf5/quest-ebt-card.pdf' },
+  },
+  AR: {
+    key: 'digit', ask: "Last digit of the recipient's Social Security number",
+    rule: "the last digit of the recipient's Social Security number",
+    groups: [['0,1', 4], ['2,3', 5], ['4', 8], ['5', 9], ['6', 10], ['7', 11], ['8', 12], ['9', 13]],
+    time: 'at 12:01 a.m.', weekend: null,
+    phone: [['EBT Customer Service Help Desk', '1-800-997-9999']], site: [],
+    source: { name: 'Arkansas DHS, SNAP Policy Manual, section 14340 Availability of Benefits', url: 'https://humanservices.arkansas.gov/wp-content/uploads/Supplemental-Nutrition-Assistance-Program-Policy-Manual4.11.22.pdf' },
+    also: [{ name: 'Arkansas DHS, "SNAP Basis of Issuance: October 2025 to September 2026"', url: 'https://humanservices.arkansas.gov/wp-content/uploads/FFY26-NBI-Chart-Oct-2025-September-2026-05.18.2026.pdf' }],
+  },
+  CT: {
+    key: 'digits2', ask: 'Last two digits of your Client ID',
+    rule: 'the last two digits of your Client ID',
+    groups: [['00-12', 1], ['13-24', 2], ['25-37', 3], ['38-49', 4], ['50-62', 5], ['63-74', 6], ['75-87', 7], ['88-99', 8]],
+    time: null, weekend: null,
+    notes: ['Connecticut DSS started this schedule on March 1, 2026. Before that, the day went by the first letter of the last name.'],
+    phone: [], site: [['MyDSS', 'https://mydss.ct.gov']],
+    source: { name: 'Connecticut DSS, "The dates when DSS issues SNAP and Cash benefits are changing"', url: 'https://portal.ct.gov/dss/knowledge-base/articles/snap/the-dates-when-dss-issues-snap-and-cash-benefits-are-changing' },
+  },
+  DC: {
+    key: 'letter', ask: 'First letter of your last name',
+    rule: 'the first letter of your last name',
+    groups: [['A-B', 1], ['C', 2], ['D-F', 3], ['G-H', 4], ['I-K', 5], ['L-M', 6], ['N-Q', 7], ['R-S', 8], ['T-V', 9], ['W-Z', 10]],
+    time: null, weekend: null,
+    phone: [['Public Benefits Call Center', '(202) 727-5355']], site: [],
+    source: { name: 'DC DHS, "SNAP Monthly Benefit"', url: 'https://dhs.dc.gov/node/1530026' },
+  },
+  GA: {
+    key: 'digits2', ask: "Last two digits of the head of household's client ID number",
+    rule: "the last two digits of the head of household's client ID number",
+    groups: [['00-09', 5], ['10-19', 7], ['20-29', 9], ['30-39', 11], ['40-49', 13], ['50-59', 15], ['60-69', 17], ['70-79', 19], ['80-89', 21], ['90-99', 23]],
+    time: null, weekend: null,
+    phone: [], site: [],
+    source: { name: 'Georgia DFCS, SNAP Policy Manual, section 3810 Issuance', url: 'https://pamms.dhs.ga.gov/dfcs/snap/3810/' },
+  },
+  HI: {
+    key: 'letter', ask: 'First letter of your last name',
+    rule: 'the first letter of your last name',
+    groups: [['A-I', 3], ['J-Z', 5]],
+    time: null, weekend: null,
+    notes: ['Households that get cash benefits by direct deposit get SNAP on the 1st of each month.'],
+    phone: [['EBT customer service', '1-888-328-4292']], site: [['ebtEDGE', 'https://www.ebtedge.com']],
+    source: { name: 'Hawaii DHS, "Hawaii Electronic Benefit Transfer (EBT) Program"', url: 'https://humanservices.hawaii.gov/bessd/?p=268' },
+  },
+  IL: {
+    key: 'digit', ask: "Last digit of the head of household's individual ID number",
+    rule: "the last digit of the head of household's individual ID number",
+    groups: [['1', 1], ['2', 2], ['3', 3], ['4', 4], ['5', 5], ['6', 6], ['7', 7], ['8', 8], ['9', 9], ['0', 10]],
+    time: 'no later than 3:00 a.m.', weekend: 'Illinois DHS says this includes weekends and holidays.',
+    notes: ['This table is for newly approved cases. Older cases keep the date they already had (the 1st to the 10th, the 13th, the 17th or the 20th), so check your notice.'],
+    phone: [['IDHS Help Line', '1-800-843-6154']], site: [],
+    source: { name: 'Illinois DHS, "WAG 22-01-01-g: Benefit Availability Date"', url: 'https://www.dhs.state.il.us/page.aspx?item=18552' },
+  },
+  IN: {
+    key: 'letter', ask: "First letter of the recipient's last name",
+    rule: "the first letter of the recipient's last name",
+    groups: [['A-B', 5], ['C-D', 7], ['E-G', 9], ['H-I', 11], ['J-L', 13], ['M-N', 15], ['O-R', 17], ['S', 19], ['T-V', 21], ['W-Z', 23]],
+    time: null, weekend: null,
+    phone: [['Hoosier Works card Customer Service', '1-877-768-5098']], site: [['ConnectEBT', 'https://www.connectebt.com']],
+    source: { name: 'Indiana FSSA, "SNAP / Food Assistance"', url: 'https://www.in.gov/fssa/dfr/snap-food-assistance/' },
+  },
+  KY: {
+    key: 'digit', ask: "Last digit of the head of household's Social Security number",
+    rule: "the last digit of the head of household's Social Security number",
+    groups: [['0', 1], ['1', 3], ['2', 5], ['3', 7], ['4', 9], ['5', 11], ['6', 13], ['7', 15], ['8', 17], ['9', 19]],
+    time: 'at 12:00 a.m. Eastern', weekend: null,
+    phone: [], site: [],
+    source: { name: 'Kentucky CHFS, SNAP Operation Manual Volume 2, MS 8100 Issuance Cycle', url: 'https://www.chfs.ky.gov/agencies/dcbs/dfs/Documents/OMVOLII.pdf' },
+  },
+  MI: {
+    key: 'digit', ask: "Last digit of the head of household's recipient ID number",
+    rule: "the last digit of the head of household's recipient ID number",
+    groups: [['0', 3], ['1', 5], ['2', 7], ['3', 9], ['4', 11], ['5', 13], ['6', 15], ['7', 17], ['8', 19], ['9', 21]],
+    time: null, weekend: null,
+    notes: ['The recipient ID number is not printed on the Bridge card. MDHHS mails each client the schedule.'],
+    phone: [], site: [],
+    source: { name: 'Michigan DHHS, "RFS 305 Bridges Issuance Schedules"', url: 'https://mdhhs-pres-prod.michigan.gov/olmweb/ex/RF/Public/RFS/305.pdf' },
+  },
+  MS: {
+    key: 'digits2', ask: 'Last two digits of your SNAP case number',
+    rule: 'the last two digits of your SNAP case number',
+    groups: [['00-04', 4], ['05-10', 5], ['11-16', 6], ['17-22', 7], ['23-28', 8], ['29-34', 9], ['35-40', 10], ['41-46', 11], ['47-52', 12],
+      ['53-58', 13], ['59-64', 14], ['65-69', 15], ['70-74', 16], ['75-79', 17], ['80-84', 18], ['85-89', 19], ['90-94', 20], ['95-99', 21]],
+    time: null, weekend: null,
+    phone: [['MDHS Client Services', '1-800-948-3050']], site: [['AccessMS', 'https://www.access.ms.gov/consumer/home']],
+    source: { name: 'Mississippi DHS, "Current SNAP Recipients"', url: 'https://www.mdhs.ms.gov/help/snap/current/' },
+  },
+  MT: {
+    key: 'digit', ask: 'Last digit of your Office of Public Assistance case number',
+    rule: 'the last digit of your Office of Public Assistance case number',
+    groups: [['0,1', 2], ['2,3', 3], ['4,5', 4], ['6,7', 5], ['8,9', 6]],
+    time: null, weekend: null,
+    phone: [['EBT customer service (24 hours)', '1-866-850-1556']], site: [['myBnft', 'https://www.mybnft.com']],
+    source: { name: 'Montana DPHHS, EBT card mailer "Benefit Issuance Schedule"', url: 'https://www.dphhs.mt.gov/assets/hcsd/EBTEducationalMaterials.pdf' },
+  },
+  NM: {
+    key: 'digits2', ask: "Last two digits of the head of household's Social Security number",
+    rule: "the last two digits of the head of household's Social Security number",
+    groups: [
+      ['11,31,51,71,91', 1], ['01,21,41,61,81', 2], ['12,32,52,72,92', 3], ['02,22,42,62,82', 4], ['13,33,53,73,93', 5],
+      ['03,23,43,63,83', 6], ['14,34,54,74,94', 7], ['04,24,44,64,84', 8], ['15,35,55,75,95', 9], ['05,25,45,65,85', 10],
+      ['16,36,56,76,96', 11], ['06,26,46,66,86', 12], ['17,37,57,77,97', 13], ['07,27,47,67,87', 14], ['18,38,58,78,98', 15],
+      ['08,28,48,68,88', 16], ['19,39,59,79,99', 17], ['09,29,49,69,89', 18], ['10,30,50,70,90', 19], ['00,20,40,60,80', 20],
+    ],
+    time: null, weekend: null,
+    phone: [['EBT customer service (24 hours)', '1-800-843-8303']], site: [['ebtEDGE', 'https://www.ebtedge.com']],
+    source: { name: 'New Mexico Health Care Authority, "Electronic Benefits Transfer (EBT)"', url: 'https://www.hsd.state.nm.us/lookingforassistance/electronic-benefits-transfer-ebt/' },
+  },
+  NC: {
+    key: 'digit', ask: 'Last digit of your Social Security number',
+    rule: 'the last digit of your Social Security number',
+    groups: [['1', 3], ['2', 5], ['3', 7], ['4', 9], ['5', 11], ['6', 13], ['7', 15], ['8', 17], ['9', 19], ['0', 21]],
+    time: 'after 6 a.m.', weekend: 'NCDHHS says benefits come on the same day each month, even if that day is on a weekend or holiday.',
+    notes: ['If you do not have a Social Security number, your benefits come on the 3rd.'],
+    phone: [['EBT card, PIN and balance', '1-888-622-7328']], site: [['ebtEDGE', 'https://www.ebtedge.com/']],
+    source: { name: 'NCDHHS, "Electronic Benefit Transfer"', url: 'https://www.ncdhhs.gov/divisions/child-and-family-well-being/food-and-nutrition-services-food-stamps/electronic-benefit-transfer' },
+  },
+  OK: {
+    key: 'digit', ask: 'Last digit of your case number',
+    rule: 'the last digit of your case number',
+    groups: [['0,1,2,3', 1], ['4,5,6', 5], ['7,8,9', 10]],
+    time: null, weekend: null,
+    phone: [['EBT card help', '1-888-328-6551']], site: [['ConnectEBT', 'https://connectebt.com']],
+    source: { name: 'Oklahoma Human Services, "SNAP Program Change to Affect Oklahoma Households"', url: 'https://oklahoma.gov/okdhs/newsroom/2011/march/comm03242011.html' },
+    also: [{ name: 'Oklahoma Human Services news release, January 25, 2023 (benefits load the 1st through the 10th)', url: 'https://oklahoma.gov/okdhs/newsroom/2023/january/comm01252023.html' }],
+  },
+  OR: {
+    key: 'digit', ask: 'Last digit of your Social Security number',
+    rule: 'the last digit of your Social Security number',
+    groups: [['0,1', 1], ['2', 2], ['3', 3], ['4', 4], ['5', 5], ['6', 6], ['7', 7], ['8', 8], ['9', 9]],
+    time: null, weekend: 'Oregon DHS says benefits come between the 1st and 9th, including weekends and holidays.',
+    phone: [['EBT customer service (24 hours)', '1-888-997-4447']], site: [['ebtEDGE', 'https://www.ebtedge.us']],
+    source: { name: 'Oregon DHS, "Oregon EBT Cards"', url: 'https://www.oregon.gov/odhs/benefits/pages/ebt.aspx' },
+  },
+  RI: {
+    key: 'single', ask: '', rule: '',
+    groups: [['all', 1]],
+    time: 'beginning at 5:00 a.m.', weekend: 'The Rhode Island SNAP rule says there are no weekend or holiday delays.',
+    phone: [['EBT customer service (24 hours)', '1-888-979-9939']], site: [['ebtEDGE', 'https://www.ebtedge.com']],
+    source: { name: 'Rhode Island DHS, SNAP rule 218-RICR-20-00-1, section 1.16', url: 'https://rules.sos.ri.gov/regulations/Part/218-20-00-1' },
+  },
+  SC: {
+    key: 'digit', ask: 'Last digit of your case number',
+    rule: 'the last digit of your case number',
+    groups: [['1', 11], ['2', 2], ['3', 13], ['4', 4], ['5', 15], ['6', 6], ['7', 17], ['8', 8], ['9', 19], ['0', 10]],
+    time: null, weekend: null,
+    notes: ['If you have had SNAP without a break since before September 1, 2012, your day matches your digit (0 is the 10th).'],
+    phone: [['EBT Customer Call Center', '1-800-554-5268']], site: [['ConnectEBT', 'https://www.connectebt.com']],
+    source: { name: 'South Carolina DSS, "SNAP FAQ"', url: 'https://www.dss.sc.gov/assistance-programs/snap/faq/' },
+  },
+  TN: {
+    key: 'digits2', ask: 'Last two digits of the Social Security number used when you applied',
+    rule: 'the last two digits of the Social Security number used when you applied',
+    groups: [['00-04', 1], ['05-09', 2], ['10-14', 3], ['15-19', 4], ['20-24', 5], ['25-29', 6], ['30-34', 7], ['35-39', 8], ['40-44', 9], ['45-49', 10],
+      ['50-54', 11], ['55-59', 12], ['60-64', 13], ['65-69', 14], ['70-74', 15], ['75-79', 16], ['80-84', 17], ['85-89', 18], ['90-94', 19], ['95-99', 20]],
+    time: null, weekend: null,
+    phone: [['EBT Customer Service', '1-888-997-9444']], site: [['ebtEDGE', 'https://www.ebtedge.com']],
+    source: { name: 'Tennessee DHS, "SNAP Benefit Issuance Schedule"', url: 'https://www.tn.gov/content/dam/tn/human-services/documents/SNAP%20Issuance%20Schedule.pdf' },
+  },
+  TX: {
+    key: 'digits2', ask: 'Last two digits of your SNAP EDG number',
+    rule: 'the last two digits of your SNAP EDG number',
+    groups: [['00-03', 1], ['04-06', 2], ['07-10', 3], ['11-13', 4], ['14-17', 5], ['18-20', 6], ['21-24', 7], ['25-27', 8], ['28-31', 9], ['32-34', 10],
+      ['35-38', 11], ['39-41', 12], ['42-45', 13], ['46-49', 14], ['50-53', 15], ['54-57', 16], ['58-60', 17], ['61-64', 18], ['65-67', 19], ['68-71', 20],
+      ['72-74', 21], ['75-78', 22], ['79-81', 23], ['82-85', 24], ['86-88', 25], ['89-92', 26], ['93-95', 27], ['96-99', 28]],
+    time: null, weekend: null,
+    notes: ['This table is for households certified on or after May 1, 2023. Households certified before then keep their old date, so check your notice.'],
+    phone: [['Lone Star Card Help Desk', '1-800-777-7328']], site: [['YourTexasBenefits.com', 'https://www.yourtexasbenefits.com/']],
+    source: { name: 'Texas HHSC, Texas Works Handbook B-251 Monthly Benefit Issuance Schedule', url: 'https://fhb.hhs.texas.gov/handbooks/texas-works-handbook/b-250-ebt-benefit-issuance' },
+    also: [{ name: 'Texas HHS, "Lone Star Card FAQ"', url: 'https://www.hhs.texas.gov/services/financial/lone-star-card/lone-star-card-faq' }],
+  },
+  UT: {
+    key: 'letter', ask: 'First letter of your last name',
+    rule: 'the first letter of your last name',
+    groups: [['A-G', 5], ['H-O', 11], ['P-Z', 15]],
+    time: null, weekend: null,
+    phone: [['Horizon Card Helpdesk', '1-800-997-4444']], site: [['ConnectEBT', 'https://www.connectebt.com']],
+    source: { name: 'Utah DWS, "How to Use SNAP"', url: 'https://jobs.utah.gov/customereducation/services/foodstamps/use.html' },
+  },
+  VT: {
+    key: 'single', ask: '', rule: '',
+    groups: [['all', 1]],
+    time: null, weekend: 'Vermont DCF says benefits are added on the same date each month, even on weekends and holidays.',
+    phone: [['EBT card lost, stolen or damaged', '1-800-914-8605'], ['Benefits Service Center', '1-800-479-6151']], site: [],
+    source: { name: 'Vermont DCF news, "Extra 3SquaresVT Food Benefits are Ending" (3SquaresVT on the 1st of each month)', url: 'https://dcf.vermont.gov/node/2177' },
+    also: [{ name: 'Vermont DCF, "EBT"', url: 'https://dcf.vermont.gov/benefits/EBT' }],
+  },
+  VA: {
+    key: 'digit', ask: 'Last digit of your case number (not your EBT card number)',
+    rule: 'the last digit of your case number',
+    groups: [['0,1,2,3', 1], ['4,5', 4], ['6,7,8,9', 7]],
+    time: 'at 12:01 a.m.', weekend: 'Virginia DSS says benefits are added on your date even if it falls on a weekend or holiday.',
+    phone: [['EBT Customer Service Help Desk', '1-866-281-2448']], site: [],
+    source: { name: 'Virginia DSS, "Benefits Availability Schedule" (on ConnectEBT, linked from the VDSS EBT page)', url: 'https://www.connectebt.com/pdf/Virginia_Benefit_Issuance_Schedule.pdf' },
+    also: [{ name: 'Virginia DSS, SNAP Manual Part VI (issuance dates 1st, 4th, 7th)', url: 'https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Part_vi.pdf' }],
+  },
+  WI: {
+    key: 'digit', ask: 'The 8th digit of your Social Security number (second to last)',
+    rule: 'the 8th digit of your Social Security number (the second to last digit)',
+    groups: [['0', 2], ['1', 3], ['2', 5], ['3', 6], ['4', 8], ['5', 9], ['6', 11], ['7', 12], ['8', 14], ['9', 15]],
+    time: null, weekend: null,
+    phone: [], site: [],
+    source: { name: 'Wisconsin DHS, "FoodShare: Spending Your Benefits"', url: 'https://www.dhs.wisconsin.gov/foodshare/spending.htm' },
+  },
+};
+
+// No page, and why (checked 2026-12-22). A state moves into DEPOSIT only once its own agency page is fetched
+// and states the whole schedule.
+export const SKIPPED = {
+  AZ: 'every Arizona DES page answered 403', CA: 'the CDSS page gives the rule and one example; the full table is only on county pages',
+  CO: 'the state CDHS page has no schedule; only a county page has one', DE: 'the DSS issuance page answered 403; older official pages disagree',
+  FL: 'the DCF manual gives the rule but not the digit table', ID: 'the IDHW page gives the rule and one example, not the table',
+  LA: 'SNAP moved to the Department of Health, whose page has no table and says benefits are usable the morning after posting',
+  ME: 'no official page maps the birth date to a day', MD: 'the manual and the DHS flyer disagree; the key is three letters of the last name',
+  MA: 'every mass.gov page answered 403', MN: 'every mn.gov page answered with a bot check', NH: 'dhhs.nh.gov answered 403',
+  NJ: 'no nj.gov page has a table (it varies by county)', NV: 'the manual table does not say which day a 0 gets',
+  NY: 'otda.ny.gov did not answer', OH: 'only county pages have the table', PA: 'the day depends on the county and a business-day calendar that changes each month',
+  WA: 'DSHS prints the date on each approval notice; there is no table', WV: 'the only table is a 2002 fact sheet',
+  GU: 'no official page states the schedule', VI: 'only press release headlines mention the 1st',
+};

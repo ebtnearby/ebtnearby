@@ -235,12 +235,12 @@ function searchForm(home) {
 
 // ------------------------------------------------------------------ the page
 /**
- * The full page. A page gives `hero` { crumbs, h1 (HTML), sub, subShort, tiles (HTML) }, `main`, optional
+ * The full page. A page gives `hero` { crumbs, h1 (HTML), sub, subShort, extra (HTML under sub), tiles (HTML) }, `main`, optional
  * `aside` (sidebar) and `after` (full width, e.g. the FAQ). Any of them may contain PULLED: build.mjs hashes
  * the page first (honest lastmod), then fills in the date.
  */
 export function layout({ title, description, path, hero, main, aside = '', after = '', schema = [], noindex = false,
-  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '', appVersion = '' }) {
+  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '', appVersion = '', js = '' }) {
   if (!hero) ({ hero, main, after } = liftHero(main, after));
   const canonical = SITE.origin + path;
   const ld = schema.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('');
@@ -293,6 +293,7 @@ ${ld}
       ${hero.crumbsHtml || (hero.crumbs ? breadcrumbs(hero.crumbs) : '')}
       <h1>${hero.h1 || esc(title)}</h1>
       ${sub}
+      ${hero.extra || ''}
       ${hero.home ? searchForm(true) : ''}
     </div>
     ${hero.tiles || ''}
@@ -320,14 +321,14 @@ ${after ? `<div class="wrap after">${after}</div>` : ''}
       <li><a href="/">Home</a></li><li><a href="/chains/">Chains that take EBT</a></li>
       <li><a href="/snap-incentives/">SNAP incentives</a></li><li><a href="/new-snap-retailers/">New stores</a></li>
       <li><a href="/stopped-accepting-snap/">Stopped taking SNAP</a></li><li><a href="/my-stores/">My stores</a></li>
-      <li><a href="/ebt-card-safety/">Card safety</a></li><li><a href="/partners/">For food banks</a></li>
+      <li><a href="/ebt-deposit-dates/">EBT deposit dates</a></li><li><a href="/ebt-card-safety/">Card safety</a></li><li><a href="/partners/">For food banks</a></li>
       <li><a href="/about/">About and privacy</a></li>${cookieLink(ga4)}
     </ul>
   </div>
 </footer>
 <nav class="tabbar" aria-label="App">
   <a href="#q" data-focus-search>${I.search}<span>Search</span></a>
-  ${tab('/#states', I.map, 'States', path === '/' || ['state', 'county', 'city', 'zip', 'type', 'incentive'].includes(kind))}
+  ${tab('/#states', I.map, 'States', path === '/' || ['state', 'county', 'city', 'zip', 'type', 'incentive', 'deposit_dates'].includes(kind))}
   ${tab('/chains/', I.store, 'Chains', path.startsWith('/chains/') || path.startsWith('/does-') || kind === 'chain')}
   ${tab('/my-stores/', I.bookmark.replace('width="16" height="16"', 'width="22" height="22"'), 'My stores', path === '/my-stores/')}
   <button type="button" class="tab" data-get-app>${I.download}<span>Get app</span></button>
@@ -343,7 +344,8 @@ ${after ? `<div class="wrap after">${after}</div>` : ''}
 ${promoTab()}
 <dialog id="store-pop" aria-labelledby="pop-title"><div class="pop-body"></div><form method="dialog"><button class="pop-close" aria-label="Close">Close</button></form></dialog>
 <script src="/assets/js/site.js?v=${assetV}" defer></script>
-${analytics}
+${js ? `<script type="module" src="/assets/js/${js}.js?v=${assetV}"></script>
+` : ''}${analytics}
 </body>
 </html>
 `;

@@ -11,6 +11,7 @@ const KINDS = {
   homePage: 'home', aboutPage: 'about', notFoundPage: '404', incentivesNational: 'incentives', chainsIndex: 'chains',
   myStoresPage: 'my_stores', cardSafetyPage: 'card_safety', partnersPage: 'partners', chainPage: 'chain', statePage: 'state',
   countyPage: 'county', cityPage: 'city', zipPage: 'zip', typePage: 'type', incentivePage: 'incentives',
+  depositPage: 'deposit_dates', depositIndex: 'deposit_index',
 };
 const snake = (name) => name.replace(/(Page|National|Index)$/, '').replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 

@@ -1,0 +1,124 @@
+// EBT deposit dates page (/<state>/deposit-dates/): the "Find my day" picker and the month calendar.
+// Loaded only on those pages, as a module. The date math and the calendar markup are plain exported functions:
+// the build (scripts/lib/deposit.mjs) imports them to draw the static calendar, and scripts/tests/deposit.test.mjs
+// tests them, so the page and the tests share one copy.
+// Privacy: the digit or letter a visitor taps stays in this page's memory. Nothing is stored, nothing is put in
+// the address, and the GA4 event `deposit_pick` carries only the kind of key (digit, letter...): never the
+// digit, letter or month, and never the day or how far away it is (with the date that would give the digit away) (the picker sits in [data-private], which ga.js leaves out of ui_click).
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export const ordinal = (n) => {
+  const t = n % 100, o = n % 10;
+  return `${n}${t >= 11 && t <= 13 ? 'th' : o === 1 ? 'st' : o === 2 ? 'nd' : o === 3 ? 'rd' : 'th'}`;
+};
+export const daysIn = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+export const monthName = (m) => MONTHS[m];
+
+/**
+ * The next deposit on calendar day `day`, counting today: { y, m (0 to 11), d, weekday, today, days }.
+ * A month too short for the day is skipped (no state's day is past the 28th today, but the math never invents a
+ * date). `today` is { y, m, d } in the visitor's own calendar.
+ */
+export function nextDeposit(day, today) {
+  let { y, m } = today;
+  if (today.d > day) m++;
+  for (let i = 0; i < 24; i++, m++) {
+    if (m > 11) { m -= 12; y++; }
+    if (day <= daysIn(y, m)) {
+      const at = Date.UTC(y, m, day), from = Date.UTC(today.y, today.m, today.d);
+      return { y, m, d: day, weekday: WEEKDAYS[new Date(at).getUTCDay()], today: at === from, days: Math.round((at - from) / 864e5) };
+    }
+  }
+  return null;
+}
+
+/** "Monday, January 5, 2027" */
+export const longDate = (n) => `${n.weekday}, ${MONTHS[n.m]} ${n.d}, ${n.y}`;
+
+/** The key a visitor's picks make, as in the page's map: '7', '07', 'Q', 'March:A-K'. */
+export function keyOf(kind, picks) {
+  if (kind === 'digits2') return picks[0] != null && picks[1] != null ? `${picks[0]}${picks[1]}` : null;
+  if (kind === 'month-half') return picks[0] != null && picks[1] != null ? `${picks[0]}:${picks[1]}` : null;
+  return picks[0] ?? null;
+}
+
+const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/**
+ * The month calendar: a 7-column table, deposit days marked with who gets them (`labels`: day -> short label,
+ * '' for no label), `mine` the visitor's own day after a pick. Weeks start on Sunday.
+ */
+export function calendarHtml(y, m, labels, mine = 0) {
+  const first = new Date(Date.UTC(y, m, 1)).getUTCDay(), n = daysIn(y, m);
+  const head = WEEKDAYS.map((w) => `<th scope="col"><abbr title="${w}">${w.slice(0, 3)}</abbr></th>`).join('');
+  const cells = [];
+  for (let i = 0; i < first; i++) cells.push('<td class="dc-x"></td>');
+  for (let d = 1; d <= n; d++) {
+    const dep = Object.prototype.hasOwnProperty.call(labels, d);
+    const cls = [dep ? 'dc-dep' : '', d === mine ? 'dc-mine' : ''].filter(Boolean).join(' ');
+    const note = dep ? `<span class="dc-l">${escHtml(labels[d])}</span><span class="vh">${d === mine ? ', your day' : ', deposit day'}</span>` : '';
+    cells.push(`<td${cls ? ` class="${cls}"` : ''}><span class="dc-d">${d}</span>${note}</td>`);
+  }
+  while (cells.length % 7) cells.push('<td class="dc-x"></td>');
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 7) rows.push(`<tr>${cells.slice(i, i + 7).join('')}</tr>`);
+  return `<table class="dcal"><caption class="vh">${MONTHS[m]} ${y}</caption><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+
+// ------------------------------------------------------------------ the page (browser only)
+if (typeof document !== 'undefined') {
+  const data = JSON.parse(document.getElementById('dep-data')?.textContent || 'null');
+  const card = document.getElementById('dep-find');
+  if (data && card) {
+    const track = (name, params) => { try { if (typeof window.track === 'function') window.track(name, params); } catch { /* never break the page */ } };
+    const out = card.querySelector('.dp-out');
+    const now = () => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth(), d: t.getDate() }; };
+    const picks = [];
+    let mine = 0;
+
+    // Calendar for the visitor's current month (the static one is the build month).
+    const cal = document.getElementById('dep-cal');
+    const calHead = document.getElementById('dep-cal-title');
+    const drawCal = () => {
+      if (!cal) return;
+      const t = now();
+      cal.innerHTML = calendarHtml(t.y, t.m, data.labels, mine);
+      if (calHead) calHead.textContent = `${MONTHS[t.m]} ${t.y} at a glance`;
+    };
+
+    const say = (day) => {
+      const n = nextDeposit(day, now());
+      const when = n.today ? `Today, ${longDate(n)}` : longDate(n);
+      out.innerHTML = `<p class="dp-day">Your day: the <b>${ordinal(day)}</b> of every month</p>`
+        + `<p class="dp-next">Next deposit: <b>${escHtml(when)}</b>${data.time ? `, ${escHtml(data.time)}` : ''}.</p>`
+        + (data.check ? `<p class="dp-check">${escHtml(data.check)}</p>` : '');
+      return n;
+    };
+
+    if (data.key === 'single') {
+      say(data.single);
+      card.querySelector('.dp-nojs')?.remove();
+    } else {
+      card.querySelectorAll('.dp-row').forEach((row) => { row.hidden = false; });
+      card.querySelector('.dp-nojs')?.remove();
+      card.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-v]');
+        if (!b || !card.contains(b)) return;
+        const row = b.closest('.dp-row'), i = Number(row.dataset.step || 0);
+        row.querySelectorAll('button[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        picks[i] = b.dataset.v;
+        const k = keyOf(data.key, picks);
+        if (k == null) { out.innerHTML = `<p>${escHtml(data.more)}</p>`; return; }
+        const day = data.map[k];
+        if (!day) { out.innerHTML = '<p>That one is not in the official table. Check your approval notice or call the number on the back of your card.</p>'; return; }
+        mine = day;
+        say(day);
+        drawCal();
+        track('deposit_pick', { key_kind: data.key });
+      });
+    }
+    drawCal();
+  }
+}

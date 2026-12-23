@@ -7,6 +7,8 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   merged and wired together, visitor wording "updated when USDA updates its list", banner on every first visit.
   Waiting for the owner's review and go before it is pushed to `main`. The feature branches are superseded by it.
 - `priceprint-tab` (2026-12-22): the PricePrint side tab, built on top of `integrate`. Waiting for review.
+- `deposit-dates` (2026-12-22): EBT deposit dates pages from the owner's design (32 states and the hub
+  `/ebt-deposit-dates/`), cut from `main`. Waiting for review. See CLAUDE.md "Deposit dates".
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
@@ -36,6 +38,12 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
       choice, with the banner showing); from a Europe/* time zone nothing arrives before Accept.
 - [ ] GA4 custom definitions for the merged parts too: dimensions `where`, `guess_st`, `guess_kind`, `link_kind`,
       `missing_path` (already listed), metric `stores`.
+
+## Recheck
+- [ ] EBT deposit dates (by 2027-06-22, then every 6 months): fetch each `source` in
+      `scripts/lib/deposit-data.mjs`, update the tables and `checked`, retry the 21 `SKIPPED` states (several only
+      failed on 403 or bot checks). Weak sources first: OK, VT, VA, MT.
+- [ ] GA4 custom definition for `key_kind` (event `deposit_pick`).
 
 ## Check after the first live run
 - [ ] The state release `state-*` was created and the second run diffs against it.
@@ -82,7 +90,8 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 
 ## Out of scope (owner, 2026-12-22): do not build
 - "Can I buy ___ with EBT?" pages. Spanish version.
-- Anything that changes often: EBT deposit schedules, online SNAP retailers, SUN Bucks / Summer EBT.
+- Anything that changes often: online SNAP retailers, SUN Bucks / Summer EBT. (Deposit schedules: built from the
+  owner's design of 2026-12-22 under the rules in CLAUDE.md "Deposit dates".)
 - Store hours or phone numbers, balance checkers or card/PIN fields, logins, AI answers, payday/gambling ads.
 
 ## Done (2026-12-22)
