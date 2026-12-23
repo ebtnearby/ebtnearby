@@ -330,6 +330,7 @@ ${after ? `<div class="wrap after">${after}</div>` : ''}
   ${tab('/my-stores/', I.bookmark.replace('width="16" height="16"', 'width="22" height="22"'), 'My stores', path === '/my-stores/')}
   <button type="button" class="tab" data-get-app>${I.download}<span>Get app</span></button>
 </nav>
+<div id="sbar" class="sbar" hidden><div class="wrap sbar-in"></div></div>
 <div class="scroll-btns"><button type="button" id="to-top" aria-label="Back to top" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m6 15 6-6 6 6"/></svg></button><button type="button" id="to-end" aria-label="Go to the bottom of the page" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg></button></div>
 <div id="scrim" class="scrim" hidden></div>
 <section id="sheet" class="sheet" hidden aria-labelledby="sheet-title">

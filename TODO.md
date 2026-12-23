@@ -36,6 +36,10 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [ ] Store mix bar chart on county pages (counts only; never call it a score).
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.
 - [ ] Watch the chain table: add chains that reach 50+ locations (count unmatched name stems).
+- [x] Sticky search bar for computers and tablets (owner 2026-12-22), done 2026-12-22: bottom bar with the same
+      search form, near me, a store-type picker on list pages and a "/" shortcut. See CLAUDE.md Client.
+  - [ ] At merge with the consent banner: it must set `body.consent-open` while open; wire `search_bar_open` /
+        `search_bar_use` to `track()` (see CLAUDE.md Client).
 
 - [x] **No thin pages** (owner 2026-12-22, "like dotdecoded.com"), done 2026-12-22: quality bar in
       `scripts/lib/quality.mjs` (county 5, city 15, ZIP 10, type 10, incentive 5, new/stopped 5, 60% same-list
