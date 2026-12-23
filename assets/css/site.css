@@ -829,3 +829,8 @@ html[data-text] .stores li { overflow-wrap: anywhere; }
   html[data-text] .consent { font-size: 17px; }
 }
 @media print { .alts .sn { text-decoration: none; } .dsort, .tsize { display: none !important; } }
+/* farmers market directory details on cards and in the pop-up (scripts/lib/markets.mjs) */
+.fmx { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: .9rem; color: var(--ink); }
+.fmx b, .fmd strong { font-weight: 700; color: var(--ink); }
+.fmd { font-size: .84rem; color: var(--ink-2); }
+p.fmd { margin: 10px 0; }

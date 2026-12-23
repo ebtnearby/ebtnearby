@@ -8,6 +8,7 @@ import { chainOf } from './chains.mjs';
 import { cookieLink, gaHead } from './analytics.mjs';
 import { promoTab } from './promo.mjs';
 import { newBadge } from './recent.mjs';
+import { listedText, OLD_TEXT } from './markets.mjs';
 import { textSizeControl, textSizeHead } from './textsize.mjs';
 
 export const PULLED = '{{PULLED}}'; // replaced with the pull date after the page hash is taken
@@ -72,6 +73,12 @@ export const incentiveBadge = (s) =>
   `<span class="xp" title="${esc(incentiveNote(s))}">${I.leaf}${INC_LABEL}</span>`;
 
 /** One store as a card. All text is plain HTML; the name opens the pop-up, the bookmark saves (site.js). */
+/** Farmers market details on a card (USDA farmers market directory, matched by the ebtnearby-markets repo). */
+export const marketBlock = (fm) => (!fm ? '' : '<span class="fmx">'
+  + (fm.h ? `<span><b>Market days:</b> ${esc(fm.h)}</span>` : '')
+  + (fm.f ? `<span><b>Sells:</b> ${esc(fm.f)}</span>` : '')
+  + `<span class="fmd">${esc(listedText(fm))}${fm.o ? ` <strong>${esc(OLD_TEXT)}</strong>` : ''}</span></span>`);
+
 export function storeItem(s, { seen = '', popup = true, gone = false, more = '' } = {}) {
   const type = TYPE_BY_CODE.get(s.t);
   const dir = directionsUrl(s);
@@ -80,7 +87,7 @@ export function storeItem(s, { seen = '', popup = true, gone = false, more = '' 
     + `<span class="av av-${s.t}" aria-hidden="true">${esc(initials(s.n))}</span>`
     + `<div class="si">${name}<span class="ad">${esc(fullAddress(s))}${s.p ? ' <em>(small farm or home vendor: street address not shown)</em>' : ''}</span>`
     + (s.inc ? `<span class="tags"><span class="tt tt-${s.t}">${esc(type.one)}</span>${incentiveBadge(s)}</span>` : `<span class="tt tt-${s.t}">${esc(type.one)}</span>`)
-    + `${newBadge(s)}${seen ? `<span class="seen">${esc(seen)}</span>` : ''}${more}</div>`
+    + `${newBadge(s)}${marketBlock(s.fm)}${seen ? `<span class="seen">${esc(seen)}</span>` : ''}${more}</div>`
     + '<div class="sa">'
     + (dir ? `<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener nofollow">${I.nav}<span class="lg">Directions</span><span class="sm">Get directions</span></a>` : '')
     + (popup ? `<button type="button" class="bm" aria-pressed="false" aria-label="Save ${esc(s.n)} to My stores">${I.bookmark}</button>` : '')
