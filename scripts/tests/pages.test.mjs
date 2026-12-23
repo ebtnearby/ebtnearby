@@ -154,6 +154,7 @@ test('a rendered chain-in-state page passes safety.mjs and has every part of a l
 import fs from 'node:fs';
 import path from 'node:path';
 import { DIST, SITE, STATES } from '../lib/config.mjs';
+import { builtFile } from '../lib/files.mjs';
 
 const built = fs.existsSync(path.join(DIST, 'index.html'));
 const read = (p) => fs.readFileSync(path.join(DIST, p), 'utf8');
@@ -164,7 +165,7 @@ test('built: chain-in-state pages never take a town or county slug, are in the s
   for (const st of STATES) {
     const dir = path.join(DIST, st.slug);
     if (!fs.existsSync(dir)) continue;
-    const ix = JSON.parse(read(`nf/${st.code.toLowerCase()}.json`));
+    const ix = JSON.parse(fs.readFileSync(builtFile(`/nf/${st.code.toLowerCase()}.json`), 'utf8'));
     const places = new Set([...ix.c, ...ix.t].map((e) => e[0]));
     for (const [chain, slug] of Object.entries(ix.h || {})) {
       assert.ok(!places.has(slug), `/${st.slug}/${slug}/ is also a place slug`);

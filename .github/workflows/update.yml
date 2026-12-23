@@ -14,15 +14,23 @@
 #    tick "full" to pull every state.
 #
 # Order: get last state -> unit tests -> build (check, pull changed states, 5% guard, diff, clean, JSON, HTML,
-# sitemap) -> site checks -> deploy to GitHub Pages (custom domain ebtnearby.com, Cloudflare DNS in front) -> save
-# the new state as a release -> IndexNow -> prune old state releases.
+# sitemap) -> site checks -> DATA SITE FIRST: publish the files-* release (store JSON, 404 indexes, share cards
+# from dist-files/) and have ebtnearby/ebtnearby-files deploy it to https://data.ebtnearby.com/ (repository_dispatch,
+# needs the DATA_DISPATCH_TOKEN secret), wait until its release.txt names it -> THEN deploy the pages to GitHub Pages
+# (custom domain ebtnearby.com, Cloudflare DNS in front) -> save the new state as a release -> IndexNow -> prune
+# old state and files releases. The data site keeps the 3 newest data sets (pages name theirs in <html data-files>),
+# so a page cached before this deploy still finds its files. See CLAUDE.md "Data site".
 # If a guard aborts (store count down more than 5%), the job fails before deploy: the last site stays live.
 #
-# Hosting: GitHub Pages, source "GitHub Actions" (owner 2026-12-22). 1 GB per site; the size check stops at 950 MB.
-# Secrets: none required. INDEXNOW_KEY (optional),
+# Hosting: GitHub Pages, source "GitHub Actions" (owner 2026-12-22). 1 GB per site; the size checks stop at 950 MB
+# (pages here; data site: cards + 3 data sets).
+# Secrets: DATA_DISPATCH_TOKEN (needed to deploy the data site: fine-grained PAT, resource owner ebtnearby, only the
+#          repository ebtnearby-files, Contents read and write; without it the run stops before the pages deploy and
+#          prints the manual commands). INDEXNOW_KEY (optional),
 #          CF_BEACON_TOKEN (optional, cookie-free Cloudflare Web Analytics), CENSUS_API_KEY (optional, free:
 #          "About 14% of households get SNAP" lines, refreshed every 60 days).
-# Variables: EBT_STATES (default GA; "all" for every state, DC, Guam, Virgin Islands), GA4_ID (optional, G-XXXX: the light GA4 sender ga.js with the consent banner, and the Report a problem button).
+# Variables: DATA_BASE (optional; unset = https://data.ebtnearby.com/ from scripts/lib/files.mjs; "/" = rollback,
+#            everything on ebtnearby.com again, no data site step). EBT_STATES (default GA; "all" for every state, DC, Guam, Virgin Islands), GA4_ID (optional, G-XXXX: the light GA4 sender ga.js with the consent banner, and the Report a problem button).
 name: Update when USDA data changes
 
 on:
@@ -103,6 +111,9 @@ jobs:
       CF_BEACON_TOKEN: ${{ secrets.CF_BEACON_TOKEN }}
       CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
       GA4_ID: ${{ vars.GA4_ID }}
+      DATA_BASE: ${{ vars.DATA_BASE }}
+      DATA_REPO: ebtnearby/ebtnearby-files
+      KEEP_FILES_RELEASES: 5   # files-* releases kept here; the data site serves the newest 3 sets (KEEP_SETS)
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -142,6 +153,47 @@ jobs:
           mb=$(du -sm dist | cut -f1)
           echo "dist: ${mb} MB, $(find dist -type f | wc -l) files"
           if [ "$mb" -gt 950 ]; then echo "::error::dist is ${mb} MB, over the 950 MB safety line (GitHub Pages limit 1 GB)"; exit 1; fi
+          if [ -f dist-files/files.json ]; then
+            served=$(node -p "const f=require('./dist-files/files.json'); Math.round(f.og + f.keep * f.set)")
+            echo "data site with $(node -p "require('./dist-files/files.json').keep") sets: about ${served} MB"
+            if [ "$served" -gt 950 ]; then echo "::error::the data site would be ${served} MB, over the 950 MB safety line"; exit 1; fi
+          fi
+
+      # Data site first (CLAUDE.md "Data site"): the pages below point at this data set, so it must be live before
+      # them. Skipped when the build kept everything in dist/ (DATA_BASE=/).
+      - name: Publish the files release (data set and share cards)
+        if: steps.build.outputs.skip != 'true' && hashFiles('dist-files/files.json') != ''
+        run: |
+          tag=$(node -p "require('./dist-files/files.json').tag"); ver=$(node -p "require('./dist-files/files.json').ver")
+          base=$(node -p "require('./dist-files/files.json').base")
+          echo "FILES_TAG=$tag" >> "$GITHUB_ENV"; echo "FILES_BASE=$base" >> "$GITHUB_ENV"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag already published"; exit 0; fi
+          tar -czf "$RUNNER_TEMP/data.tar.gz" -C dist-files "$ver"        # top folder <ver>/ (data/, nf/); about 8 MB
+          tar -cf "$RUNNER_TEMP/og.tar" -C dist-files og                  # PNGs do not compress; about 165 MB
+          cp dist-files/files.json "$RUNNER_TEMP/files.json"
+          gh release create "$tag" "$RUNNER_TEMP/data.tar.gz" "$RUNNER_TEMP/og.tar" "$RUNNER_TEMP/files.json" \
+            --title "Files $tag" --latest=false \
+            --notes "Data site files (store JSON set $ver, 404 indexes, share cards) for https://data.ebtnearby.com/, deployed by $DATA_REPO. Built by run ${{ github.run_id }}."
+
+      - name: Deploy the data site and wait for it (data.ebtnearby.com)
+        if: steps.build.outputs.skip != 'true' && hashFiles('dist-files/files.json') != ''
+        env:
+          DISPATCH_TOKEN: ${{ secrets.DATA_DISPATCH_TOKEN }}
+        run: |
+          live() { curl -fsS --max-time 20 "${FILES_BASE}release.txt?t=$(date +%s)" 2>/dev/null | tr -d '[:space:]'; }
+          now=$(live || true)
+          echo "data site ${FILES_BASE} serves '${now}', this build needs '$FILES_TAG'"
+          [ "$now" = "$FILES_TAG" ] && exit 0
+          if [ -z "$DISPATCH_TOKEN" ]; then
+            echo "::error::The data site is not on $FILES_TAG and the secret DATA_DISPATCH_TOKEN is not set, so the pages were NOT deployed (the live site is unchanged). Owner: add the token (fine-grained PAT, resource owner ebtnearby, repository $DATA_REPO only, Contents read and write) with: gh secret set DATA_DISPATCH_TOKEN -R ${{ github.repository }}. Or by hand now: gh workflow run deploy.yml -R $DATA_REPO -f tag=$FILES_TAG ; wait until curl -s ${FILES_BASE}release.txt prints $FILES_TAG ; then re-run this workflow (a re-run the same day builds the same $FILES_TAG; if it prints another tag, deploy that one)."
+            exit 1
+          fi
+          curl -fsS -X POST -H "Authorization: Bearer $DISPATCH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$DATA_REPO/dispatches" \
+            -d "{\"event_type\":\"files-release\",\"client_payload\":{\"tag\":\"$FILES_TAG\"}}" \
+            || { echo "::error::The dispatch to $DATA_REPO was refused (expired or wrong token?). Regenerate DATA_DISPATCH_TOKEN, or run: gh workflow run deploy.yml -R $DATA_REPO -f tag=$FILES_TAG, then re-run this workflow."; exit 1; }
+          for i in $(seq 1 60); do sleep 30; now=$(live || true); echo "data site: '$now'"; [ "$now" = "$FILES_TAG" ] && exit 0; done
+          echo "::error::The data site did not reach $FILES_TAG within 30 minutes; the pages were not deployed. See the Deploy files run in $DATA_REPO."; exit 1
 
       - name: Package for GitHub Pages
         if: steps.build.outputs.skip != 'true'
@@ -173,3 +225,16 @@ jobs:
           gh release list --limit 100 --json tagName,publishedAt \
             --jq '[.[] | select(.tagName | startswith("state-"))] | sort_by(.publishedAt) | reverse | .[8:] | .[].tagName' |
           while read -r t; do gh release delete "$t" --yes --cleanup-tag; done
+
+      # The data site rebuilds its 3 sets from the newest files-* releases: keep a few more, never the one it serves.
+      - name: Prune old files releases (keep the newest few; never the one the data site serves)
+        if: steps.build.outputs.skip != 'true' && env.FILES_TAG != ''
+        run: |
+          serving=$(curl -fsS --max-time 20 "${FILES_BASE}release.txt?t=$(date +%s)" 2>/dev/null | tr -d '[:space:]' || true)
+          gh release list --limit 100 --json tagName,isDraft,publishedAt \
+            --jq "[.[] | select(.isDraft | not) | select(.tagName | startswith(\"files-\"))] | sort_by(.publishedAt) | reverse | .[$KEEP_FILES_RELEASES:] | .[].tagName" |
+          while read -r t; do
+            case "$t" in files-*) ;; *) continue;; esac
+            if [ "$t" = "$FILES_TAG" ] || [ "$t" = "$serving" ]; then echo "keep $t"; continue; fi
+            echo "delete $t"; gh release delete "$t" --yes --cleanup-tag
+          done

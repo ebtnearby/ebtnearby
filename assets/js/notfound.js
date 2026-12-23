@@ -9,7 +9,8 @@ import { parseMissing, suggest } from './notfound-guess.js?v=__NFV__';
 
 const $ = (id) => document.getElementById(id);
 const data = (() => { try { return JSON.parse($('nf-data').textContent); } catch { return {}; } })();
-const getJSON = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const FILES = document.documentElement.dataset.files || '/'; // the data site (scripts/lib/files.mjs)
+const getJSON = (url) => fetch(FILES + url.slice(1)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 // Through the site's analytics sender (assets/js/ga.js, window.track): consent and masking apply; no-op when GA4 is off.
 const track = (name, params) => { try { if (typeof window.track === 'function') window.track(name, params); } catch { /* never breaks the page */ } };
 const missing = location.pathname.replace(/[\w.+-]+(@|%40)[\w-]+\.[\w.]+/g, '[email]').replace(/\d{6,}/g, '[n]').slice(0, 100);

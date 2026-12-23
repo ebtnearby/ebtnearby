@@ -13,12 +13,12 @@ import { SITE, STATES, TYPES } from './config.mjs';
 import { esc } from './html.mjs';
 import { embedSender } from './analytics.mjs';
 
-export function embedPage(assetV = '', ga4 = '') {
+export function embedPage(assetV = '', ga4 = '', files = '/') {
   const states = Object.fromEntries(STATES.map((s) => [s.slug, s.code.toLowerCase()]));
   const types = Object.fromEntries(TYPES.filter((t) => t.slug).map((t) => [t.slug, t.code]));
   const many = Object.fromEntries(TYPES.map((t) => [t.code, t.many.toLowerCase().replace('restaurant meals program', 'Restaurant Meals Program')]));
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-files="${esc(files)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -60,6 +60,7 @@ export function embedPage(assetV = '', ga4 = '') {
 (() => {
   ${embedSender(ga4)}
   const P = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+  const D = document.documentElement.dataset.files || '/'; // the data site (lib/files.mjs)
   const ST = ${JSON.stringify(states)}, TY = ${JSON.stringify(types)}, MANY = ${JSON.stringify(many)};
   const T = { SM: 'Supermarket', SS: 'Super store', GR: 'Grocery store', FM: 'Farmers market or farm', SP: 'Specialty store', CV: 'Convenience store', RM: 'Restaurant Meals Program', OT: 'Other retailer' };
   const R = { SM: 0, GR: 1, SS: 2, FM: 3, SP: 4, RM: 5, CV: 6, OT: 7 };
@@ -91,15 +92,15 @@ export function embedPage(assetV = '', ga4 = '') {
       const out = [];
       if (zip) {
         h.textContent = 'EBT ' + kind + ' in ' + zip;
-        const m = (await (await fetch('/data/zip/' + zip.slice(0, 2) + '.json')).json())[zip];
+        const m = (await (await fetch(D + 'data/zip/' + zip.slice(0, 2) + '.json')).json())[zip];
         if (!m) return fail('No stores in USDA\\'s SNAP list for ZIP code ' + zip + '. Try a nearby ZIP code.', zip, 0);
         for (const [json, u, label] of m) {
-          const d = await (await fetch(json)).json();
+          const d = await (await fetch(D + json.slice(1))).json();
           if (!url) { url = u; place = label; }
           for (const r of d.r) { const s = Object.fromEntries(d.f.map((k, i) => [k, r[i]])); if (s.z === zip && keep(s)) out.push([s, d.st]); }
         }
       } else {
-        const d = await (await fetch('/data/' + county + '.json')).json();
+        const d = await (await fetch(D + 'data/' + county + '.json')).json();
         url = d.url; place = d.county + ', ' + d.st;
         h.textContent = 'EBT ' + kind + ' in ' + place;
         for (const r of d.r) { const s = Object.fromEntries(d.f.map((k, i) => [k, r[i]])); if (keep(s)) out.push([s, d.st]); }

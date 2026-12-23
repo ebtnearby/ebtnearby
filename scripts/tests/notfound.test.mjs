@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { DIST, ROOT, STATES } from '../lib/config.mjs';
+import { builtFile } from '../lib/files.mjs';
 import { buildState } from '../lib/model.mjs';
 import { checkPage } from '../lib/safety.mjs';
 import { notFoundPage, stateIndex, townLetters } from '../lib/notfound.mjs';
@@ -183,7 +184,7 @@ test('suggest: no more than 8, no duplicates, only indexed pages, search box wor
 });
 
 // ------------------------------------------------------------------ the built site
-const has = fs.existsSync(path.join(DIST, '404.html')) && fs.existsSync(path.join(DIST, 'nf'));
+const has = fs.existsSync(path.join(DIST, '404.html')) && fs.existsSync(builtFile('/nf/'));
 
 test('site: 404.html stays a real 404 (noindex, no canonical, no redirect) and passes the safety checks', { skip: !has && 'no dist/' }, () => {
   const html = fs.readFileSync(path.join(DIST, '404.html'), 'utf8');
@@ -196,7 +197,7 @@ test('site: 404.html stays a real 404 (noindex, no canonical, no redirect) and p
   checkPage('/404.html', html, { ga4: (html.match(/data-tid="(G-[A-Z0-9]+)"/) || [])[1] || '' }); // the GA4 id this dist was built with
   const data2 = JSON.parse(html.match(/id="nf-data">(.*?)<\/script>/)[1]);
   assert.ok(data2.s.length >= 50 && data2.ch.length > 10);
-  for (const [code] of data2.s) assert.ok(fs.existsSync(path.join(DIST, 'nf', `${code.toLowerCase()}.json`)), code);
+  for (const [code] of data2.s) assert.ok(fs.existsSync(builtFile(`/nf/${code.toLowerCase()}.json`)), code);
   assert.ok(!fs.readFileSync(path.join(DIST, 'sitemap.xml'), 'utf8').includes('/404.html'), 'in the sitemap');
   assert.match(html, /<script type="module" src="\/assets\/js\/notfound\.js\?v=[0-9a-f]{10}">/);
   assert.ok(!fs.readFileSync(path.join(DIST, 'assets/js/notfound.js'), 'utf8').includes('__NFV__'));
@@ -207,7 +208,7 @@ test('site: 404.html stays a real 404 (noindex, no canonical, no redirect) and p
 test('site: real broken addresses guess pages that exist on disk', { skip: !has && 'no dist/' }, () => {
   const html = fs.readFileSync(path.join(DIST, '404.html'), 'utf8');
   const d = JSON.parse(html.match(/id="nf-data">(.*?)<\/script>/)[1]);
-  const rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(DIST, f), 'utf8')); } catch { return null; } };
+  const rd = (f) => { try { return JSON.parse(fs.readFileSync(builtFile(f), 'utf8')); } catch { return null; } };
   const run = (p) => {
     const g = parseMissing(p, d.s);
     const ctx = {};

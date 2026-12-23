@@ -1,12 +1,13 @@
 // EBTNearby service worker: makes the site installable and usable with a weak or no signal.
 //  - Pages: network first, then the copy saved on the phone (every page visited is kept), then the home page.
-//  - Store data (/data/*.json): the saved copy at once, refreshed in the background, so a county you looked at
+//  - Store data (/data/*.json; on the data site, data.ebtnearby.com/<set>/data/): the saved copy at once, refreshed in the background, so a county you looked at
 //    works offline. At most 40 data files are kept (oldest dropped) to stay small on cheap phones.
 //  - Styles, script and icons: saved copy first (their URLs change with every release).
 //  - Maps: map.js and Leaflet (/assets/js/map.js, /assets/vendor/leaflet/) are kept after the first time a map is
 //    opened (the /assets/ rule). Map tiles come from another site and are never cached or prefetched here.
 // Nothing personal is cached: no searches, no location. Build stamps VERSION.
 const VERSION = '__VERSION__';
+const DATA_ORIGIN = '__DATA_ORIGIN__'; // '' when the data is on this site (DATA_BASE=/)
 const SHELL = `ebtn-shell-${VERSION}`, PAGES = 'ebtn-pages', DATA = 'ebtn-data';
 const SHELL_FILES = ['/', '/manifest.webmanifest', '/assets/css/site.css?v=__VERSION__', '/assets/js/site.js?v=__VERSION__', '/assets/js/ga.js?v=__VERSION__',
   '/assets/icons/icon-192.png', '/assets/favicon.svg'];
@@ -29,7 +30,10 @@ async function trim(name, max) {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (req.method !== 'GET') return;
+  // Store data: same site (/data/) or the data site (/<set>/data/, fetched with CORS, so the copy is readable).
+  const isData = url.origin === location.origin ? url.pathname.startsWith('/data/') : (!!DATA_ORIGIN && url.origin === DATA_ORIGIN && url.pathname.includes('/data/'));
+  if (url.origin !== location.origin && !isData) return;
 
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
@@ -43,7 +47,7 @@ self.addEventListener('fetch', (e) => {
     })());
     return;
   }
-  if (url.pathname.startsWith('/data/')) {
+  if (isData) {
     e.respondWith((async () => {
       const c = await caches.open(DATA);
       const hit = await c.match(req);

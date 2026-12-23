@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { decodePNG, encodePNG } from './png.mjs';
 import { SITE, TYPES } from './config.mjs';
+import { OG_BASE } from './files.mjs';
 
 export const OG_W = 1200, OG_H = 630, OG_FOOT = 570;
 export const OG_MAP = { x: 700, y: 192, w: 400, h: 250 };
@@ -281,7 +282,7 @@ export function ogCard(p, ctx = {}) {
   const rel = p.path === '/' ? 'home' : p.path.replace(/^\/|\/$/g, '').replace(/\.html$/, '');
   const v = crypto.createHash('sha1').update(JSON.stringify(c)).digest('hex').slice(0, 8);
   const words = c.num ? `${c.num} ${c.text}` : c.text;
-  return { card: c, file: `og/${rel}.png`, url: `${SITE.origin}/og/${rel}.png?v=${v}`, alt: `${words}. EBTNearby, USDA data${c.date ? `, ${c.date}` : ''}. ${SITE.disclaimer}` };
+  return { card: c, file: `og/${rel}.png`, url: `${OG_BASE}og/${rel}.png?v=${v}`, alt: `${words}. EBTNearby, USDA data${c.date ? `, ${c.date}` : ''}. ${SITE.disclaimer}` };
 }
 
 // ------------------------------------------------------------------ writing every card

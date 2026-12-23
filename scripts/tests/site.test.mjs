@@ -4,10 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { DIST, SITE } from '../lib/config.mjs';
+import { FILES_DIR, builtFile, filesInfo } from '../lib/files.mjs';
 
 const has = fs.existsSync(path.join(DIST, 'index.html'));
 const files = [];
-if (has) (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? walk(path.join(d, e.name)) : files.push(path.join(d, e.name)); })(DIST);
+const walk = (d, out) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? walk(path.join(d, e.name), out) : out.push(path.join(d, e.name)); return out; };
+if (has) walk(DIST, files);
+// The data site's files (lib/files.mjs): this build's data set, or dist/data/ when DATA_BASE=/.
+const info = has ? filesInfo() : { split: false };
+const dataFiles = has ? (info.split ? walk(path.join(FILES_DIR, info.ver), []) : files) : [];
 const html = files.filter((f) => f.endsWith('.html'));
 const read = (f) => fs.readFileSync(f, 'utf8');
 const rel = (f) => `/${path.relative(DIST, f).replace(/index\.html$/, '')}`;
@@ -45,7 +50,7 @@ test('list pages: count in H1, store text in the HTML, breadcrumb and item list 
 });
 
 test('home farms never show a street address', { skip: !has && 'no dist/' }, () => {
-  for (const f of files.filter((x) => x.endsWith('.json') && x.includes(`${path.sep}data${path.sep}`) && !x.includes('zip') && !x.endsWith('places.json') && !x.endsWith('counties.json'))) {
+  for (const f of dataFiles.filter((x) => x.endsWith('.json') && x.includes(`${path.sep}data${path.sep}`) && !x.includes('zip') && !x.endsWith('places.json') && !x.endsWith('counties.json'))) {
     const d = JSON.parse(read(f));
     const i = Object.fromEntries(d.f.map((k, j) => [k, j]));
     for (const r of d.r) if (r[i.p]) assert.ok(!r[i.a] && !r[i.z] && r[i.lat] == null && r[i.lon] == null, `${f} ${r[i.id]}`);
@@ -122,7 +127,7 @@ test('maps: loaded only on tap, attribution present, map buttons point at real d
     for (const m of s.matchAll(/<div class="smap" data-map="([^"]*)"[^>]*>/g)) {
       boxes++;
       assert.ok(/\bhidden\b/.test(m[0]), `${rel(f)} map button not hidden without JavaScript`);
-      for (const j of m[1].split(' ')) assert.ok(fs.existsSync(path.join(DIST, j)), `${rel(f)} map data ${j} missing`);
+      for (const j of m[1].split(' ')) assert.ok(fs.existsSync(builtFile(j, info)), `${rel(f)} map data ${j} missing`);
     }
   }
   assert.ok(boxes > 1000, `map buttons on county, city and ZIP pages (${boxes})`);
@@ -205,4 +210,29 @@ test('home tile map: every tile has its numbers and a tooltip target, ranks are 
   }
   assert.equal(tiles.filter((t) => t[3] === '1').length, 1, 'one #1 for stores');
   assert.equal((box[1].match(/ class="t[rx] one"/g) || []).length >= 1, true, '#1 highlighted');
+});
+
+test('data site: pages read their own data set, nothing of it left in dist/', { skip: !has && 'no dist/' }, () => {
+  const want = info.split ? `${info.base}${info.ver}/` : '/';
+  for (const f of html) assert.ok(read(f).includes(`<html lang="en" data-files="${want}">`), `${rel(f)} data-files`);
+  if (!info.split) return;
+  assert.match(info.tag, /^files-\d{8}-[0-9a-f]{8}$/);
+  assert.match(info.ver, /^d[0-9a-f]{10}$/);
+  for (const d of ['data', 'nf', 'og']) assert.ok(!fs.existsSync(path.join(DIST, d)), `dist/${d} must be on the data site`);
+  for (const d of ['data/places.json', 'data/counties.json', 'nf/ga.json']) assert.ok(fs.existsSync(path.join(FILES_DIR, info.ver, d)), d);
+  assert.ok(fs.existsSync(path.join(FILES_DIR, 'og', 'home.png')));
+  // Every county file a page points at (lists, maps, chain-near panels) is in this set.
+  const refs = new Set();
+  for (const f of html) for (const m of read(f).matchAll(/data-json="(\/data\/[^"]+)"/g)) refs.add(m[1]);
+  assert.ok(refs.size > 100);
+  for (const j of refs) assert.ok(fs.existsSync(builtFile(j, info)), `${j} missing from the set`);
+  const sw = read(path.join(DIST, 'sw.js'));
+  assert.ok(sw.includes(`const DATA_ORIGIN = '${new URL(info.base).origin}'`), 'sw.js caches data from the data site');
+  // Scripts that fetch data map site paths through data-files; none fetches /data/ or /nf/ as a bare path.
+  for (const f of ['assets/js/site.js', 'assets/js/chainnear.js', 'assets/js/notfound.js']) {
+    const s = read(path.join(DIST, f));
+    assert.ok(s.includes('dataset.files'), `${f} reads data-files`);
+    assert.ok(!/fetch\(\s*['`]\/(data|nf)\//.test(s), `${f} fetches a bare data path`);
+  }
+  assert.ok(read(path.join(DIST, 'embed/index.html')).includes("dataset.files"), 'embed box reads data-files');
 });

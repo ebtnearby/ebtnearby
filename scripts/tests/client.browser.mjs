@@ -24,7 +24,8 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true });
 let n = 0; const fails = [];
 const ok = (c, m) => { n++; if (!c) { fails.push(m); console.log(`not ok ${n} - ${m}`); } else console.log(`ok ${n} - ${m}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const json = (rel) => JSON.parse(fs.readFileSync(path.join(DIST, rel), 'utf8'));
+const { builtFile } = await import('../lib/files.mjs');
+const json = (rel) => JSON.parse(fs.readFileSync(builtFile(rel), 'utf8')); // data may be on the data site's folder (dist-files/)
 
 async function ctx({ width = 1440, height = 900, dark = false, init = {}, consent = 'granted' } = {}) {
   const c = await browser.newContext({ timezoneId: 'America/New_York', viewport: { width, height }, userAgent: UA, colorScheme: dark ? 'dark' : 'light',

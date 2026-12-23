@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { ROOT, SITE } from '../lib/config.mjs';
+import { builtFile } from '../lib/files.mjs';
 import { altsHtml, changeOpts, countyExtras, newBadge, nearby as N, setRecent } from '../lib/recent.mjs';
 import { layout, storeItem } from '../lib/html.mjs';
 import { textSizeControl, textSizeHead } from '../lib/textsize.mjs';
@@ -120,7 +121,7 @@ test('built site: head script and control on every page type, JSON extras well f
     assert.ok(h.includes('class="tsize"'), `${p}: header control`);
     assert.ok(h.includes(SITE.disclaimer));
   }
-  const dataDir = path.join(DIST, 'data');
+  const dataDir = builtFile('/data/');
   for (const st of fs.readdirSync(dataDir).filter((d) => /^[a-z]{2}$/.test(d))) {
     for (const f of fs.readdirSync(path.join(dataDir, st))) {
       const d = JSON.parse(fs.readFileSync(path.join(dataDir, st, f), 'utf8'));
@@ -136,7 +137,7 @@ test('built site: head script and control on every page type, JSON extras well f
   const stopped = path.join(DIST, 'stopped-accepting-snap/index.html');
   const h = fs.readFileSync(stopped, 'utf8');
   for (const m of h.matchAll(/<li data-id="(\d+)" data-t="\w+" data-json="([^"]+)">/g)) {
-    const d = JSON.parse(fs.readFileSync(path.join(DIST, m[2]), 'utf8'));
+    const d = JSON.parse(fs.readFileSync(builtFile(m[2]), 'utf8'));
     const row = d.r.find((r) => r[0] === Number(m[1]));
     assert.ok(row, `alternative ${m[1]} is not in ${m[2]}`);
     assert.notEqual(row[d.f.indexOf('p')], 1, 'a home farm is never an alternative');

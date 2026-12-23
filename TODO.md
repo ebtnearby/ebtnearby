@@ -15,6 +15,34 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - `share-embed` (2026-12-22): share cards per page and the `/embed.js` partner widget, on top of `integrate`.
   Waiting for review.
 
+- `data-split` (2026-12-23, from `merge2` at 7878c0d): JSON, 404 indexes and share cards move to the data site
+  data.ebtnearby.com (repo `ebtnearby/ebtnearby-files`), like DOTDecoded. ebtnearby.com 842 MB -> 647 MB; data site
+  about 266 MB with 3 data sets. Waiting for review and the owner steps below. See CLAUDE.md "Data site".
+
+## Data site (owner steps, before the first deploy of `data-split`)
+- [x] Cloudflare DNS record `data` (2026-12-23, owner): proxied, answers 404 until the data site is deployed.
+      **Confirm its target is `ebtnearby.github.io`** (CNAME, proxied, like the apex); the proxy hides it from outside.
+- [ ] Create the public repo **`ebtnearby/ebtnearby-files`** and copy into it the files of `data-site/` here
+      (README.md, `.github/workflows/deploy.yml`, CNAME, `.nojekyll`, `robots.txt`, `.gitignore`); commit, push.
+- [ ] In ebtnearby-files: Settings > Pages > Source **GitHub Actions**; Custom domain **`data.ebtnearby.com`**
+      (Save; GitHub checks the DNS); tick **Enforce HTTPS** once the certificate is issued. Settings > Actions >
+      General: allow actions (default). The environment `github-pages` is created by the first deploy.
+- [ ] Token **`DATA_DISPATCH_TOKEN`**: GitHub, profile picture > Settings > Developer settings > Personal access
+      tokens > Fine-grained tokens > Generate: name "ebtnearby files deploy", resource owner **ebtnearby**,
+      expiry a year out, repository access **Only select repositories: ebtnearby-files**, permissions
+      **Contents: Read and write** (Metadata read-only is added by itself). Then, in your own terminal (never in a
+      chat): `gh secret set DATA_DISPATCH_TOKEN -R ebtnearby/ebtnearby` and paste it there.
+      Check: `gh secret list -R ebtnearby/ebtnearby` shows the name.
+- [ ] After `data-split` is merged to `main`: run "Update when USDA data changes" by hand. It publishes a
+      `files-*` release, deploys the data site, waits for `https://data.ebtnearby.com/release.txt`, then deploys
+      the pages. Check: `curl -sI https://data.ebtnearby.com/og/home.png` answers 200 with
+      `access-control-allow-origin: *`; a county page's store pop-up and "Stores near me" work; the Facebook
+      Sharing Debugger shows a card for a county page.
+- [ ] Optional: Cloudflare Cache Rule for `data.ebtnearby.com/d*` (Edge TTL 1 month, Browser TTL 1 day); never
+      for `/release.txt`. Security headers Transform Rule: leave `data.ebtnearby.com` out of `X-Frame-Options`
+      changes (nothing is framed there) and never strip `Access-Control-Allow-Origin`.
+- Rollback at any time: repo variable `DATA_BASE` = `/`, then run the update workflow by hand (one site, as before).
+
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
 - [x] Hosting: GitHub Pages from the update Action (owner 2026-12-22), custom domain ebtnearby.com set, DNS CNAMEs

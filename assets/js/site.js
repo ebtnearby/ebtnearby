@@ -35,9 +35,13 @@
 
   // ------------------------------------------------------------ data
   const cache = new Map();
+  // Store data and the 404 indexes live on the data site (data.ebtnearby.com), in the set this page was built with:
+  // <html data-files>. Pages and JSON keep site paths (/data/...); only the fetch maps them.
+  const FILES = document.documentElement.dataset.files || '/';
+  const dataUrl = (u) => (/^\/(data|nf)\//.test(u) ? FILES + u.slice(1) : u);
   function getJSON(url) {
     if (!cache.has(url)) {
-      cache.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      cache.set(url, fetch(dataUrl(url)).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
         .catch((e) => { cache.delete(url); throw e; }));
     }
     return cache.get(url);
@@ -912,7 +916,7 @@
     const li = a.closest('li[data-id]'), holder = li && li.closest('[data-json]');
     if (a.dataset.ll || !holder) return Promise.resolve();
     if (!asked.has(a)) {
-      asked.set(a, fetch(holder.dataset.json).then((r) => r.json()).then((d) => {
+      asked.set(a, fetch((document.documentElement.dataset.files || '/') + holder.dataset.json.slice(1)).then((r) => r.json()).then((d) => {
         const at = (k) => d.f.indexOf(k), row = d.r.find((x) => x[at('id')] === Number(li.dataset.id));
         if (row && row[at('lat')] != null && !row[at('p')]) a.dataset.ll = `${row[at('lat')]},${row[at('lon')]}`;
       }).catch(() => {}));

@@ -22,7 +22,8 @@ if (box && raw && 'geolocation' in navigator) {
   };
   const saved = () => { try { const v = JSON.parse(sessionStorage.getItem(LOC)); return v && v.lat != null ? v : null; } catch { return null; } };
   const files = new Map();
-  const getJSON = (u) => files.get(u) || files.set(u, fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })).get(u);
+  const FILES = document.documentElement.dataset.files || '/'; // the data site, see site.js dataUrl
+  const getJSON = (u) => files.get(u) || files.set(u, fetch(FILES + u.slice(1)).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })).get(u);
 
   async function show(me, cached) {
     msg.textContent = 'Finding the closest ones…';

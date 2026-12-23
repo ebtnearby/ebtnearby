@@ -38,11 +38,13 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
   hand of "Update when USDA data changes" ships code changes. Both only with the owner's go.
 
 ## Before you push (one checklist)
-1. `GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs --offline --states all` (needs `.cache/raw/`, see Local). The
+1. `DATA_BASE=http://localhost:8766/ GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs --offline --states all` (needs
+   `.cache/raw/`, see Local; the local `DATA_BASE` makes the pages read the data set from `dist-files/` through
+   `serve.mjs`, see "Data site"; never commit it). Read its `data site ...` line too. The
    build runs `safety.mjs` and `checkBar()` on every page and fails on a broken rule. Read its `plan:`, `cut:`,
    `pages by kind:` and `built ... pages, ... files` lines; report changes to them.
 2. `node scripts/test.mjs`: every test passes (TESTCOUNT on 2026-12-22).
-3. Build once more **with GA4 off** (`node scripts/build.mjs --offline --states all`, no `GA4_ID`) and run
+3. Build once more **with GA4 off** (`DATA_BASE=http://localhost:8766/ node scripts/build.mjs --offline --states all`, no `GA4_ID`) and run
    `node scripts/test.mjs` again: no page may load `ga.js` or talk to Google, and everything else must still work.
 4. Browser checks (Playwright is not in the repo; a scratch `playwright-core` with the installed Chrome works):
    `PLAYWRIGHT=<path>/playwright-core node scripts/tests/map.browser.mjs` and
@@ -51,7 +53,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    `node scripts/tests/embed.browser.mjs` (partner widget) (same variable; need the GA4-on build), and for the home
    tile map `node scripts/tests/statemap.browser.mjs [screenshot dir]`. They answer tiles and GA hits locally. With a
    playwright-core outside a project, point `PLAYWRIGHT` at its `index.mjs`. In any other browser check, route
-   `google-analytics.com` and `tile.openstreetmap.org` yourself.
+   `google-analytics.com` and `tile.openstreetmap.org` yourself. Each check starts `serve.mjs`, which also serves
+   `dist-files/` on 8766 with CORS, so the data really comes from another origin (as in production); keep 8766 free.
 5. Look at the pages you touched at **375 px and 1440 px, light and dark** (`node scripts/serve.mjs <port>`):
    no sideways scroll, nothing under the tab bar (phones) or the sticky search bar (computers), banner not over
    the search.
@@ -64,6 +67,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    `mapapp.js`, `statemap.js` (home, after load) and `chainnear.js` (chain-in-state pages).
    Share-card tags add about 0.12 KB gz to every page's HTML (2026-12-22); the card PNGs load only when shared.
 7. No dashes: `grep -rlE '—|–|&mdash;|&ndash;' dist --include=*.html` prints nothing.
+7b. Sizes: `dist/` (pages, under 950 MB) and the data site (cards + 3 sets, the build's `data site` line, under
+   950 MB). Report changes.
 8. Update this file and TODO.md in the same commit.
 
 ## Owner decisions (with dates; do not reopen)
@@ -112,15 +117,17 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
   card/PIN fields, logins or email sign-ups, AI answers about eligibility, payday/cash-advance/gambling ads.
 - **Out of scope:** "Can I buy ___ with EBT?" pages, a Spanish version, and anything whose details change often:
   EBT deposit schedules, online SNAP retailers, SUN Bucks / Summer EBT. Do not add them.
-- Never commit data or generated pages (`dist/`, `.cache/`). Never put a token in code; GitHub secrets only.
+- Never commit data or generated pages (`dist/`, `dist-files/`, `.cache/`). Never put a token in code; GitHub secrets only.
 
 ## Stack and why
 - **Node.js build, no Python** (owner: "no python pure static"; same as DOTDecoded). Node 22+, `.mjs`, built-in
   `fetch`, `fs`, `crypto`, `zlib` only. Nothing runs on the site except static files.
 - **GitHub Pages, deployed by the update Action** (owner: "the weekly has to be done on github"). Pages source
   "GitHub Actions" (`upload-pages-artifact` + `deploy-pages`), custom domain ebtnearby.com, DNS on Cloudflare
-  (proxied CNAME to `ebtnearby.github.io`). Limit 1 GB per site: the workflow stops at 950 MB (2026-12-22: 552 MB).
-  No token or secret needed to deploy.
+  (proxied CNAME to `ebtnearby.github.io`). Limit 1 GB per site: the workflow stops at 950 MB.
+- **Two Pages sites** (since 2026-12-23, like DOTDecoded): pages and assets on ebtnearby.com (647 MB), store JSON,
+  404 indexes and share cards on **data.ebtnearby.com** (repo `ebtnearby/ebtnearby-files`, about 266 MB with 3
+  data sets). The update Action needs the `DATA_DISPATCH_TOKEN` secret to deploy the data site. See "Data site".
 - **Change-driven updates**: `update.yml` checks every 6 hours (cron `17 */6 * * *`) with one call; when the
   layer's edit date moved, one statistics call fingerprints every state and only the changed states are pulled;
   nothing deploys when nothing changed; every state is pulled every 28 days. See "Update pipeline".
@@ -152,8 +159,10 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/notfound.mjs` | The smart 404 page and its indexes (`/nf/`), made from the final page list |
 | `scripts/lib/analytics.mjs` | Build side of analytics: `withKinds` (page_type per page function), `pageContext`, `gaHead`, `cookieLink`, the embed's `embedSender` |
 | `scripts/lib/safety.mjs` | Hard-rule checks on every page, including `checkAnalytics` and the map rule |
+| `scripts/lib/files.mjs` | The data site: `DATA_BASE` (the one setting), `dist-files/` layout, set hash, `builtFile()` for tests (see "Data site") |
+| `data-site/` | The files of the repo `ebtnearby/ebtnearby-files` (README, `deploy.yml`, CNAME, robots.txt): copy them there; not used by this site's build |
 | `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
-| `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>` |
+| `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>`; also serves `dist-files/` with CORS on the port of a localhost `DATA_BASE` |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
 | `scripts/tests/pages.test.mjs` | Chain-in-state, RMP and incentive pages: thresholds, duplicates, slug collisions, 404 guesses, safety; built-site checks |
 | `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `statemap.browser.mjs`, `mapapp.browser.mjs`, `client.browser.mjs`, `incentive.browser.mjs`, `embed.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
@@ -259,7 +268,8 @@ the next real change, since nothing is saved without a deploy); one state change
 | `/<state>/feed.xml` | RSS: new and closed stores |
 | `/does-<chain>-take-ebt/`, `/chains/` | Chain pages (106 chains with 50+ locations) |
 | `/ebt-card-safety/`, `/partners/`, `/about/`, `/my-stores/` (noindex), `/404.html`, `/embed/` (noindex) | |
-| `/og/<page path>.png` (`/og/home.png`, `/og/georgia/fulton-county.png`) | Share card of each page (not pages; not in the sitemap) |
+| `https://data.ebtnearby.com/og/<page path>.png` (`og/home.png`, `og/georgia/fulton-county.png`) | Share card of each page, on the data site (not pages; not in the sitemap) |
+| `https://data.ebtnearby.com/<set>/data/...`, `/<set>/nf/...` | Store JSON and 404 indexes, on the data site; pages and JSON still name them `/data/...`, `/nf/...` |
 | `/embed.js` | Partner widget script |
 - City slugs never take a reserved slug (type slugs, `snap-incentives`, ...) or a county slug: they get `-city`.
 - Chain-in-state slugs (`chainStateSlug`) never take a reserved, county or town slug of that state (towns without a
@@ -269,8 +279,8 @@ the next real change, since nothing is saved without a deploy); one state change
 - **File budget:** `FILE_LIMIT = 19000` planned; the build raises the city minimum above `CITY_PAGE_MIN` if needed
   and fails over 20,000 on disk (a leftover of the Cloudflare plan; GitHub Pages has no file cap, size is what
   counts). 2026-12-22 (integrated build): 7,889 pages, 11,281 files, 552 MB; with `more-pages`: 8,718 pages, 12,111 files, 661 MB.
-  Share cards (`dist/og/`, one per page, about 140 MB at 7,889 pages, about 18 KB each) are counted apart, by the build and by
-  `site.test.mjs`: they must never make the planner cut city pages.
+  Share cards (one per page, about 157 MB at 8,718 pages, about 18 KB each) live on the data site (`dist-files/og/`);
+  with `DATA_BASE=/` they are in `dist/og/` and counted apart: they must never make the planner cut city pages.
 - Lists are ordered **real groceries first**: Supermarket, Grocery, Super store, Farmers market, Specialty,
   Restaurant Meals Program, Convenience, Other; then by name.
 - Nearby: counties near a county, towns near a county/city/ZIP, ZIP codes near a ZIP (centroids of stores).
@@ -394,7 +404,8 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   4 badges + chip: +0.18). Tests: `incentive.test.mjs`, `incentive.browser.mjs`.
 - **PWA / Get app** (sidebar card on desktop, tab bar and menu sheet on phones): `manifest.webmanifest`, icons in
   `assets/icons/`, `sw.js` at the root (built from `assets/sw.js` with the asset version): pages network-first
-  with cached fallback, `/data/` cached (max 40 files), assets cache first, map tiles never. Chrome/Android:
+  with cached fallback, store data cached (max 40 files; same-site `/data/` or the data site's `/<set>/data/`,
+  `DATA_ORIGIN` stamped by the build; CORS responses, so the copies are readable), assets cache first, map tiles never. Chrome/Android:
   `beforeinstallprompt`. iPhone: a sheet with the Add to Home Screen steps. Hidden when already installed.
 - **Map app for directions:** the chooser and the saved choice (`ebtn-maps`): the last block of site.js and `mapapp.js`; see
   "Directions: choose a map app".
@@ -743,7 +754,8 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `county` (`<st>/<county-slug>` when given), `results` (-1 when the list failed), `zip_given`, `parent_host`, `via` (`script` through embed.js, `iframe` pasted by hand); click: `link` (`see_all`, `logo`), `parent_host`, `via` |
 
 ## Share cards (Open Graph / Twitter, since 2026-12-22, owner approved; look from the owner's design "Share card · county (1200x630)")
-- **What:** every page (not `/embed/`) has its own 1200x630 PNG at `/og/<path>.png` and in its head `og:image`
+- **What:** every page (not `/embed/`) has its own 1200x630 PNG at `/og/<path>.png` (on the data site since
+  2026-12-23: `https://data.ebtnearby.com/og/<path>.png`, see "Data site") and in its head `og:image`
   (with `?v=<hash of the card>`, so Facebook, X, iMessage refetch a card whose words changed), `og:image:type`,
   `og:image:width` 1200, `og:image:height` 630, `og:image:alt` (the card's words, the date, the disclaimer),
   `og:site_name`, `twitter:card` `summary_large_image`, `twitter:image:alt`. Written by `layout()` from `p.share`.
@@ -783,7 +795,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
   950 MB. More pages (chain-in-state pages and the like) each add about 18 KB.
 - **Changing the look:** edit `og-assets.mjs` (bases, sizes, font) and `OG_*` in og.mjs, run
   `PLAYWRIGHT=<path>/playwright-core node scripts/og-assets.mjs`, commit `scripts/og/`, rebuild and look at a few
-  cards (`dist/og/georgia/fulton-county.png`, `dist/og/home.png`, a chain, a ZIP area).
+  cards (`dist-files/og/georgia/fulton-county.png`, `dist-files/og/home.png`, a chain, a ZIP area).
 - **Checks:** `og.test.mjs`: PNG round trip, card wording, a card is 1200x630 and under 100 KB with long names,
   map pins (6 biggest, home farms out); with `dist/`: every page has the tags, its card exists, is 1200x630 and
   under 100 KB.
@@ -807,12 +819,67 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
   filters the list by store or town. Bad or missing ZIP: "Type a 5-digit ZIP code above". Unknown ZIP: "No stores
   in USDA's SNAP list". Several widgets on one page each get their own frame (`window.__ebtnEmbed` keeps one
   message listener).
+- **Data:** the box (`/embed/` on ebtnearby.com) reads the store JSON from the data site through its own
+  `data-files`, like every page; embed.js itself fetches nothing.
 - **Privacy:** embed.js sets no cookie, uses no storage and sends nothing; the box keeps its cookie-free count
   (see "Analytics and consent"), not for our own preview. Size: 1.5 KB gz (budget 3 KB, tested).
 - **Checks:** `og.test.mjs` (size, no storage or sending, message origin and source checks), `analytics.test.mjs`
   (the box page), `embed.browser.mjs` (three widgets on a fake partner page on another origin: ZIP, bad ZIP then
   typed, county + type + limit + dark; frame fits its content; Powered by link; no cookies; no errors; the
   partners page copy button and preview).
+
+## Data site (since 2026-12-23, owner: "can we do like dotdecoded separate data from the site?")
+**Why:** the build was 845 MB (GitHub Pages: 1 GB per site, the workflow stops at 950 MB), and only the HTML pages
+must be on ebtnearby.com (store lists are plain HTML for Google). Measured 2026-12-23 (8,718 pages, all 53 places):
+before, one site of 844 MB (pages 644 MB, `og/` 165 MB, `data/` 32 MB, `nf/` 2 MB, assets and the rest about 1 MB);
+after, **ebtnearby.com 647 MB** (8,798 files) and **data.ebtnearby.com about 266 MB** (cards 165 MB + 3 data sets
+of 34 MB). The per-state `feed.xml` files (one each, small) stay with the pages.
+- **Where:** repo **`ebtnearby/ebtnearby-files`** (public, holds no data, only what `data-site/` here holds: README,
+  `.github/workflows/deploy.yml`, CNAME, `.nojekyll`, `robots.txt`), GitHub Pages source "GitHub Actions", custom
+  domain `data.ebtnearby.com`, Cloudflare CNAME `data` -> `ebtnearby.github.io` (proxied). Chosen over Pages on
+  `ebtnearby/ebtnearby-data` (2026-12-23): that repo publishes slow context data as release assets with its own
+  workflow; one Pages site per job keeps the two workflows and their tokens apart (the dispatch token can touch only
+  `ebtnearby-files`), and a broken data deploy never blocks the context data. Fallback address
+  `https://ebtnearby.github.io/ebtnearby-files/` works only while no custom domain is set there (GitHub redirects
+  it to the custom domain), so it is a rollback step, not an automatic fallback.
+- **Layout** (`scripts/lib/files.mjs`): the build writes `dist/` (pages, assets) and `dist-files/`:
+  `<set>/data/...` (county JSON, `places.json`, `counties.json`, `zip/`), `<set>/nf/...` (404 indexes), `og/...`
+  (cards), `files.json` (`tag`, `ver`, `base`, sizes). `<set>` (`ver`) is `d` + a hash of the set's files, so a
+  run that changes no data reuses it; the release tag is `files-<YYYYMMDD>-<hash of set + cards>`.
+- **One setting, `DATA_BASE`** (`files.mjs`): env `DATA_BASE`, else the committed `https://data.ebtnearby.com/`.
+  The build writes `<html data-files="<DATA_BASE><set>/">` on every page (and `/embed/`); pages, JSON indexes and
+  saved stores keep site paths (`/data/ga/fulton-county.json`), and every fetch maps them: site.js `dataUrl()` /
+  `getJSON()` (search, near me, pop-up, maps through `mapApi.getJSON`, near.js, directions points),
+  `chainnear.js`, `notfound.js`, the embed box. A new fetch of `/data/` or `/nf/` must go through `data-files`
+  (`site.test.mjs` fails on a bare `fetch('/data/...')`). Cards: `og:image` is `<DATA_BASE>og/<path>.png?v=<card
+  hash>` (`OG_BASE`), not versioned (the `?v=` already changes with the card). `sw.js` gets `DATA_ORIGIN` and caches
+  data-site JSON like `/data/` before. CORS: GitHub Pages sends `Access-Control-Allow-Origin: *` on every file and
+  Cloudflare passes it on; the browser checks run against a second local origin to prove it.
+- **Publish order** (`update.yml`): build, tests, size checks (pages under 950 MB; cards + 3 sets under 950 MB) ->
+  publish the release `files-*` on ebtnearby/ebtnearby (`data.tar.gz` = the `<set>/` folder, `og.tar`,
+  `files.json`; `--latest=false`; skipped when it exists) -> if `<DATA_BASE>release.txt` is not that tag, send
+  `ebtnearby-files` a `files-release` repository_dispatch (`DATA_DISPATCH_TOKEN`) and wait up to 30 min for
+  `release.txt` -> only then deploy the pages -> save state -> IndexNow -> prune `state-*` (8) and `files-*` (newest
+  5, never the served one). No token: the run fails at the data step with the manual commands and nothing goes live
+  (the old pages keep reading their old set, which stays on the data site). The data site's deploy takes `og.tar`
+  of the chosen release and `data.tar.gz` of it **and the 2 releases before it** (`KEEP_SETS` 3), writes
+  `release.txt` and `versions.txt`, and fails over 950 MB. So between the data deploy and the pages deploy the old
+  pages still find their set, and pages cached by browsers or the service worker keep working for two more updates.
+- **Local** (scratch builds only, never commit a local value): `DATA_BASE=http://localhost:8766/ node
+  scripts/build.mjs --offline --states all`, then `node scripts/serve.mjs 8765` serves `dist/` on 8765 and
+  `dist-files/` on 8766 with CORS. A build without `DATA_BASE` points at the live data site, whose sets will not
+  match a local build: `serve.mjs` says so. Tests find the files with `builtFile()` (reads `dist-files/files.json`).
+- **Rollback:** (1) data host broken (DNS, Cloudflare, custom domain): set the repo variable `DATA_BASE` to `/` and run
+  the update workflow by hand: the build puts `data/`, `nf/` and `og/` back in `dist/` (845 MB, under 950 MB; if a
+  later build is over, lower `OG_BUDGET_MB`), skips the data-site steps and deploys one site as before 2026-12-23.
+  Remove the variable to split again. (2) Only the custom domain broken: remove it in ebtnearby-files Settings >
+  Pages, set `DATA_BASE` to `https://ebtnearby.github.io/ebtnearby-files/`, run the update workflow. (3) A bad data
+  set: run the update workflow again from a good state (the pages and the set always go together; never point the
+  data site at an older release alone, since its 3 sets would no longer include the live pages' set).
+- **Cloudflare caching** (optional, owner): GitHub Pages sends `max-age=600`. A Cache Rule for
+  `data.ebtnearby.com/d*` (sets never change once published) with Edge TTL 1 month and Browser TTL 1 day is safe;
+  leave `/og/` (the `?v=` changes) and `/release.txt` (the workflow polls it, with a `?t=` buster) at the default.
+  `_headers` is ignored by GitHub Pages on both sites.
 
 ## Context data repository (owner 2026-12-22): `ebtnearby/ebtnearby-data`
 Slow-changing context data is pulled and rolled up to counties in the public repo **ebtnearby/ebtnearby-data**
@@ -833,9 +900,15 @@ the line is left out, the build never fails.
   Guam, Virgin Islands.
 
 ## Secrets and variables
-Secrets: none required. Optional: `INDEXNOW_KEY`, `CF_BEACON_TOKEN`, `CENSUS_API_KEY` (free; the Census API answers
+Secrets: `DATA_DISPATCH_TOKEN` (required since the data site, 2026-12-23): a fine-grained personal access token,
+resource owner `ebtnearby`, repository access only `ebtnearby-files`, permission Contents read and write (Metadata
+read-only is automatic); it sends the data site's repository_dispatch. The owner sets it in their own terminal with
+`gh secret set DATA_DISPATCH_TOKEN -R ebtnearby/ebtnearby` and pastes it there, never into a chat; if one is pasted
+into a chat anyway, set it with `printf '%s' ... | gh secret set ...`, never echo it into a file, log or commit, and
+suggest regenerating it. It expires: when it does, the update run fails at "Deploy the data site" with the manual
+commands; regenerate it (Settings > Developer settings > Fine-grained tokens) and set it again. Optional: `INDEXNOW_KEY`, `CF_BEACON_TOKEN`, `CENSUS_API_KEY` (free; the Census API answers
 `missing_key` without one and the SNAP household line is left out). The food access file needs no secret.
-Variables: `EBT_STATES` (`all`, set), `GA4_ID` (set to `G-FTBNMV7NS1`; turns on `ga.js`, the banner, Cookie
+Variables: `DATA_BASE` (unset in production; `/` is the rollback, see "Data site"), `EBT_STATES` (`all`, set), `GA4_ID` (set to `G-FTBNMV7NS1`; turns on `ga.js`, the banner, Cookie
 settings and the Report button).
 
 ## Local
@@ -845,7 +918,8 @@ settings and the Report button).
     node scripts/build.mjs --offline --states all # rebuild from .cache/raw, no calls (under a minute)
     GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs --offline --states all   # the same with GA4 on (as in production)
     node scripts/build.mjs --resume               # reuse states pulled in the last 24 h
-    node scripts/serve.mjs 8765                   # http://localhost:8765/ (default port 8080)
+    DATA_BASE=http://localhost:8766/ node scripts/build.mjs --offline --states all   # scratch builds: data site on 8766
+    node scripts/serve.mjs 8765                   # http://localhost:8765/ (default port 8080), and dist-files/ on 8766
     node scripts/test.mjs
 Every run writes `.cache/state/` (and `.cache/raw/` for pulled states) of the checkout it runs in; in a worktree
 see "Way of working". To simulate a first run, delete that `.cache/state/`. Before trusting a local port, check
@@ -883,6 +957,14 @@ schema and FAQ; every page the search form and the `#sbar` shell).
   and gradients tile into visible blocks.
 - `site.test.mjs` reads every `/data/**/*.json` store file; new index files (`places.json`, `counties.json`,
   `zip/`) must be excluded there (`/nf/` is outside `/data/` on purpose).
+- **Data site:** `/data/`, `/nf/` and `/og/` are not in `dist/` (unless `DATA_BASE=/`): a test or check that reads
+  them uses `builtFile()` from `files.mjs`, and a new browser fetch goes through `<html data-files>`. A new
+  large non-page folder belongs there too (add its prefix to `onDataSite`).
+- **Data site order:** never deploy pages whose set the data site does not serve (`release.txt`), and never point the
+  data site at an old release by itself. "Newest release" means newest `publishedAt`, never `createdAt` (same pitfall
+  as DOTDecoded).
+- **CORS:** the pages fetch the data site across origins. GitHub Pages sends `Access-Control-Allow-Origin: *`; any
+  other host for the data must do the same, or every search, pop-up and map breaks (the HTML lists still work).
 - `safety.mjs` allows exactly one input (`#q`). A new input anywhere fails the build: that is on purpose.
 - Built-site tests call `checkPage` with the GA4 id read from the page itself, so they pass on a GA4-on and a
   GA4-off build; a new test that calls `checkPage` on `dist/` pages must do the same.

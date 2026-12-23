@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import zlib from 'node:zlib';
 import { DIST, ROOT, SITE } from '../lib/config.mjs';
+import { OG_BASE, builtFile, filesInfo } from '../lib/files.mjs';
 import { decodePNG, encodePNG, pngSize } from '../lib/png.mjs';
 import { cardText, drawCard, mapPins, ogCard } from '../lib/og.mjs';
 
@@ -46,7 +47,7 @@ test('map pins: biggest towns with a map point, at most 6; home farms (no point)
   assert.equal(p.length, 6);
   assert.equal(p[0].label, 'Town 0'); assert.equal(p[0].n, 2);
   assert.ok(!p.some((x) => x.label === 'Farm Town'));
-  assert.ok(ogCard({ path: '/georgia/', hero: { h1: '11 stores take EBT in Georgia' } }, { pins: mapPins([st], []) }).url.startsWith(`${SITE.origin}/og/georgia.png?v=`));
+  assert.ok(ogCard({ path: '/georgia/', hero: { h1: '11 stores take EBT in Georgia' } }, { pins: mapPins([st], []) }).url.startsWith(`${OG_BASE}og/georgia.png?v=`));
 });
 
 test('map pins on a chain-in-state page: that chain\'s towns in that state only; type names keep a program\'s capitals', async () => {
@@ -78,6 +79,7 @@ test('every page has share tags and its card exists (1200x630 PNG, under 100 KB)
   const html = [];
   (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.html') && html.push(path.join(d, e.name)); })(DIST);
   const checked = new Set();
+  const fi = filesInfo(), ogBase = fi.split ? fi.base : `${SITE.origin}/`; // where this build put the cards
   let n = 0;
   for (const f of html) {
     if (f === path.join(DIST, 'embed', 'index.html')) continue; // the partner box inside other sites
@@ -88,14 +90,15 @@ test('every page has share tags and its card exists (1200x630 PNG, under 100 KB)
       assert.ok(s.includes(t), `${where}: ${t}`);
     assert.match(s, /<meta property="og:image:alt" content="[^"]{20,}">/, `${where}: og:image:alt`);
     const u = new URL(img[1].replace(/&amp;/g, '&'));
-    assert.equal(u.origin, SITE.origin, `${where}: card on our own site`);
-    if (checked.has(u.pathname)) continue;
-    checked.add(u.pathname);
-    const png = path.join(DIST, u.pathname);
-    assert.ok(fs.existsSync(png), `${where}: ${u.pathname} missing`);
+    assert.equal(u.href.split('?')[0].startsWith(`${ogBase}og/`), true, `${where}: card on the data site (${ogBase})`);
+    const cardPath = u.href.split('?')[0].slice(ogBase.length - 1);
+    if (checked.has(cardPath)) continue;
+    checked.add(cardPath);
+    const png = builtFile(cardPath);
+    assert.ok(fs.existsSync(png), `${where}: ${cardPath} missing`);
     const b = fs.readFileSync(png);
-    assert.deepEqual(pngSize(b), { width: 1200, height: 630 }, u.pathname);
-    assert.ok(b.length < 100 * 1024, `${u.pathname} ${b.length} bytes`);
+    assert.deepEqual(pngSize(b), { width: 1200, height: 630 }, cardPath);
+    assert.ok(b.length < 100 * 1024, `${cardPath} ${b.length} bytes`);
     n++;
   }
   assert.ok(n > 0);

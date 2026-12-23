@@ -265,7 +265,7 @@ function searchForm(home) {
  * the page first (honest lastmod), then fills in the date.
  */
 export function layout({ title, description, path, hero, main, aside = '', after = '', schema = [], noindex = false,
-  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '', appVersion = '', share = null }) {
+  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '', appVersion = '', share = null, files = '/' }) {
   if (!hero) ({ hero, main, after } = liftHero(main, after));
   const canonical = SITE.origin + path;
   const ld = schema.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('');
@@ -275,8 +275,9 @@ export function layout({ title, description, path, hero, main, aside = '', after
   const gtag = gaHead({ ga4, assetV, path, kind }); // light GA4 sender, no Google script (analytics.mjs)
   const tab = (href, ic, label, on) => `<a href="${href}"${on ? ' aria-current="page"' : ''}>${ic}<span>${label}</span></a>`;
   const sub = hero.sub ? `<p class="sub">${hero.subShort ? `<span class="lg">${hero.sub}</span><span class="sm">${hero.subShort}</span>` : hero.sub}</p>` : '';
+  // data-files: where this page's data set lives (lib/files.mjs); every fetch of /data/ or /nf/ goes through it.
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-files="${esc(files)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

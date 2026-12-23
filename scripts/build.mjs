@@ -42,6 +42,7 @@ import {
 } from './lib/snapshot.mjs';
 import { guardStates, windowMoved } from './lib/snapshot.mjs';
 import { countyExtras, setRecent } from './lib/recent.mjs';
+import { DATA_BASE, FILES_DIR, KEEP_SETS, SPLIT, onDataSite, treeHash } from './lib/files.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : d; };
@@ -233,12 +234,19 @@ for (const p of pages) {
 
 // ------------------------------------------------------------------ 6. write dist
 fs.rmSync(DIST, { recursive: true, force: true });
+fs.rmSync(FILES_DIR, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
-const write = (rel, body) => {
-  const f = path.join(DIST, rel);
+const writeIn = (dir) => (rel, body) => {
+  const f = path.join(dir, rel);
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f, body);
 };
+const write = writeIn(DIST);
+// Data site (lib/files.mjs, CLAUDE.md "Data site"): /data/ and /nf/ go to dist-files/<ver>/ (written to _new/ first,
+// renamed once their hash is known), /og/ to dist-files/og/. With DATA_BASE=/ everything stays in dist/ as before.
+const SET_NEW = path.join(FILES_DIR, '_new');
+const writeData = SPLIT ? writeIn(SET_NEW) : write;
+const writeAny = (rel, body) => (onDataSite(rel) ? writeData : write)(rel, body);
 
 // Assets, with a version stamp for cache busting.
 const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/js/ga.js', 'assets/favicon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
@@ -255,7 +263,7 @@ const APP_VERSION = `${TODAY.replaceAll('-', '.')}.${assetV.slice(0, 4)}`;
 const assetBody = (f) => (f === 'assets/js/map.js' ? fs.readFileSync(path.join(ROOT, f), 'utf8').replace('__MAP_CONFIG__', JSON.stringify(MAP)) : fs.readFileSync(path.join(ROOT, f)));
 for (const f of assetFiles) if (f !== 'assets/sw.js') write(f, assetBody(f));
 // PWA: service worker at the root (so it covers every page) and the web app manifest.
-write('sw.js', fs.readFileSync(path.join(ROOT, 'assets/sw.js'), 'utf8').replaceAll('__VERSION__', assetV));
+write('sw.js', fs.readFileSync(path.join(ROOT, 'assets/sw.js'), 'utf8').replaceAll('__VERSION__', assetV).replaceAll('__DATA_ORIGIN__', SPLIT ? new URL(DATA_BASE).origin : ''));
 write('manifest.webmanifest', JSON.stringify({
   name: 'EBTNearby: stores that take EBT', short_name: 'EBTNearby', description: `Find stores that accept SNAP EBT near you. ${SITE.disclaimer}`,
   start_url: '/?source=app', scope: '/', display: 'standalone', orientation: 'portrait',
@@ -271,25 +279,7 @@ write('manifest.webmanifest', JSON.stringify({
 const og = await writeCards(pages, {
   total: states.reduce((n, s) => n + s.stores.length, 0), pins: mapPins(states, chains),
   date: new Date(`${TODAY}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
-}, DIST);
-
-const oldPages = loadPages(STATE_DIR);
-const newPages = {};
-const changed = [];
-const beacon = process.env.CF_BEACON_TOKEN || '';
-const ga4 = process.env.GA4_ID || '';
-if (ga4 && !/^G-[A-Z0-9]{4,20}$/.test(ga4)) throw new Error('GA4_ID must look like G-XXXXXXX');
-for (const p of pages) {
-  const hash = crypto.createHash('sha1').update(`${p.title}\n${p.description}\n${JSON.stringify(p.hero || {})}\n${p.main}\n${p.aside || ''}\n${p.after || ''}`).digest('hex').slice(0, 16);
-  const html = layout({ ...p, assetV, beacon, ga4, appVersion: APP_VERSION }).replaceAll(PULLED, PULLED_TEXT).replaceAll('__ASSETV__', assetV);
-  checkPage(p.path, html, { ga4 });
-  write(p.path.endsWith('/') ? `${p.path}index.html` : p.path, html);
-  if (p.noindex) continue;
-  const prev = oldPages[p.path];
-  const lastmod = prev && prev.h === hash ? prev.lastmod : TODAY;
-  newPages[p.path] = { h: hash, lastmod };
-  if (lastmod === TODAY && !(prev && prev.lastmod === TODAY && prev.h === hash)) changed.push(SITE.origin + p.path);
-}
+}, SPLIT ? FILES_DIR : DIST);
 
 // Client JSON: one file per county (store details for the pop-up and ZIP search), a places index and ZIP shards.
 const FIELDS = ['id', 'n', 'a', 'ci', 'z', 'z4', 't', 'lat', 'lon', 'inc', 'g', 'p'];
@@ -299,7 +289,7 @@ const r3 = (x) => (x == null ? null : Math.round(x * 1000) / 1000);
 for (const st of states) {
   places.s.push([st.code, st.name, st.url, st.stores.length]);
   for (const c of st.counties) {
-    write(c.json.slice(1), JSON.stringify({ st: st.code, county: c.label, url: c.url, f: FIELDS, r: c.stores.map((s) => FIELDS.map((k) => s[k])), ...countyExtras(c, changes.get(st.code).removed) }));
+    writeData(c.json.slice(1), JSON.stringify({ st: st.code, county: c.label, url: c.url, f: FIELDS, r: c.stores.map((s) => FIELDS.map((k) => s[k])), ...countyExtras(c, changes.get(st.code).removed) }));
     places.c.push([c.label, st.code, c.url, c.stores.length, r3(c.lat), r3(c.lon), c.json]);
     const perZip = new Map();
     for (const s of c.stores) if (s.z) perZip.set(s.z, (perZip.get(s.z) || 0) + 1);
@@ -311,15 +301,42 @@ for (const st of states) {
   }
   for (const city of st.cities) places.t.push([city.name, st.code, city.url, city.stores.length]);
 }
-write('data/places.json', JSON.stringify(places));
+writeData('data/places.json', JSON.stringify(places));
 // Small county index for "near me" on every page: [lat, lon, json, label, state, url].
-write('data/counties.json', JSON.stringify(places.c.filter((c) => c[4] != null).map(([label, st, url, , lat, lon, json]) => [lat, lon, json, label, st, url])));
-for (const [shard, m] of zipIndex) write(`data/zip/${shard}.json`, JSON.stringify(m));
+writeData('data/counties.json', JSON.stringify(places.c.filter((c) => c[4] != null).map(([label, st, url, , lat, lon, json]) => [lat, lon, json, label, st, url])));
+for (const [shard, m] of zipIndex) writeData(`data/zip/${shard}.json`, JSON.stringify(m));
 
-log(writeNotFound(write, pages, states, ROOT, chains));
+log(writeNotFound(writeAny, pages, states, ROOT, chains));
+// The data set's version: a hash of its files, so pages built from it read exactly it (data-files on <html>).
+let ver = '';
+if (SPLIT) {
+  ver = `d${treeHash([path.join(SET_NEW, 'data'), path.join(SET_NEW, 'nf')])}`;
+  fs.renameSync(SET_NEW, path.join(FILES_DIR, ver));
+}
+const filesBase = SPLIT ? `${DATA_BASE}${ver}/` : '/';
+
+const oldPages = loadPages(STATE_DIR);
+const newPages = {};
+const changed = [];
+const beacon = process.env.CF_BEACON_TOKEN || '';
+const ga4 = process.env.GA4_ID || '';
+if (ga4 && !/^G-[A-Z0-9]{4,20}$/.test(ga4)) throw new Error('GA4_ID must look like G-XXXXXXX');
+for (const p of pages) {
+  const hash = crypto.createHash('sha1').update(`${p.title}\n${p.description}\n${JSON.stringify(p.hero || {})}\n${p.main}\n${p.aside || ''}\n${p.after || ''}`).digest('hex').slice(0, 16);
+  const html = layout({ ...p, assetV, beacon, ga4, appVersion: APP_VERSION, files: filesBase }).replaceAll(PULLED, PULLED_TEXT).replaceAll('__ASSETV__', assetV);
+  checkPage(p.path, html, { ga4 });
+  write(p.path.endsWith('/') ? `${p.path}index.html` : p.path, html);
+  if (p.noindex) continue;
+  const prev = oldPages[p.path];
+  const lastmod = prev && prev.h === hash ? prev.lastmod : TODAY;
+  newPages[p.path] = { h: hash, lastmod };
+  if (lastmod === TODAY && !(prev && prev.lastmod === TODAY && prev.h === hash)) changed.push(SITE.origin + p.path);
+}
+
+
 
 // Embed box for partner sites (noindex, may be framed): /embed/?zip=30303
-{ const html = embedPage(assetV, ga4); checkPage('/embed/', html, { ga4, embed: true }); write('embed/index.html', html); }
+{ const html = embedPage(assetV, ga4, filesBase); checkPage('/embed/', html, { ga4, embed: true }); write('embed/index.html', html); }
 // The partner widget: <script src="https://ebtnearby.com/embed.js" data-zip="30303" async> inserts that box in an
 // iframe sized to its content, with a "Powered by EBTNearby" link (assets/js/embed.js; not versioned, partners
 // link the bare address).
@@ -347,7 +364,6 @@ write('_headers', [
   '/*', '  X-Content-Type-Options: nosniff', '  Referrer-Policy: strict-origin-when-cross-origin',
   '  Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()', '  X-Frame-Options: DENY',
   '/assets/*', '  Cache-Control: public, max-age=31536000, immutable',
-  '/data/*', '  Cache-Control: public, max-age=3600',
   '/sw.js', '  Cache-Control: no-cache',
   '/embed/*', '  ! X-Frame-Options', '  Content-Security-Policy: frame-ancestors *',
   '/manifest.webmanifest', '  Content-Type: application/manifest+json',
@@ -367,6 +383,18 @@ let fileCount = 0;
 (function count(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? (d === DIST && e.name === 'og' ? 0 : count(path.join(d, e.name))) : fileCount++; })(DIST);
 if (fileCount > 20000) throw new Error(`dist has ${fileCount} files: over Cloudflare Pages' 20,000 limit`);
 
+// What the workflow publishes to the data site (lib/files.mjs): tag = build day + hash of this data set and the
+// cards, so a run that changed nothing there reuses the release the data site already serves.
+let filesLine = 'data site: off (DATA_BASE=/), /data/, /nf/ and /og/ are in dist/';
+if (SPLIT) {
+  const mb = (d) => { let n = 0; (function walk(x) { for (const e of fs.readdirSync(x, { withFileTypes: true })) e.isDirectory() ? walk(path.join(x, e.name)) : (n += fs.statSync(path.join(x, e.name)).size); })(d); return n / 1e6; };
+  const setMB = mb(path.join(FILES_DIR, ver)), ogMB = mb(path.join(FILES_DIR, 'og'));
+  const tag = `files-${TODAY.replaceAll('-', '')}-${treeHash([path.join(FILES_DIR, ver), path.join(FILES_DIR, 'og')], 8)}`;
+  fs.writeFileSync(path.join(FILES_DIR, 'files.json'), JSON.stringify({ tag, ver, base: DATA_BASE, set: setMB, og: ogMB, keep: KEEP_SETS }));
+  filesLine = `data site ${DATA_BASE}: ${tag}, set ${ver} ${setMB.toFixed(1)} MB (data + nf), cards ${ogMB.toFixed(1)} MB; `
+    + `about ${(ogMB + KEEP_SETS * setMB).toFixed(0)} MB served with ${KEEP_SETS} sets`;
+}
+
 // ------------------------------------------------------------------ 7. save state for the next run
 for (const code of CODES) saveSnapshot(STATE_DIR, code, cleaned.get(code).map(({ countySlug, ...s }) => s));
 saveMeta(STATE_DIR, { pulledAt: TODAY, builtAt: TODAY, fullAt: pulled.length === CODES.length ? TODAY : meta.fullAt || null, sourceEdit, counts: { ...(meta.counts || {}), ...counts }, fingerprints, pulled, cityMin });
@@ -380,6 +408,7 @@ for (const p of pages) { const k = p.bar?.kind || 'other'; kinds[k] = (kinds[k] 
 log(`pages by kind: ${JSON.stringify(kinds)}`);
 log(`place notes: ${ns.paragraphs} distinct paragraphs, ${ns.shapes} shapes over ${ns.pages} pages`);
 log(`indexable: ${pages.filter((p) => !p.noindex).length} pages in the sitemap, ${pages.filter((p) => p.noindex).length} noindex`);
-log(`share cards (dist/og/, not in the file count): ${og.cards} drawn, ${og.maps} with a map (${og.mb.toFixed(1)} MB, ${og.seconds.toFixed(1)} s on ${og.threads} threads), ${og.shared} share their state's card`);
+log(filesLine);
+log(`share cards (${SPLIT ? 'dist-files/og/' : 'dist/og/, not in the file count'}): ${og.cards} drawn, ${og.maps} with a map (${og.mb.toFixed(1)} MB, ${og.seconds.toFixed(1)} s on ${og.threads} threads), ${og.shared} share their state's card`);
 log(`built ${pages.length} pages, ${fileCount} files in dist/; ${changed.length} new or changed URLs; `
   + `${added.length} stores added, ${removed.length} removed since the last run`);

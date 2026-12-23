@@ -34,6 +34,10 @@ states that changed and rebuilds the static files with Node.js. No server, no da
    are listed on the parent page. The build prints what each threshold cut.
 10. File budget: the city page minimum rises above 15 stores if the site would pass 19,000 files (share cards not counted).
 
+11. Data site: the JSON, the 404 indexes and the share cards are served from https://data.ebtnearby.com/ (repo
+    `ebtnearby/ebtnearby-files`, files in `data-site/`), published before the pages; ebtnearby.com holds only pages
+    and assets. See CLAUDE.md "Data site".
+
 The last run's state (snapshot, raw rows, fingerprints, page hashes) is never committed: it is `state.tar.gz`
 on the newest `state-*` GitHub Release.
 
