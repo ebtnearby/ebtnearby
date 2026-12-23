@@ -580,3 +580,13 @@ body.consent-open { padding-bottom: 180px; }
 @keyframes app-nudge { 0%, 76%, 100% { transform: none; } 82% { transform: translateY(3px); } 88% { transform: translateY(-1px); } 94% { transform: translateY(1px); } }
 @media (prefers-reduced-motion: reduce) { .field > svg, [data-get-app] > svg { animation: none; } }
 @media print { .site-head .logo .mark svg, .field > svg, [data-get-app] > svg { animation: none; } }
+
+/* Phone tab bar: the tab you are on is unmistakable (owner 2026-12-22): a filled pill behind its icon, a bar on top, bold label in the brand colour. Search lights up while the search sheet is open. */
+@media (max-width: 640px) {
+  .tabbar a, .tabbar .tab { position: relative; }
+  .tabbar a > svg, .tabbar .tab > svg { box-sizing: content-box; padding: 3px 16px; border-radius: 999px; transition: background-color .2s, color .2s; }
+  .tabbar a[aria-current="page"], body.sheet-open .tabbar [data-focus-search] { color: var(--tint); font-weight: 800; }
+  .tabbar a[aria-current="page"] > svg, body.sheet-open .tabbar [data-focus-search] > svg { background: var(--g-100); }
+  .tabbar a[aria-current="page"]::before { content: ""; position: absolute; top: -6px; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--tint); }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) { .tabbar a > svg, .tabbar .tab > svg { transition: none; } }
