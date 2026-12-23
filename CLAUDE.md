@@ -29,6 +29,9 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
   denied (cookie-free pings, `allow_google_signals:false`). The search query is never put in a URL.
 - **No page per store.** Store details open in a pop-up from the county JSON.
 - **Store lists are plain HTML text** (Google must see them with JavaScript off).
+- **No thin pages, same rule as DOTDecoded (owner 2026-12-22):** a page exists only with enough real, distinct
+  data; below the bar it is not built and its stores are listed on the parent page; noindex only for utility
+  views. Details in "Quality bar: no thin pages".
 - Every list page: H1 with count and place, counts by type, the list, "Get directions", "Call the store to
   confirm", source and pull date, nearby places, a short FAQ, BreadcrumbList + ItemList schema.
 - **Don't build** (feature PDF, section 7): store hours or phone numbers (not in the data), balance checkers or
@@ -53,7 +56,9 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/config.mjs` | Constants: states (50 + DC + GU + VI), store types, limits, slugify |
 | `scripts/lib/fetch.mjs` | ArcGIS pull: per state, 1,000 rows/call, polite backoff, `feedLastEdit()` |
 | `scripts/lib/clean.mjs` | Name junk, title case, place names, home-farm rule |
-| `scripts/lib/model.mjs` | State → counties → cities → ZIP areas; county labels; centroids; nearest |
+| `scripts/lib/model.mjs` | State → counties → cities → ZIP areas (quality bar applied); county labels; centroids; nearest |
+| `scripts/lib/quality.mjs` | Quality bar: thresholds, duplicate check, `checkBar()` (fails the build on a thin page) |
+| `scripts/lib/notes.mjs` | Place notes: sentences chosen by the page's own numbers |
 | `scripts/lib/snapshot.mjs` | Last week's state: snapshot, 5% guard, diff, changes files, page hashes |
 | `scripts/lib/html.mjs` | Layout (header, hero, search card, sidebar, footer, tab bar, sheet, pop-up), store cards, schema, FAQ |
 | `scripts/lib/pages.mjs` | Every page type |
@@ -120,24 +125,64 @@ States in the data: 50 + DC + GU + VI (53). Puerto Rico is not in it (it runs NA
 | URL | Page |
 | --- | --- |
 | `/` | Home (mockup "v2 Home"): hero search, stat cards, kind picker + state tile map, top 20 chains, FAQ, app card |
-| `/<state>/` | State: counts by type, SNAP household line, counties, top cities, incentives/new/stopped links |
-| `/<state>/<county>-county/` | County. Over 300 stores: towns with their own page are linked, the rest listed |
-| `/<state>/<city>/` | City (5+ stores). Over 300 stores: split into ZIP pages, list of ZIP links |
-| `/<state>/<city>/<zip>/` | ZIP area of a big city (2,097 pages) |
-| `/<state>/<type>/` | Store type per state; over 300 stores lists counties instead |
-| `/<state>/snap-incentives/`, `/snap-incentives/` | GusNIP / Waiver stores |
-| `/<state>/new-snap-retailers/`, `/<state>/stopped-accepting-snap/`, national | Last 30 days; noindex when empty |
+| `/<state>/` | State: counts by type, SNAP household line, counties, top cities, incentives/new/stopped links; lists the stores of counties under 5 stores (`#<county-slug>`) and of store types under 10 (`#type-<slug>`) |
+| `/<state>/<county>-county/` | County (5+ stores). Over 300 stores: towns with their own page are linked, the rest listed (`#<city-slug>`) |
+| `/<state>/<city>/` | City (15+ stores, 10+ in a county over 300, not the same list as its county). Over 300 stores: split into ZIP pages; ZIP codes under 10 stores listed on it (`#zip-<zip>`) |
+| `/<state>/<city>/<zip>/` | ZIP area of a big city, 10+ stores (1,433 pages) |
+| `/<state>/<type>/` | Store type per state (10+ stores); over 300 stores lists counties instead |
+| `/<state>/snap-incentives/`, `/snap-incentives/` | GusNIP / Waiver stores; states under 5 are a section `#st-<state>` of the national page |
+| `/<state>/new-snap-retailers/`, `/<state>/stopped-accepting-snap/`, national | Last 30 days; a state page only with 5+ stores, smaller states are a section `#st-<state>` of the national page; the national page is noindex when empty |
 | `/<state>/feed.xml` | RSS: new and closed stores |
 | `/does-<chain>-take-ebt/`, `/chains/` | Chain pages (106 chains with 50+ locations) |
 | `/ebt-card-safety/`, `/partners/`, `/about/`, `/my-stores/` (noindex), `/404.html`, `/embed/` (noindex) | |
 - City slugs never take a reserved slug (type slugs, `snap-incentives`, ...) or a county slug: they get `-city`.
 - **Light pages** (owner 2026-12-22, "break them down by town ... to make them light"): `PAGE_LIST_MAX = 300`
-  for counties, cities and type pages. Largest page about 165 KB, median about 16 KB.
-- **File budget:** `FILE_LIMIT = 19000` planned; the build raises the city minimum above 5 if needed and fails
-  over 20,000 on disk (a leftover of the Cloudflare plan; GitHub Pages has no file cap, size is what counts). 2026-12-22: 14,231 pages, 17,534 files.
+  for counties, cities and type pages. Largest page about 373 KB raw (Cook County, 41 KB gzipped).
+- **File budget:** `FILE_LIMIT = 19000` planned; the build raises the city minimum above `CITY_PAGE_MIN` if needed
+  and fails over 20,000 on disk (a leftover of the Cloudflare plan; GitHub Pages has no file cap, size is what
+  counts). 2026-12-22: 7,889 pages, 11,192 files, 543 MB.
 - Lists are ordered **real groceries first**: Supermarket, Grocery, Super store, Farmers market, Specialty,
   Restaurant Meals Program, Convenience, Other; then by name.
 - Nearby: counties near a county, towns near a county/city/ZIP, ZIP codes near a ZIP (centroids of stores).
+
+## Quality bar: no thin pages (owner rule 2026-12-22, same as DOTDecoded)
+A page exists only with enough real, distinct data to say something specific. Below the bar it is **not built**
+(never padded, never a noindex shell): its stores are listed in a section of the parent page, and every link to
+it (place lists, search index `places.json`, near-me `counties.json`, chain pages, saved stores) points at that
+section, e.g. `/georgia/#taliaferro-county`, `/georgia/meriwether-county/#luthersville`. Google's doorway-page
+guidance is the reason: pages that only swap the place name over a handful of stores look like doorways, and they
+were most of the site (8,385 city pages, median 11 stores). Thresholds sit at the top of `scripts/lib/quality.mjs`;
+the build prints what each cut (`cut:` line) and the pages by kind; report those numbers when changing them.
+- County: `COUNTY_MIN` 5 stores (cuts 245 of 3,136; median kept 29). Below it: section of the state page.
+- City: `CITY_PAGE_MIN` 15 stores (`CITY_SPLIT_MIN` 10 inside a county over `PAGE_LIST_MAX`, so that county's
+  "smaller places" list stays near 300 stores and Cook County about 373 KB). Below it: section of the county page.
+- Same list (`DUP_OVERLAP` 0.6, `sameShare`: shared stores over the longer list): a city whose list is 60%+ the
+  same as a county page that lists every store is dropped (Fort Wayne in Allen County, Lexington in Fayette
+  County); the county page names it in its title and hero ("Allen County, IN (Fort Wayne)"). Store type and
+  incentive pages get the same check against county pages and the farmers market page (cut none in 2026-12-22 data).
+- ZIP area of a big city: `ZIP_MIN` 10 (below: section `#zip-<zip>` of the city page). Store type per state:
+  `TYPE_MIN` 10 (below: section `#type-<slug>` of the state page). State incentive page: `INCENTIVE_MIN` 5;
+  state new / stopped page: `CHANGES_MIN` 5 (below: section `#st-<state>` of the national page). RSS feeds are
+  written for every state whatever the count.
+- noindex only for utility views: `/my-stores/`, `/embed/`, `/404.html`, and the national new / stopped pages
+  while they are empty (they are linked from every footer). `checkBar()` fails the build on noindex anywhere else
+  and on any built page under its minimum or repeating its county; `site.test.mjs` checks that noindex pages have
+  no canonical and are not in the sitemap, that every other page has one self canonical and is in the sitemap,
+  and that every `#section` link finds its id.
+- 2026-12-22 data (cuts): `{"countyThin":245,"cityUnder5":12595,"cityThin":4638,"cityDup":676,"zipThin":664,
+  "typeThin":10,"typeDup":0,"incentiveThin":3,"incentiveDup":0,"changesThin":0}` (`cityUnder5` never had pages).
+  Pages: 2,891 counties, 3,071 cities, 1,433 ZIP areas, 318 type pages, 7 incentive pages; 7,885 in the sitemap
+  (was 14,121), 4 noindex.
+- URLs that stop existing just 404 (the site was a day old; the sitemap had not been submitted). Never keep a
+  noindex stub for them.
+- **Place notes** (`notes.mjs`, the DOTDecoded advice-block idea): a short paragraph on state, county, city, ZIP
+  and type pages, each sentence a template branch picked by the page's own numbers: grocery share (supermarkets,
+  super stores, grocery stores) in five bands against the state (the city for a ZIP, the country for a state);
+  with none, the nearest place with a page that has one and its distance center to center; convenience and dollar
+  store share (dollar = Dollar General, Family Dollar, Dollar Tree by `chainOf`); rank among the state's counties
+  (top 10) or states; city share of its county or how many counties it spans; farmers markets and incentive stores
+  (linked). A missing figure drops its sentence; no invented facts. The build prints distinct paragraphs and
+  shapes (2026-12-22: 7,766 paragraphs, 231 shapes).
 
 ## Chain pages (`chains.mjs`)
 Alias table of regexes on the lower-cased name, first match wins (put specific before general, e.g. Giant Eagle
@@ -224,8 +269,9 @@ Local runs write `.cache/state/` too; to simulate a first week, delete `.cache/s
 installed Chrome over the DevTools protocol (headless, fake geolocation); there is no Playwright here.
 
 ## Adding a page type
-Write it in `pages.mjs` (return `path`, `title`, `description`, `main`, `schema`, optional `noindex`, `tools`,
-`feed`), push it in `build.mjs` section 5, add its file count to `plan()` / `staticFiles`, link it from somewhere,
+Write it in `pages.mjs` (return `path`, `title`, `description`, `main`, `schema`, optional `noindex` (utility
+views only), `tools`, `feed`, and `bar: { kind, n }` for a list page, with its minimum in `quality.mjs`
+`checkBar()`), decide in `quality.mjs` when it is built and where its stores go below the bar, push it in `build.mjs` section 5, add its file count to `plan()` / `staticFiles`, link it from somewhere,
 and make sure `site.test.mjs` still passes (one H1; list pages need the count H1, schema and FAQ).
 
 ## Pitfalls learned

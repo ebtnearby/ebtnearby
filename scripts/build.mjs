@@ -12,7 +12,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { CACHE, CITY_MIN_STORES, DIST, FILE_LIMIT, ROOT, SITE, STATES, STATE_DIR, TYPES, slugify } from './lib/config.mjs';
+import { CACHE, DIST, FILE_LIMIT, ROOT, SITE, STATES, STATE_DIR, TYPES, slugify } from './lib/config.mjs';
 import { cleanRows } from './lib/clean.mjs';
 import { feedLastEdit, fetchState } from './lib/fetch.mjs';
 import { PULLED, layout } from './lib/html.mjs';
@@ -24,6 +24,8 @@ import { cityKey } from './lib/model.mjs';
 import { loadCensus } from './lib/census.mjs';
 import { loadFoodAccess } from './lib/foodaccess.mjs';
 import { embedPage } from './lib/embed.mjs';
+import { CHANGES_MIN, CITY_PAGE_MIN, checkBar, newCut, pickIncentivePage, pickTypePages } from './lib/quality.mjs';
+import { noteStats } from './lib/notes.mjs';
 import {
   diffStores, guardDrop, loadMeta, loadPages, loadSnapshot, pruneChanges, recentChanges, saveChanges, saveMeta,
   savePages, saveSnapshot,
@@ -107,15 +109,18 @@ const staticFiles = 23 + 130; // + /my-stores/, chain pages and the chains index
 function plan(cityMin) {
   const states = CODES.map((c) => buildState(c, cleaned.get(c), cityMin));
   for (const s of states) {
-    s.typePages = new Set(TYPES.filter((t) => t.slug && s.stores.some((x) => x.t === t.code)).map((t) => t.code));
+    s.typePages = pickTypePages(s, TYPES, s.cut);
+    s.incPage = pickIncentivePage(s, s.cut);
   }
   const zips = new Set(states.flatMap((s) => s.stores.map((x) => x.z.slice(0, 2)).filter(Boolean)));
+  // Per state: state page, type pages, incentive page, new + stopped pages (at most), feed, county JSON + pages,
+  // city pages, ZIP pages.
   const files = staticFiles + 6 + zips.size + states.reduce((n, s) =>
-    n + 1 + s.typePages.size + 1 + 2 + 1 + s.counties.length * 2 + s.cities.filter((c) => c.hasPage).length
-    + s.cities.reduce((k, c) => k + c.zips.length, 0), 0);
+    n + 1 + s.typePages.size + (s.incPage ? 1 : 0) + 2 + 1 + s.counties.length + s.counties.filter((c) => c.hasPage).length
+    + s.cities.filter((c) => c.hasPage).length + s.cities.reduce((k, c) => k + c.zips.length, 0), 0);
   return { states, files };
 }
-let cityMin = CITY_MIN_STORES, built;
+let cityMin = CITY_PAGE_MIN, built;
 for (;;) {
   built = plan(cityMin);
   if (built.files <= FILE_LIMIT) break;
@@ -130,6 +135,15 @@ const changes = new Map(CODES.map((c) => [c, {
   added: recent.added.filter((s) => s.st === c),
   removed: recent.removed.filter((s) => s.st === c),
 }]));
+// Quality bar: what each threshold cut (quality.mjs). A state's new / stopped list below CHANGES_MIN is a
+// section of the national page instead of its own page.
+const cut = newCut();
+for (const st of states) {
+  for (const k of Object.keys(cut)) cut[k] += st.cut[k] || 0;
+  const ch = changes.get(st.code);
+  st.changePages = { added: ch.added.length >= CHANGES_MIN, removed: ch.removed.length >= CHANGES_MIN };
+  cut.changesThin += (ch.added.length && !st.changePages.added) + (ch.removed.length && !st.changePages.removed);
+}
 // Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page.
 const chainMap = new Map();
 for (const st of states) for (const s of st.stores) {
@@ -153,14 +167,15 @@ for (const c of chains) pages.push(P.chainPage(c, ctx));
 for (const st of states) {
   const sctx = { ...ctx, firstPull: noHistory.has(st.code) };
   pages.push(P.statePage(st, sctx));
-  for (const c of st.counties) pages.push(P.countyPage(c, st, sctx));
+  for (const c of st.counties) if (c.hasPage) pages.push(P.countyPage(c, st, sctx));
   for (const c of st.cities) if (c.hasPage) pages.push(P.cityPage(c, st, sctx));
   for (const c of st.cities) for (const z of c.zips) pages.push(P.zipPage(z, c, st));
   for (const t of TYPES) if (t.slug && st.typePages.has(t.code)) pages.push(P.typePage(t, st, sctx));
-  if (st.stores.some((s) => s.inc)) pages.push(P.incentivePage(st, sctx));
-  pages.push(P.changesPage('added', st, changes.get(st.code).added, sctx));
-  pages.push(P.changesPage('removed', st, changes.get(st.code).removed, sctx));
+  if (st.incPage) pages.push(P.incentivePage(st, sctx));
+  if (st.changePages.added) pages.push(P.changesPage('added', st, changes.get(st.code).added, sctx));
+  if (st.changePages.removed) pages.push(P.changesPage('removed', st, changes.get(st.code).removed, sctx));
 }
+checkBar(pages);
 const seen = new Set();
 for (const p of pages) {
   if (seen.has(p.path)) throw new Error(`Two pages want ${p.path}`);
@@ -284,5 +299,12 @@ saveMeta(STATE_DIR, { pulledAt: TODAY, sourceEdit, counts: { ...(meta.counts || 
 savePages(STATE_DIR, newPages);
 fs.writeFileSync(path.join(CACHE, 'changed-urls.json'), JSON.stringify(changed));
 
+const ns = noteStats();
+log(`cut: ${JSON.stringify(cut)}`);
+const kinds = {};
+for (const p of pages) { const k = p.bar?.kind || 'other'; kinds[k] = (kinds[k] || 0) + 1; }
+log(`pages by kind: ${JSON.stringify(kinds)}`);
+log(`place notes: ${ns.paragraphs} distinct paragraphs, ${ns.shapes} shapes over ${ns.pages} pages`);
+log(`indexable: ${pages.filter((p) => !p.noindex).length} pages in the sitemap, ${pages.filter((p) => p.noindex).length} noindex`);
 log(`built ${pages.length} pages, ${fileCount} files in dist/; ${changed.length} new or changed URLs; `
   + `${added.length} stores added, ${removed.length} removed this week`);

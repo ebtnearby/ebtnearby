@@ -1,9 +1,11 @@
 // Every page type. Each returns { path, title, description, main, schema, noindex? }.
 // build.mjs wraps it in layout(), hashes it for lastmod and writes it.
+import { COUNTY_MIN, ZIP_MIN, sameShare } from './quality.mjs';
 import { PAGE_LIST_MAX, INCENTIVES, RECENT_DAYS, SITE, STATES, TYPES, TYPE_LIST_MAX } from './config.mjs';
 import { byName, cityKey, nearest, typeCounts } from './model.mjs';
 import { findCounty, normPlace, snapShareLine } from './census.mjs';
 import { foodAccessLine } from './foodaccess.mjs';
+import { cityNote, countyNote, incUrl, stateNote, typeNote, zipNote } from './notes.mjs';
 import {
   PULLED, appCard, icon, breadcrumbSchema, breadcrumbs, confirmNote, esc, faq, filters, groupHead, h1Count, lower, num,
   placeLinks, placeListSchema, plural, sideList, sourceLine, statTiles, storeItem, storeList, storeListSchema,
@@ -23,11 +25,18 @@ function listHero(crumbs, n, place, counts, state) {
 }
 const withCount = (list) => list.map((c) => ({ ...c, count: c.stores.length }));
 
-/** Links from type codes to this state's type pages. */
+/** Links from type codes to this state's type pages, or to the state page section that lists a small type. */
 function typeLinks(state) {
   const links = {};
-  for (const t of TYPES) if (t.slug && state.typePages?.has(t.code)) links[t.code] = `/${state.slug}/${t.slug}/`;
+  for (const t of TYPES) if (t.slug) links[t.code] = typeUrl(t, state);
   return links;
+}
+export const typeUrl = (t, state) => (state.typePages?.has(t.code) ? `/${state.slug}/${t.slug}/` : `/${state.slug}/#type-${t.slug}`);
+
+/** Where a state's new or stopped stores are listed: its own page, a section of the national page, or nowhere. */
+function changesUrl(kind, state, n) {
+  if (!n) return '';
+  return state.changePages?.[kind] ? `/${state.slug}/${KIND[kind].slug}/` : `/${KIND[kind].slug}/#st-${state.slug}`;
 }
 
 function describeCounts(counts, max = 3) {
@@ -54,10 +63,19 @@ function placeFaq(place, counts, state) {
         : `No Restaurant Meals Program restaurants are listed in ${esc(place)}. The program only runs in some states and only serves SNAP households that are elderly, disabled or homeless.`],
     [`Do farmers markets in ${place} accept EBT?`,
       fm ? `${plural(fm, 'farmers market or farm is', 'farmers markets and farms are')} authorized to accept SNAP here. Markets often run EBT at an information booth where you swipe your card for tokens.`
-        : `No farmers markets are listed in ${esc(place)} right now. Check the ${state ? `<a href="/${state.slug}/farmers-markets/">${esc(state.name)} farmers markets page</a>` : 'state page'} for markets nearby.`],
+        : `No farmers markets are listed in ${esc(place)} right now. ${fmHint(state)}`],
     ['Can this site check my EBT balance?',
       'No. EBTNearby never asks for your card number, PIN or balance. Use the phone number on the back of your card or your state\'s official EBT website.'],
   ]);
+}
+
+/** Where to look for farmers markets in the state: its type page, its section of the state page, or none. */
+function fmHint(state) {
+  if (!state) return 'Check the state page for markets nearby.';
+  const n = state.stores.filter((s) => s.t === 'FM').length;
+  if (!n) return `USDA's list has no farmers markets in ${esc(state.name)} right now.`;
+  const fm = TYPES.find((t) => t.code === 'FM');
+  return `Check the <a href="${esc(typeUrl(fm, state))}">${esc(state.name)} farmers markets ${state.typePages?.has('FM') ? 'page' : 'list'}</a> for markets nearby.`;
 }
 
 function crumbsFor(state, ...rest) {
@@ -76,14 +94,23 @@ export function statePage(state, ctx) {
   const ch = ctx.changes.get(state.code) || { added: [], removed: [] };
   const hero = { ...listHero(crumbs, n, state.name, counts, state),
     sub: `As of ${PULLED}, ${num(n)} retailers in ${esc(state.name)} are authorized to accept SNAP on an EBT card, across ${plural(state.counties.length, 'county', 'counties')}. Pick your county or city.` };
+  const li = (url, text) => `<li>${url ? `<a href="${esc(url)}">${text}</a>` : text}</li>`;
+  // Below the quality bar (quality.mjs): small counties and small store types are listed here, not on pages.
+  const small = state.counties.filter((c) => !c.hasPage);
+  const folded = TYPES.filter((t) => t.slug && !state.typePages.has(t.code)).map((t) => ({ t, list: state.stores.filter((s) => s.t === t.code) })).filter((x) => x.list.length);
   const main = `${ctx.census ? `<p class="context">${esc(snapShareLine(ctx.census, ctx.census.states[normPlace(state.name)], state.name))}</p>` : ''}
+${stateNote(state, ctx)}
 ${confirmNote}
 <ul class="jump">
-  ${inc ? `<li><a href="/${state.slug}/snap-incentives/">${num(inc)} stores with SNAP incentive programs</a></li>` : ''}
-  <li><a href="/${state.slug}/new-snap-retailers/">${num(ch.added.length)} new in the last ${RECENT_DAYS} days</a></li>
-  <li><a href="/${state.slug}/stopped-accepting-snap/">${num(ch.removed.length)} stopped taking SNAP in the last ${RECENT_DAYS} days</a></li>
+  ${inc ? li(incUrl(state), `${plural(inc, 'store with a SNAP incentive program', 'stores with SNAP incentive programs')}`) : ''}
+  ${li(changesUrl('added', state, ch.added.length), `${num(ch.added.length)} new in the last ${RECENT_DAYS} days`)}
+  ${li(changesUrl('removed', state, ch.removed.length), `${num(ch.removed.length)} stopped taking SNAP in the last ${RECENT_DAYS} days`)}
+  ${li(`/${state.slug}/feed.xml`, 'RSS feed of new and closed stores')}
 </ul>
 ${placeLinks('Stores that take EBT by county', counties)}
+${small.length ? `<section class="list"><h2>Stores in ${esc(state.name)}'s smaller ${state.code === 'LA' ? 'parishes' : 'counties'}</h2><p class="note">Places with fewer than ${COUNTY_MIN} stores are listed here instead of on a page of their own.</p>
+${small.map((c) => groupHead(c.label, c.stores.length).replace('<h3 ', `<h3 id="${esc(c.slug)}" `) + storeList(c.stores, c.json)).join('\n')}</section>` : ''}
+${folded.map(({ t, list }) => `<section class="list"><h2 id="type-${t.slug}">${esc(list.length === 1 ? t.one : t.many)} in ${esc(state.name)} <small>(${num(list.length)})</small></h2>${storeListByCounty(list, state)}</section>`).join('\n')}
 ${sourceLine}`;
   const aside = `${sideList(`Top cities in ${state.name}`, withCount(cities.slice().sort((a, b) => b.stores.length - a.stores.length).slice(0, 12)), { grid: true })}${appCard}`;
   return {
@@ -118,10 +145,14 @@ export function countyPage(county, state, ctx) {
   const listedStores = listed.flatMap((g) => g.stores);
   const near = nearest(county, state.counties, 8).map((c) => ({ ...c, count: c.stores.length }));
   const cityPages = county.cities.filter((c) => c.hasPage).map((c) => ({ ...c, count: c.stores.length }));
+  // A city that is most of this county has no page of its own (quality.mjs): say so where people look for it.
+  const main1 = county.mainCity;
   const hero = listHero(crumbs, n, place, counts, state);
+  if (main1) hero.sub = `${num(main1.stores.length)} of them are in ${esc(main1.name)}. ${hero.sub}`;
   const main = `${confirmNote}
 ${ctx.census ? `<p class="context">${esc(snapShareLine(ctx.census, findCounty(ctx.census.counties, county.label, state.name), county.label))}</p>` : ''}
 ${foodAccessLine(ctx.foodAccess, county.label, state.name) ? `<p class="context">${esc(foodAccessLine(ctx.foodAccess, county.label, state.name))}</p>` : ''}
+${countyNote(county, state)}
 ${filters(counts)}
 ${big ? `${placeLinks(`Towns in ${county.label}`, linked.map((g) => ({ ...g.city, count: g.stores.length })))}<p class="note">${esc(county.label)} has ${num(n)} stores. To keep pages light, stores in these towns are listed on each town's page.</p>` : ''}
 <section class="list" data-json="${esc(county.json)}">
@@ -135,9 +166,10 @@ ${sourceLine}`;
     + sideList('Towns nearby', townsNear, { grid: true }) + appCard;
   return {
     path: county.url, hero, aside, after: placeFaq(place, counts, state),
+    bar: { kind: 'county', n },
     tools: true,
-    title: `Where to use EBT in ${place}: ${num(n)} SNAP stores`,
-    description: `${num(n)} stores in ${county.label}, ${state.name} accept EBT (SNAP): ${describeCounts(counts)}. Addresses, store types and directions. Updated weekly.`,
+    title: `Where to use EBT in ${place}${main1 ? ` (${main1.name})` : ''}: ${num(n)} SNAP stores`,
+    description: `${num(n)} stores in ${county.label}, ${state.name}${main1 ? `, most of them in ${main1.name},` : ''} accept EBT (SNAP): ${describeCounts(counts)}. Addresses, store types and directions. Updated weekly.`,
     main,
     schema: [breadcrumbSchema(crumbs), storeListSchema(`SNAP EBT stores in ${place}`, big ? listedStores : county.stores)],
   };
@@ -155,10 +187,16 @@ export function cityPage(city, state, ctx) {
   const split = city.zips.length > 0;
   const listed = split ? city.stores.filter((s) => !s.z) : city.stores;
   const byCounty = city.counties.map((c) => ({ c, stores: listed.filter((s) => s.countySlug === c.slug) })).filter((g) => g.stores.length);
+  // ZIP codes below ZIP_MIN have no page of their own: they are listed here, one group each (#zip-<zip>).
+  const smallZips = split ? city.smallZips : [];
+  const zipGroup = (z) => city.counties.map((c) => ({ c, stores: z.stores.filter((s) => s.countySlug === c.slug) })).filter((g) => g.stores.length)
+    .map((g, i) => (i ? '' : groupHead(`ZIP ${z.zip}`, z.stores.length).replace('<h3 ', `<h3 id="zip-${esc(z.zip)}" `)) + storeList(g.stores, g.c.json)).join('');
   const hero = listHero(crumbs, n, place, counts, state);
   const main = `${confirmNote}
+${cityNote(city, state)}
 ${filters(counts)}
-${split ? `${placeLinks(`Stores in ${city.name} by ZIP code`, city.zips.map((z) => ({ ...z, name: z.zip, count: z.stores.length })))}<p class="note">${esc(city.name)} has ${num(n)} stores. To keep pages light, each ZIP code has its own list.</p>` : ''}
+${split ? `${placeLinks(`Stores in ${city.name} by ZIP code`, [...city.zips, ...city.smallZips].sort((a, b) => a.zip.localeCompare(b.zip)).map((z) => ({ ...z, name: z.zip, count: z.stores.length })))}<p class="note">${esc(city.name)} has ${num(n)} stores. To keep pages light, each ZIP code with ${ZIP_MIN} or more stores has its own list; smaller ones are listed below.</p>` : ''}
+${smallZips.length ? `<section class="list"><h2>${num(smallZips.reduce((a, z) => a + z.stores.length, 0))} stores in smaller ZIP codes</h2>${smallZips.map(zipGroup).join('\n')}</section>` : ''}
 <section class="list">
 ${listed.length ? `<h2>${split ? `${num(listed.length)} more without a ZIP code (small farms and home vendors)` : `All ${num(n)} stores in ${esc(city.name)}`}</h2>` : ''}
 ${byCounty.map((g) => (byCounty.length > 1 ? groupHead(`In ${g.c.label}`, g.stores.length) : '') + storeList(g.stores, g.c.json)).join('\n')}
@@ -167,6 +205,7 @@ ${sourceLine}`;
   const aside = sideList(`${city.name} is in`, withCount(city.counties)) + sideList('Towns nearby', near, { grid: true }) + appCard;
   return {
     path: city.url, hero, aside, after: placeFaq(place, counts, state),
+    bar: { kind: 'city', n, split: city.county.stores.length > PAGE_LIST_MAX, countyShare: city.county.stores.length <= PAGE_LIST_MAX && city.county.hasPage ? sameShare(city.stores, city.county.stores) : 0 },
     tools: true,
     title: `Where to use EBT in ${place}: ${num(n)} SNAP stores`,
     description: `${num(n)} stores in ${city.name}, ${state.name} accept EBT (SNAP): ${describeCounts(counts)}. Addresses, store types and directions. Updated weekly.`,
@@ -186,6 +225,7 @@ export function zipPage(z, city, state) {
   const nearTowns = nearest(z, state.cities.filter((c) => c.hasPage && c !== city), 8).map((c) => ({ ...c, count: c.stores.length }));
   const hero = listHero(crumbs, n, place, counts, state);
   const main = `${confirmNote}
+${zipNote(z, city, state)}
 ${filters(counts)}
 <section class="list">
 <h2>All ${num(n)} stores in ${esc(z.zip)}</h2>
@@ -196,6 +236,7 @@ ${sourceLine}`;
   const aside = sideList('ZIP codes nearby', nearZips.map((x) => ({ ...x, name: x.zip })), { grid: true }) + sideList('Towns nearby', nearTowns, { grid: true }) + appCard;
   return {
     path: z.url, hero, aside, after: placeFaq(place, counts, state),
+    bar: { kind: 'zip', n },
     tools: true,
     title: `Where to use EBT in ${place}: ${num(n)} SNAP stores`,
     description: `${num(n)} stores in ZIP ${z.zip}, ${city.name}, ${state.name} accept EBT (SNAP): ${describeCounts(counts)}. Addresses and directions, updated weekly.`,
@@ -238,6 +279,7 @@ export function typePage(type, state, ctx) {
   const main = `${breadcrumbs(crumbs)}
 <h1>${num(n)} ${esc(lower(n === 1 ? type.one : type.many))} ${n === 1 ? 'takes' : 'take'} EBT in ${esc(state.name)}</h1>
 <p class="lead">As of ${PULLED}, ${num(n)} ${esc(lower(n === 1 ? type.one : type.many))} in ${esc(state.name)} ${n === 1 ? 'is' : 'are'} authorized to accept SNAP EBT, in ${plural(counties.length, 'county', 'counties')}. ${esc(TYPE_INTRO[type.code] || '')}</p>
+${typeNote(type, state, ctx)}
 ${type.code === 'RM' ? '<p>Who qualifies and which restaurants take part is decided by each state. See <a href="https://www.fns.usda.gov/snap/retailer/restaurant-meals-program" rel="noopener">USDA\'s Restaurant Meals Program page</a> and ask your state SNAP office.</p>' : ''}
 ${confirmNote}
 ${list}
@@ -251,6 +293,7 @@ ${faq([
   return {
     path: url,
     tools: true,
+    bar: { kind: 'type', n },
     title: `${type.many} that take EBT in ${state.name} (${num(n)})`,
     description: `${num(n)} ${lower(type.many)} in ${state.name} accept SNAP EBT. ${n <= TYPE_LIST_MAX ? 'Full list with addresses and directions' : 'Counts by county'}, updated weekly.`,
     main,
@@ -287,11 +330,18 @@ ${faq([
   return {
     path: url,
     tools: true,
+    bar: { kind: 'incentive', n: stores.length },
     title: `SNAP incentive stores in ${state.name} (${num(stores.length)})`,
     description: `${num(stores.length)} stores in ${state.name} offer SNAP nutrition incentives such as extra money for fruits and vegetables. Addresses and directions, updated weekly.`,
     main,
     schema: [breadcrumbSchema(crumbs), storeListSchema(`SNAP incentive stores in ${state.name}`, stores)],
   };
+}
+
+function groupBy(list, key) {
+  const m = new Map();
+  for (const x of list) { const k = key(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
+  return m;
 }
 
 function storeListByCounty(stores, state) {
@@ -310,21 +360,30 @@ export function incentivesNational(states, ctx) {
   const rows = states.map((s) => ({ s, n: s.stores.filter((x) => x.inc).length }));
   const withAny = rows.filter((r) => r.n);
   const total = withAny.reduce((a, r) => a + r.n, 0);
+  // States below INCENTIVE_MIN (or whose list is the same as another page) get a section here, not a page.
+  const small = withAny.filter((r) => !r.s.incPage);
   const crumbs = [['Home', '/'], ['SNAP incentives', '/snap-incentives/']];
   const main = `${breadcrumbs(crumbs)}
 <h1>${num(total)} stores offer SNAP incentives</h1>
 <p class="lead">Some SNAP retailers run nutrition incentive programs that give extra money for fruits and vegetables. As of ${PULLED}, the USDA retailer data lists ${num(total)} of them in the states this site covers.</p>
 <dl class="defs">${Object.entries(INCENTIVES).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
 ${withAny.length
-    ? `<section><h2>By state</h2><ul class="cols places">${withAny.map((r) => `<li><a href="/${r.s.slug}/snap-incentives/"><span>${esc(r.s.name)}</span><b>${num(r.n)}</b></a></li>`).join('')}</ul></section>`
+    ? `<section><h2>By state</h2><ul class="cols places">${withAny.map((r) => `<li><a href="${esc(incUrl(r.s))}"><span>${esc(r.s.name)}</span><b>${num(r.n)}</b></a></li>`).join('')}</ul></section>`
     : '<p>No stores in the states covered so far list an incentive program.</p>'}
+${small.length ? confirmNote : ''}
+${small.map((r) => { const list = r.s.stores.filter((x) => x.inc).sort(byName); return `<section class="list"><h2 id="st-${r.s.slug}">${esc(r.s.name)} <small>(${num(r.n)})</small></h2>${[...groupBy(list, programName)].map(([k, l]) => `<h3>${esc(k)}</h3>${storeListByCounty(l, r.s)}`).join('')}</section>`; }).join('\n')}
 ${sourceLine}`;
   return {
     path: '/snap-incentives/',
     title: `SNAP incentive programs: ${num(total)} stores with extra fruit and vegetable money`,
     description: 'Stores and farmers markets that offer SNAP nutrition incentives (GusNIP and others), by state. Updated weekly from public USDA data.',
     main,
-    schema: [breadcrumbSchema(crumbs)],
+    after: faq([
+      ['What is a SNAP incentive program?', 'A program that stretches SNAP dollars, usually for fruits and vegetables. Many are paid for by the federal Gus Schumacher Nutrition Incentive Program (GusNIP) and run by local groups.'],
+      ['Which state has the most stores with an incentive program?', withAny.length ? `${esc([...withAny].sort((a, b) => b.n - a.n)[0].s.name)}, with ${num([...withAny].sort((a, b) => b.n - a.n)[0].n)} as of ${PULLED}.` : 'None are listed right now.'],
+      ['Do I need to sign up?', 'Usually not. You pay with your EBT card and the store or market applies the incentive. Rules differ by program, so ask on site.'],
+    ]),
+    schema: [breadcrumbSchema(crumbs), placeListSchema('States with SNAP incentive stores', withAny.map((r) => ({ name: r.s.name, url: incUrl(r.s) })))],
   };
 }
 
@@ -356,6 +415,7 @@ ${sourceLine}`;
   return {
     path: url,
     tools: true,
+    bar: { kind: 'changes', n },
     feed: `/${state.slug}/feed.xml`,
     title: `${kind === 'added' ? 'New stores that take EBT' : 'Stores that stopped taking EBT'} in ${state.name} (last ${RECENT_DAYS} days)`,
     description: `${num(n)} stores in ${state.name} ${kind === 'added' ? 'started' : 'stopped'} accepting SNAP EBT in the last ${RECENT_DAYS} days, from weekly USDA retailer data.`,
@@ -371,13 +431,17 @@ export function changesNational(kind, states, ctx) {
   const crumbs = [['Home', '/'], [k.crumb, url]];
   const rows = states.map((s) => ({ s, list: (ctx.changes.get(s.code) || { added: [], removed: [] })[kind] }));
   const total = rows.reduce((a, r) => a + r.list.length, 0);
-  const latest = rows.flatMap((r) => r.list).sort((a, b) => b.seen.localeCompare(a.seen)).slice(0, 200);
+  // States below CHANGES_MIN get a section here instead of a page; "Most recent" covers the states with a page.
+  const small = rows.filter((r) => r.list.length && !r.s.changePages?.[kind]);
+  const latest = rows.filter((r) => r.s.changePages?.[kind]).flatMap((r) => r.list).sort((a, b) => b.seen.localeCompare(a.seen)).slice(0, 200);
+  const dated = (list) => `<ul class="stores dated">${list.map((s) => storeItem(s, { popup: false, seen: `${kind === 'added' ? 'Added' : 'Gone'} ${fmtDay(s.seen)}` })).join('')}</ul>`;
   const main = `${breadcrumbs(crumbs)}
 <h1>${k.h(total, 'the last ' + RECENT_DAYS + ' days')}</h1>
 <p class="lead">Changes in the USDA SNAP retailer data since ${fmtDay(ctx.recentFrom)}, found by comparing each weekly pull with the one before.</p>
-<section><h2>By state</h2><ul class="cols places">${rows.map((r) => `<li><a href="/${r.s.slug}/${k.slug}/"><span>${esc(r.s.name)}</span><b>${num(r.list.length)}</b></a></li>`).join('')}</ul></section>
-${latest.length ? `<section class="list"><h2>Most recent</h2><ul class="stores dated">${latest.map((s) => storeItem(s, { popup: false, seen: `${kind === 'added' ? 'Added' : 'Gone'} ${fmtDay(s.seen)}` })).join('')}</ul></section>`
-    : `<p class="empty">${ctx.firstPull ? 'Tracking started with this site\'s first weekly pull. Check back next week.' : 'No changes in this period.'}</p>`}
+<section><h2>By state</h2><ul class="cols places">${rows.map((r) => { const u = changesUrl(kind, r.s, r.list.length); const body = `<span>${esc(r.s.name)}</span><b>${num(r.list.length)}</b>`; return `<li>${u ? `<a href="${esc(u)}">${body}</a>` : `<span class="row">${body}</span>`}</li>`; }).join('')}</ul></section>
+${latest.length ? `<section class="list"><h2>Most recent</h2>${dated(latest)}</section>` : ''}
+${small.map((r) => `<section class="list"><h2 id="st-${r.s.slug}">${esc(r.s.name)} <small>(${num(r.list.length)})</small></h2>${dated(r.list)}</section>`).join('\n')}
+${total ? '' : `<p class="empty">${ctx.firstPull ? 'Tracking started with this site\'s first weekly pull. Check back next week.' : 'No changes in this period.'}</p>`}
 ${sourceLine}`;
   return {
     path: url,
@@ -424,7 +488,7 @@ export function homePage(states, ctx) {
   for (const st of states) {
     const c = typeCounts(st.stores);
     const row = { n: st.name, u: st.url, '': st.stores.length };
-    for (const [k] of KINDS) if (k) row[k] = [c.get(k) || 0, st.typePages.has(k) ? `/${st.slug}/${TYPES.find((t) => t.code === k).slug}/` : st.url];
+    for (const [k] of KINDS) if (k) row[k] = [c.get(k) || 0, c.get(k) ? typeUrl(TYPES.find((t) => t.code === k), st) : st.url];
     kindData[st.code] = row;
   }
   const top = [...states].sort((x, y) => y.stores.length - x.stores.length);

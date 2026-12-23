@@ -93,5 +93,6 @@ test('city spellings merge into one page', () => {
   const st = buildState('GA', stores, 5);
   assert.equal(st.cities.length, 1);
   assert.equal(st.cities[0].name, 'Lafayette');
-  assert.equal(st.cities[0].hasPage, true);
+  assert.equal(st.cities[0].stores.length, 5);
+  assert.ok(st.cities[0].stores.every((s) => s.ci === 'Lafayette'));
 });
