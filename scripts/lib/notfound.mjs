@@ -46,20 +46,36 @@ export function inlineData(pages, states) {
   return { s, ch, p, ty };
 }
 
-/** One state's index (names '' when the slug spells them): { c: [[slug, label]], t: [[slug, name, county, own?]], z: { zip: [town, zipPage] }, k: [slugs] }. */
+/**
+ * One state's index. Targets are relative to the state page (`/georgia/`) and always land on something built: a
+ * page, or the section of a page that lists a place with no page of its own (quality bar, quality.mjs).
+ *   c: [[slug, name, target?]]  counties; no target = own page, '#taliaferro-county' = section of the state page
+ *   t: [[slug, name, target?]]  towns; no target = own page, 'meriwether-county/#luthersville' = county section,
+ *                               'allen-county/' = the county page that already lists the city (Fort Wayne)
+ *   z: { zip: [town, target?] } the town with the most stores there, and its ZIP area page or section
+ *   k: { slug: url }            store types, incentives, new and stopped: own page, or the section that lists them
+ * Names are '' when the slug spells them.
+ */
 export function stateIndex(st, have) {
-  const c = st.counties.filter((x) => have.has(x.url));
-  const ci = new Map(c.map((x, i) => [x.slug, i]));
-  const t = [], ti = new Map();
-  for (const city of st.cities) {
+  const ok = (url) => have.has(url.split('#')[0]);
+  const rel = (url) => (url.startsWith(st.url) ? url.slice(st.url.length) : null);
+  const place = (slug, name, url, fallback = '') => {
+    if (url === `${st.url}${slug}/` && have.has(url)) return [slug, nameOf(slug, name)];
+    const r = url && ok(url) ? rel(url) : null;
+    return [slug, nameOf(slug, name), r ?? fallback];
+  };
+  const c = st.counties.map((x) => place(x.slug, x.label, x.url));
+  const cBy = new Map(st.counties.map((x, i) => [x, c[i]]));
+  const t = st.cities.map((city) => {
     const own = have.has(`${st.url}${city.slug}/`);
-    // A town with no page of its own: the county page that lists most of its stores (-1: only the state page).
-    const county = own ? -1 : city.counties.map((x) => ci.get(x.slug)).find((i) => i != null) ?? -1;
-    ti.set(city, t.length);
-    const slug = own ? city.slug : slugify(city.name);
-    t.push(own ? [slug, nameOf(slug, city.name), -1, 1] : [slug, nameOf(slug, city.name), county]);
-  }
-  // ZIP code -> the town with the most stores there, and whether that town has a ZIP area page for it.
+    const cc = cBy.get(city.county);
+    const countyTarget = cc ? (cc.length === 2 ? `${cc[0]}/` : cc[2]) : '';
+    // A city whose stores the county page already lists in full (it names the city in its title): the county page.
+    const url = city.county?.mainCity === city && cc?.length === 2 ? city.county.url : city.url;
+    return own ? [city.slug, nameOf(city.slug, city.name)] : place(slugify(city.name), city.name, url, countyTarget);
+  });
+  const ti = new Map(st.cities.map((city, i) => [city, i]));
+  // ZIP code -> the town with the most stores there, and its ZIP area page or the section that lists it.
   const tally = new Map();
   for (const city of st.cities) for (const s of city.stores) if (s.z) {
     const m = tally.get(s.z) || tally.set(s.z, new Map()).get(s.z);
@@ -68,31 +84,36 @@ export function stateIndex(st, have) {
   const z = {};
   for (const [zip, m] of [...tally].sort(([a], [b]) => a.localeCompare(b))) {
     const [city] = [...m].sort((a, b) => b[1] - a[1])[0];
-    const zp = have.has(`${city.url}${zip}/`) ? 1 : 0;
-    z[zip] = zp ? [ti.get(city), 1] : [ti.get(city)];
+    const area = [...(city.zips || []), ...(city.smallZips || [])].find((x) => x.zip === zip);
+    const r = area && ok(area.url) ? rel(area.url) : null;
+    z[zip] = r != null ? [ti.get(city), r] : [ti.get(city)];
   }
-  // Other pages under the state (store types, incentives, new and stopped): whatever was built.
-  const places = new Set([...c.map((x) => x.slug), ...t.filter((x) => x[3]).map((x) => x[0])]);
-  const k = [...have].filter((p) => p.startsWith(st.url) && p.split('/').filter(Boolean).length === 2)
-    .map((p) => p.split('/')[2]).filter((s) => !places.has(s)).sort();
-  return { c: c.map((x) => [x.slug, nameOf(x.slug, x.label)]), t, z, k };
+  // Store types, incentives, new and stopped stores: the state's own page if built, else the section that lists them.
+  const k = {};
+  for (const ty of TYPES) {
+    if (!ty.slug || !st.stores.some((s) => s.t === ty.code)) continue;
+    const own = `${st.url}${ty.slug}/`;
+    k[ty.slug] = have.has(own) ? own : `${st.url}#type-${ty.slug}`;
+  }
+  if (st.stores.some((s) => s.inc)) {
+    const u = have.has(`${st.url}snap-incentives/`) ? `${st.url}snap-incentives/` : `/snap-incentives/#st-${st.slug}`;
+    if (ok(u)) k['snap-incentives'] = u;
+  }
+  for (const slug of ['new-snap-retailers', 'stopped-accepting-snap']) if (have.has(`${st.url}${slug}/`)) k[slug] = `${st.url}${slug}/`;
+  for (const [slug, u] of Object.entries(k)) if (!ok(u)) delete k[slug];
+  return { c, t, z, k };
 }
 
 /** Towns and counties by first letter: { slug: [name, ST, target, ST, target, ...] }, the places with the most
- * stores first; target '' is the town's own page, '=' a county page, otherwise the slug of the county page that
- * lists the town. states: the model; have: the built paths. */
+ * stores first (places with a page before places listed on another page); target '=' is the place's own page,
+ * otherwise the address under the state page (a county page, a section). */
 export function townLetters(states, have) {
   const all = new Map();
   for (const st of states) {
     const ix = stateIndex(st, have);
     const put = (slug, name, target, n) => (all.get(slug) || all.set(slug, { name, list: [] }).get(slug)).list.push([st.code, target, n]);
-    const cn = new Map(st.counties.map((c) => [c.slug, c.stores.length]));
-    for (const [slug, label] of ix.c) put(slug, label, '=', cn.get(slug));
-    st.cities.forEach((city, i) => {
-      const [slug, name, county, own] = ix.t[i];
-      if (own) put(slug, name, '', city.stores.length);
-      else if (county >= 0) put(slug, name, ix.c[county][0], city.stores.length / 10); // folded towns after real pages
-    });
+    st.counties.forEach((county, i) => { const [slug, name, target] = ix.c[i]; put(slug, name, target ?? '=', target == null ? county.stores.length : county.stores.length / 10); });
+    st.cities.forEach((city, i) => { const [slug, name, target] = ix.t[i]; put(slug, name, target ?? '=', target == null ? city.stores.length : city.stores.length / 10); });
   }
   const out = {};
   for (const [slug, { name, list }] of [...all].sort(([a], [b]) => a.localeCompare(b))) {
@@ -102,14 +123,14 @@ export function townLetters(states, have) {
   return out;
 }
 
-/** The 404 page (replaces pages.mjs notFoundPage; build.mjs swaps it in once every other page is known). */
+/** The 404 page (build.mjs adds it once every other page is known). */
 export function notFoundPage(pages, states, root) {
   const v = assetVersion(root);
   const data = inlineData(pages, states);
   const have = built(pages);
   const link = (href, label) => (have.has(href) ? `<li><a href="${href}">${esc(label)}</a></li>` : '');
   const main = `<h1>We could not find that page</h1>
-<p class="lead">The address may be mistyped, or the page has moved. A small town may be listed on its county page.</p>
+<p class="lead">The address may be mistyped, or the page has moved. A place with only a few stores has no page of its own: its stores are listed on its county or state page.</p>
 <link rel="stylesheet" href="/assets/css/notfound.css?v=${v}">
 <p class="nf-asked" hidden>You asked for <code id="nf-path"></code></p>
 <section id="nf-did" class="nf-did" hidden aria-labelledby="nf-did-h"><h2 id="nf-did-h">Did you mean</h2><ol></ol><p class="nf-note" hidden></p></section>

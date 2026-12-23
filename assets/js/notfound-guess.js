@@ -59,7 +59,7 @@ const JUNK = new Set(['wp', 'admin', 'wordpress', 'login', 'xmlrpc', 'env', 'git
 const NOISE = new Set(['ebt', 'snap', 'store', 'stores', 'shop', 'shops', 'near', 'me', 'nearby', 'food', 'stamp', 'stamps', 'accept', 'accepts', 'accepting', 'accepted',
   'take', 'takes', 'taking', 'that', 'which', 'where', 'what', 'who', 'can', 'i', 'use', 'my', 'the', 'in', 'of', 'and', 'for', 'at', 'to', 'a', 'an', 'is', 'are', 'does', 'do',
   'with', 'card', 'cards', 'benefits', 'html', 'htm', 'php', 'index', 'www', 'page', 'pages', 'list', 'lists', 'retailer', 'retailers', 'location', 'locations', 'open',
-  'state', 'states', 'us', 'usa', 'all', 'by', 'or', 'on', 'pin', 'get', 'find', 'finder', 'search', 'zip', 'zipcode', 'code', 'utm', 'source', 'amp', 'ebtnearby', 'com']);
+  'state', 'states', 'us', 'usa', 'all', 'by', 'or', 'on', 'pin', 'get', 'find', 'finder', 'search', 'zip', 'zipcode', 'code', 'utm', 'source', 'amp', 'program', 'programs', 'ebtnearby', 'com']);
 // Words that end a county name; optional when matching ("fulton" finds Fulton County).
 const COUNTY_END = new Set(['county', 'co', 'cnty', 'parish', 'borough', 'census', 'area', 'municipality']);
 // Same word written two ways in place names (st-louis, fort-collins, mt-pleasant).
@@ -212,20 +212,27 @@ export function suggest(g, data = {}, ctx = {}, max = 8) {
   const st = ctx.zip?.st || (g.st && stOf(g.st) ? g.st : null);
   const S = st && stOf(st), base = S ? `/${S[2]}/` : null;
   const ix = st && ctx.st;
-  const nameT = (t) => t[1] || nice(t[0]);
-  const nameC = (i) => ix.c[i][1] || nice(ix.c[i][0]);
-  const townHref = (t) => (t[3] ? `${base}${t[0]}/` : t[2] >= 0 ? `${base}${ix.c[t[2]][0]}/` : base);
-  const townAdd = (score, t, why) => {
-    if (t[3]) add(score, townHref(t), `Stores in ${nameT(t)}, ${st}`, 'town', why);
-    else if (t[2] >= 0) add(score, townHref(t), `${nameT(t)}, ${st}: on the ${nameC(t[2])} page`, 'town', `${nameT(t)} is listed on its county page`);
+  // Index entries are [slug, name, target?]: no target is the place's own page, otherwise an address under the
+  // state page (a county page, or the section of a page that lists a place with no page of its own).
+  const name = (e) => e[1] || nice(e[0]);
+  const own = (e) => e.length < 3;
+  const href = (e) => (own(e) ? `${base}${e[0]}/` : `${base}${e[2]}`);
+  const countyOf = (target) => { const c = ix.c.find((x) => own(x) && target.startsWith(`${x[0]}/`)); return c ? name(c) : null; };
+  // A place with no page: "Luthersville, GA: on the Meriwether County page"; a city the county page already lists
+  // in full (Fort Wayne): "Fort Wayne, IN: Allen County page".
+  const placeAdd = (score, e, kind, why) => {
+    if (own(e)) { add(score, href(e), `Stores in ${name(e)}, ${st}`, kind, why); return; }
+    const county = countyOf(e[2]), section = e[2].includes('#');
+    if (county && !section) add(score, href(e), `${name(e)}, ${st}: ${county} page`, kind, `The ${county} page lists every store in ${name(e)}`);
+    else add(score, href(e), `${name(e)}, ${st}: on the ${county || S[1]} page`, kind, `${name(e)} has only a few stores; they are listed on the ${county || S[1]} page`);
   };
   let placeHit = false, placeNear = false, pageHit = false, explained = false;
 
   // A ZIP code: its ZIP area page, else the town or county page that lists it.
   if (g.zip && ix) {
     const z = ix.z?.[g.zip], t = z && ix.t[z[0]];
-    if (t && z[1]) add(100, `${townHref(t)}${g.zip}/`, `Stores in ZIP ${g.zip} (${nameT(t)}, ${st})`, 'zip', 'ZIP code page');
-    if (t) townAdd(98, t, `ZIP ${g.zip} is in ${nameT(t)}`);
+    if (t && z[1] != null) add(100, `${base}${z[1]}`, `Stores in ZIP ${g.zip} (${name(t)}, ${st})`, 'zip', z[1].includes('#') ? `Listed on the ${name(t)} page` : 'ZIP code page');
+    if (t) placeAdd(98, t, 'town', `ZIP ${g.zip} is in ${name(t)}`);
     if (t) placeHit = explained = true;
   }
   const zipFound = !!(g.zip && ix && ix.z?.[g.zip]);
@@ -242,32 +249,31 @@ export function suggest(g, data = {}, ctx = {}, max = 8) {
   if (ix && (rest.length || g.whole.length)) {
     const words = g.cityWords.map((w) => w.filter((x) => !chainWords.has(x))).filter((w) => w.length);
     const counties = matchPlaces(words, ix.c.map((c) => c[0]), { segs: g.whole, max: 3 });
-    // A town with no page of its own counts 1.2 edits worse, so "los-angles" (a spelling in the feed, folded
+    // A town listed in a section (no page of its own) counts 1.2 edits worse, so "los-angles" (a spelling in the feed, folded
     // into its county) puts the Los Angeles page first.
-    const towns = matchPlaces(words, ix.t.map((t) => t[0]), { segs: g.whole, max: 6 }).map((h) => (ix.t[h.i][3] ? h : { ...h, raw: h.d, d: h.d + 1.2 }));
+    const towns = matchPlaces(words, ix.t.map((t) => t[0]), { segs: g.whole, max: 6 }).map((h) => (own(ix.t[h.i]) || !ix.t[h.i][2].includes('#') ? h : { ...h, raw: h.d, d: h.d + 1.2 }));
     const saysCounty = g.segs.flat().some((w) => COUNTY_END.has(w));
     const all = [...counties.map((h) => ({ ...h, c: true })), ...towns].sort((a, b) => (a.d + (a.c && !saysCounty ? 0.05 : 0)) - (b.d + (b.c && !saysCounty ? 0.05 : 0)));
     for (const h of all) {
       const sc = 95 - h.d * 8;
-      if (h.c) add(sc, `${base}${ix.c[h.i][0]}/`, `Stores in ${nameC(h.i)}, ${st}`, 'county', h.d ? 'Closest county name' : 'County page');
-      else townAdd(sc, ix.t[h.i], h.d ? 'Closest town name' : 'Town page');
+      placeAdd(sc, h.c ? ix.c[h.i] : ix.t[h.i], h.c ? 'county' : 'town', h.d ? `Closest ${h.c ? 'county' : 'town'} name` : `${h.c ? 'County' : 'Town'} page`);
       if ((h.raw ?? h.d) < 1) placeHit = explained = true;
       if ((h.raw ?? h.d) <= 1.5) placeNear = true;
     }
   }
-  // Store types, incentives, new and stopped stores: the state's page when it was built, else the national one.
-  const k = new Set(ix?.k || []);
+  // Store types, incentives, new and stopped stores: the state's page or section (k), else the national page.
+  const k = ix?.k || {};
   for (const code of g.kinds) {
     const t = types.find((x) => x[1] === code);
     if (!t) continue;
-    if (st && k.has(t[0])) add(placeHit ? 88 : 92, `${base}${t[0]}/`, `${t[2]} that take EBT in ${S[1]}`, 'type', 'Store type page');
+    if (st && k[t[0]]) add(placeHit ? 88 : 92, k[t[0]], `${t[2]} that take EBT in ${S[1]}`, 'type', k[t[0]].includes('#') ? `Listed on the ${S[1]} page` : 'Store type page');
     else if (!st) add(72, '/#states', `${t[2]}: pick your state on the home page`, 'type', 'Browse by kind of store');
     explained = true;
   }
   for (const tp of g.topics) {
     if (TOPIC_PAGE[tp]) {
       const slug = TOPIC_PAGE[tp], nat = fixed.find(([p]) => p === `/${slug}/`);
-      if (st && k.has(slug)) add(placeHit ? 88 : 91, `${base}${slug}/`, `${TOPIC_LABEL[tp]} in ${S[1]}`, 'topic', 'State page');
+      if (st && k[slug]) add(placeHit ? 88 : 91, k[slug], `${TOPIC_LABEL[tp]} in ${S[1]}`, 'topic', k[slug].includes('#') ? 'Listed on the national page' : 'State page');
       if (nat) add(st ? 70 : 89, nat[0], `${TOPIC_LABEL[tp]}${st ? ', all states' : ''}`, 'topic', 'National page');
     } else {
       const p = fixed.find(([x]) => x === tp);
@@ -286,13 +292,15 @@ export function suggest(g, data = {}, ctx = {}, max = 8) {
   if (!st && rest.length && ctx.letters) {
     const slugs = Object.keys(ctx.letters);
     for (const { i, d } of matchPlaces(g.cityWords, slugs, { segs: g.whole, max: 4 })) {
-      const e = ctx.letters[slugs[i]], name = e[0] || nice(slugs[i]);
+      const e = ctx.letters[slugs[i]], nm = e[0] || nice(slugs[i]);
       for (let j = 1; j + 1 < e.length && j < 7; j += 2) {
         const s = stOf(e[j]);
         if (!s) continue;
-        const target = e[j + 1], href = target === '' || target === '=' ? `/${s[2]}/${slugs[i]}/` : `/${s[2]}/${target}/`;
-        const label = target === '' || target === '=' ? `Stores in ${name}, ${e[j]}` : `${name}, ${e[j]}: on its county page`;
-        add((e[j] === g.hint ? 84 : 80) - d * 8, href, label, target === '=' ? 'county' : 'town', d ? 'Closest place name' : (target === '' || target === '=' ? 'Place page' : `${name} is listed on its county page`));
+        const target = e[j + 1], page = target === '=';
+        const where = page ? '' : /^[a-z0-9-]+\//.test(target) ? nice(target.split('/')[0]) : s[1];
+        add((e[j] === g.hint ? 84 : 80) - d * 8 - (page ? 0 : 2), page ? `/${s[2]}/${slugs[i]}/` : `/${s[2]}/${target}`,
+          page ? `Stores in ${nm}, ${e[j]}` : `${nm}, ${e[j]}: on the ${where} page`, /county|parish|borough/.test(slugs[i]) ? 'county' : 'town',
+          d ? 'Closest place name' : page ? 'Place page' : `${nm} is listed on the ${where} page`);
       }
       if (d < 1) placeHit = explained = true;
     }

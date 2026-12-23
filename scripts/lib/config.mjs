@@ -20,7 +20,6 @@ export const SLEEP_MS = 1000;
 
 // Cloudflare Pages allows 20,000 files per deploy. Keep a margin.
 export const FILE_LIMIT = 19000;
-export const CITY_MIN_STORES = 5;
 export const DROP_LIMIT = 0.05;           // abort when the store count falls more than 5% vs last week
 export const RECENT_DAYS = 30;            // "new" and "stopped" pages cover this many days
 export const ITEMLIST_MAX = 100;          // ItemList schema lists at most this many stores

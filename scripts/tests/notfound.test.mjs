@@ -20,10 +20,17 @@ const rows = [
   ...Array.from({ length: 7 }, () => store('St. Marys', 'Camden', '31558')),
   ...Array.from({ length: 5 }, () => store('Fort Valley', 'Peach', '31030', 'CV')),
   ...Array.from({ length: 3 }, () => store('Mount Vernon', 'Montgomery', '30445')),
+  ...Array.from({ length: 20 }, () => store('Fort Wayne', 'Allen', '46802')),
+  ...Array.from({ length: 3 }, () => store('New Haven', 'Allen', '46774')),
+  ...Array.from({ length: 6 }, () => store('Manchester', 'Meriwether', '31816')),
+  ...Array.from({ length: 2 }, () => store('Luthersville', 'Meriwether', '30251')),
 ];
-const ga = buildState('GA', rows, 5);
-const have = new Set(['/georgia/', ...ga.counties.map((c) => c.url), ...ga.cities.filter((c) => c.hasPage).map((c) => c.url),
-  ...ga.cities.flatMap((c) => c.zips.map((z) => z.url)), '/georgia/grocery-stores/', '/georgia/farmers-markets/', '/georgia/new-snap-retailers/']);
+// Built the real way (quality bar in model.mjs): Atlanta has ZIP pages, Decatur, St. Marys, Fort Valley and
+// Luthersville are sections of their county page, Montgomery County a section of the state page, and Fort Wayne
+// repeats Allen County's list, so Allen County's page stands for it.
+const ga = buildState('GA', rows, 15);
+const have = new Set(['/georgia/', ...ga.counties.filter((c) => c.hasPage).map((c) => c.url), ...ga.cities.filter((c) => c.hasPage).map((c) => c.url),
+  ...ga.cities.flatMap((c) => c.zips.map((z) => z.url)), '/georgia/grocery-stores/', '/georgia/new-snap-retailers/']);
 const ix = stateIndex(ga, have);
 const data = {
   s: STATES.map((s) => [s.code, s.name, s.slug]),
@@ -103,18 +110,22 @@ test('matchChain finds chains in "does X take EBT" addresses and misspellings', 
   assert.equal(c('/georgia/atlanta/'), undefined);
 });
 
-test('stateIndex lists only built pages; a small town points at its county page', () => {
+test('stateIndex: every target is a built page or a section of one', () => {
   const t = (name) => ix.t.find((x) => x[0] === slugify(name));
-  assert.equal(t('Atlanta')[3], 1);
-  assert.equal(t('Avondale Estates')[3], undefined);
-  assert.equal(ix.c[t('Avondale Estates')[2]][0], 'dekalb-county');
-  assert.deepEqual(ix.z['30303'], [ix.t.indexOf(t('Atlanta')), 1]);
-  assert.deepEqual(ix.k, ['farmers-markets', 'grocery-stores', 'new-snap-retailers']);
-  // A county page that is no longer built drops out, and its small towns fall back to the state page.
+  assert.deepEqual(t('Atlanta'), ['atlanta', '']);
+  assert.equal(t('Avondale Estates')[2], 'dekalb-county/#avondale-estates');
+  assert.equal(t('Luthersville')[2], 'meriwether-county/#luthersville');
+  assert.equal(t('Fort Wayne')[2], 'allen-county/');
+  assert.equal(t('Mount Vernon')[2], '#montgomery-county');
+  assert.equal(ix.c.find((c) => c[0] === 'montgomery-county')[2], '#montgomery-county');
+  assert.equal(ix.z['30303'][1], 'atlanta/30303/');
+  assert.equal(ix.k['grocery-stores'], '/georgia/grocery-stores/');
+  assert.equal(ix.k['farmers-markets'], '/georgia/#type-farmers-markets');
+  for (const e of [...ix.c, ...ix.t]) if (e.length > 2) assert.ok(have.has(`/georgia/${e[2]}`.split('#')[0]), e.join(' '));
+  // A county page that is not built: its towns fall back to the state page, never to a missing page.
   const fewer = new Set([...have].filter((p) => p !== '/georgia/dekalb-county/'));
   const ix2 = stateIndex(ga, fewer);
-  assert.ok(!ix2.c.some((c) => c[0] === 'dekalb-county'));
-  assert.equal(ix2.t.find((x) => x[0] === 'avondale-estates')[2], -1);
+  assert.equal(ix2.t.find((x) => x[0] === 'avondale-estates')[2], '');
 });
 
 test('suggest: real-shaped broken addresses, best guess first', () => {
@@ -124,16 +135,18 @@ test('suggest: real-shaped broken addresses, best guess first', () => {
   assert.equal(top('/georgia/fulton/'), '/georgia/fulton-county/');
   assert.equal(top('/georgia/fulton-co/'), '/georgia/fulton-county/');
   assert.equal(top('/georgia/de-kalb-county/'), '/georgia/dekalb-county/');
-  assert.equal(top('/georgia/avondale-estates/'), '/georgia/dekalb-county/');
-  assert.equal(top('/georgia/saint-marys/'), '/georgia/st-marys/');
-  assert.equal(top('/georgia/ft-valley/'), '/georgia/fort-valley/');
-  assert.equal(top('/georgia/mt-vernon/'), '/georgia/montgomery-county/');
+  assert.equal(top('/georgia/avondale-estates/'), '/georgia/dekalb-county/#avondale-estates');
+  assert.equal(top('/georgia/luthersville/'), '/georgia/meriwether-county/#luthersville');
+  assert.equal(top('/georgia/fort-wayne/'), '/georgia/allen-county/');
+  assert.equal(top('/georgia/saint-marys/'), '/georgia/camden-county/#st-marys');
+  assert.equal(top('/georgia/ft-valley/'), '/georgia/peach-county/#fort-valley');
+  assert.equal(top('/georgia/mt-vernon/'), '/georgia/#montgomery-county');
   assert.equal(top('/30303/'), '/georgia/atlanta/30303/');
-  assert.equal(top('/zip/30002/'), '/georgia/dekalb-county/');
-  assert.equal(top('/georgia/30030/'), '/georgia/decatur/');
+  assert.equal(top('/zip/30002/'), '/georgia/dekalb-county/#avondale-estates');
+  assert.equal(top('/georgia/30030/'), '/georgia/dekalb-county/#decatur');
   assert.equal(top('/does-wallmart-take-ebt/'), '/does-walmart-take-ebt/');
   assert.equal(top('/dollar-general/'), '/does-dollar-general-take-ebt/');
-  assert.equal(top('/georgia/farmers-market/'), '/georgia/farmers-markets/');
+  assert.equal(top('/georgia/farmers-market/'), '/georgia/#type-farmers-markets');
   assert.equal(top('/georgia/grocery/'), '/georgia/grocery-stores/');
   assert.equal(top('/georgia/new-stores/'), '/georgia/new-snap-retailers/');
   assert.equal(top('/gusnip/'), '/snap-incentives/');
@@ -142,9 +155,9 @@ test('suggest: real-shaped broken addresses, best guess first', () => {
   assert.equal(top('/my-store/'), '/my-stores/');
   assert.equal(top('/chain/'), '/chains/');
   assert.equal(top('/atlanta/'), '/georgia/atlanta/');
-  assert.equal(top('/decatur/'), '/georgia/decatur/');
+  assert.equal(top('/decatur/'), '/georgia/dekalb-county/#decatur');
   assert.equal(top('/georiga/'), '/georgia/');
-  assert.equal(top('/georgia/supermarkets/'), '/georgia/'); // not built in the fixture: no link to it
+  assert.equal(top('/georgia/supermarkets/'), '/georgia/#type-supermarkets'); // no page in the fixture: its section
 });
 
 test('suggest: no more than 8, no duplicates, only indexed pages, search box words', () => {
@@ -153,7 +166,7 @@ test('suggest: no more than 8, no duplicates, only indexed pages, search box wor
     assert.ok(list.length <= 8, p);
     assert.equal(new Set(list.map((s) => s.href)).size, list.length, p);
     for (const s of list) {
-      const u = s.href.replace(/#.*$/, '');
+      const u = s.href.replace(/#.*$/, '') || '/';
       assert.ok(u === '/' || have.has(u) || data.p.some(([x]) => x === u) || /^\/does-[a-z0-9-]+-take-ebt\/$/.test(u), `${p} -> ${u}`);
     }
   }
@@ -208,16 +221,24 @@ test('site: real broken addresses guess pages that exist on disk', { skip: !has 
     else if (g.rest.length) ctx.letters = Object.assign({}, ...[...new Set(g.cityWords.map((w) => w[0][0]))].slice(0, 3).map((l) => rd(`nf/towns/${l}.json`) || {}));
     return suggest(g, d, ctx);
   };
-  const exists = (u) => u === '/' || fs.existsSync(path.join(DIST, u, 'index.html'));
+  // A guess is a built page, or a section of one: the #id must be on that page.
+  const exists = (href) => {
+    const [u, id] = href.split('#');
+    if (u === '/' && !id) return true;
+    const f = path.join(DIST, u, 'index.html');
+    return fs.existsSync(f) && (!id || fs.readFileSync(f, 'utf8').includes(`id="${id}"`));
+  };
   const cases = {
     '/georgia/atlanta-ga/': '/georgia/atlanta/', '/georiga/': '/georgia/', '/30303/': null, '/does-wallmart-take-ebt/': '/does-walmart-take-ebt/',
-    '/georgia/farmers-market/': '/georgia/farmers-markets/', '/texas/new-stores/': '/texas/new-snap-retailers/', '/california/los-angles/': '/california/los-angeles/',
+    '/georgia/farmers-market/': '/georgia/farmers-markets/', '/texas/new-stores/': null, '/california/los-angles/': '/california/los-angeles/',
     '/springfield/': null, '/fl/miami/': '/florida/miami/', '/abuot/': '/about/', '/georgia/fulton/': '/georgia/fulton-county/',
+    '/georgia/luthersville/': '/georgia/meriwether-county/#luthersville', '/indiana/fort-wayne/': '/indiana/allen-county/',
+    '/georgia/avondale-estates/': null, '/zip/30002/': null, '/georgia/farmers-markets/': null, '/texas/new-snap-retailers/': null,
   };
   for (const [p, want] of Object.entries(cases)) {
     const list = run(p);
     assert.ok(list.length, p);
     if (want) assert.equal(list[0].href, want, p);
-    for (const s of list) assert.ok(exists(s.href.replace(/#.*$/, '')), `${p} -> ${s.href}`);
+    for (const s of list) assert.ok(exists(s.href), `${p} -> ${s.href}`);
   }
 });

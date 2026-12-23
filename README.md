@@ -24,7 +24,9 @@ static files. No server, no database, no framework, no npm dependencies, no AI.
 5. JSON per county (`/data/<st>/<county>.json`), places index, ZIP shards.
 6. HTML pages, checked by `scripts/lib/safety.mjs` (disclaimer in header and footer, no card or PIN forms).
 7. Sitemap with honest lastmod (a page's date changes only when its content hash changes), IndexNow list.
-8. File budget: the city page minimum rises above 5 stores if the site would pass 19,000 files.
+8. Quality bar (`scripts/lib/quality.mjs`): no thin pages. A place below its minimum gets no page; its stores
+   are listed on the parent page. The build prints what each threshold cut.
+9. File budget: the city page minimum rises above 15 stores if the site would pass 19,000 files.
 
 Last week's state is never committed: it is `state.tar.gz` on the newest `state-*` GitHub Release.
 
@@ -33,17 +35,18 @@ Last week's state is never committed: it is `state.tar.gz` on the newest `state-
 | URL | What |
 | --- | --- |
 | `/` | ZIP / city search (client side), Use my location, states |
-| `/georgia/` | State: counts by type, counties, top cities |
-| `/georgia/fulton-county/` | County: every store as plain HTML, grouped by city |
-| `/georgia/atlanta/` | City (only with 5+ stores) |
-| `/georgia/farmers-markets/` etc. | Store type per state |
-| `/georgia/snap-incentives/`, `/snap-incentives/` | Incentive programs (GusNIP, Waiver) |
-| `/georgia/new-snap-retailers/`, `/georgia/stopped-accepting-snap/` | Last 30 days of changes (and national) |
-| `/about/`, `/404.html` | About and privacy, not found |
+| `/georgia/` | State: counts by type, counties, top cities; stores of counties under 5 stores |
+| `/georgia/fulton-county/` | County (5+ stores): every store as plain HTML, grouped by city |
+| `/georgia/atlanta/` | City (15+ stores, not the same list as its county) |
+| `/georgia/farmers-markets/` etc. | Store type per state (10+ stores) |
+| `/georgia/snap-incentives/`, `/snap-incentives/` | Incentive programs (GusNIP, Waiver); state page with 5+ stores |
+| `/georgia/new-snap-retailers/`, `/georgia/stopped-accepting-snap/` | Last 30 days of changes (state page with 5+, and national) |
+| `/about/` | About and privacy |
+| `/404.html` | Not found (a real 404, noindex): "Did you mean" links from the address (state, town, county, ZIP, chain, store type), pointing at the page or section that lists the place; the search box; every state |
 | `/does-dollar-general-take-ebt/`, `/chains/` | Chain pages (alias table in scripts/lib/chains.mjs, 50+ locations) |
 | `/my-stores/` | Saved stores (on the phone only), marked when they leave USDA's list |
 | `/<state>/feed.xml` | RSS of new and closed stores |
-| `/<state>/<city>/<zip>/` | ZIP areas of cities with 300+ stores (keeps pages light) |
+| `/<state>/<city>/<zip>/` | ZIP areas (10+ stores) of cities with 300+ stores (keeps pages light) |
 
 No page per store: details open in a pop-up from the county JSON.
 
