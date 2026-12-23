@@ -11,6 +11,7 @@ import {
   placeLinks, placeListSchema, plural, sideList, sourceLine, statTiles, storeItem, storeList, storeListSchema,
   typeCounts as typeCountsHtml,
 } from './html.mjs';
+import { mapPanel } from './html.mjs';
 
 /** Hero of a store-list page: "<gold>N stores</gold> take EBT in Place", the date line and type tiles. */
 function listHero(crumbs, n, place, counts, state) {
@@ -154,6 +155,7 @@ ${ctx.census ? `<p class="context">${esc(snapShareLine(ctx.census, findCounty(ct
 ${foodAccessLine(ctx.foodAccess, county.label, state.name) ? `<p class="context">${esc(foodAccessLine(ctx.foodAccess, county.label, state.name))}</p>` : ''}
 ${countyNote(county, state)}
 ${filters(counts)}
+${mapPanel(county.label, { json: [county.json] })}
 ${big ? `${placeLinks(`Towns in ${county.label}`, linked.map((g) => ({ ...g.city, count: g.stores.length })))}<p class="note">${esc(county.label)} has ${num(n)} stores. To keep pages light, stores in these towns are listed on each town's page.</p>` : ''}
 <section class="list" data-json="${esc(county.json)}">
 <h2>${big ? `${num(listedStores.length)} stores in smaller places` : `All ${num(n)} stores in ${esc(county.label)}`}</h2>
@@ -195,6 +197,7 @@ export function cityPage(city, state, ctx) {
   const main = `${confirmNote}
 ${cityNote(city, state)}
 ${filters(counts)}
+${mapPanel(city.name, { json: city.counties.map((c) => c.json), city: city.name })}
 ${split ? `${placeLinks(`Stores in ${city.name} by ZIP code`, [...city.zips, ...city.smallZips].sort((a, b) => a.zip.localeCompare(b.zip)).map((z) => ({ ...z, name: z.zip, count: z.stores.length })))}<p class="note">${esc(city.name)} has ${num(n)} stores. To keep pages light, each ZIP code with ${ZIP_MIN} or more stores has its own list; smaller ones are listed below.</p>` : ''}
 ${smallZips.length ? `<section class="list"><h2>${num(smallZips.reduce((a, z) => a + z.stores.length, 0))} stores in smaller ZIP codes</h2>${smallZips.map(zipGroup).join('\n')}</section>` : ''}
 <section class="list">
@@ -227,6 +230,7 @@ export function zipPage(z, city, state) {
   const main = `${confirmNote}
 ${zipNote(z, city, state)}
 ${filters(counts)}
+${mapPanel(`ZIP ${z.zip}`, { json: byCounty.map((g) => g.c.json), zip: z.zip })}
 <section class="list">
 <h2>All ${num(n)} stores in ${esc(z.zip)}</h2>
 ${byCounty.map((g) => storeList(g.stores, g.c.json)).join('\n')}

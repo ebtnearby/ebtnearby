@@ -18,7 +18,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { CACHE, DIST, FILE_LIMIT, ROOT, SITE, STATES, STATE_DIR, TYPES, slugify } from './lib/config.mjs';
+import { CACHE, DIST, FILE_LIMIT, MAP, ROOT, SITE, STATES, STATE_DIR, TYPES, slugify } from './lib/config.mjs';
 import { cleanRows } from './lib/clean.mjs';
 import { feedLastEdit, fetchState, stateFingerprints } from './lib/fetch.mjs';
 import { FULL_REFRESH_DAYS, fingerprintRows, sameFingerprint, statesToPull } from './lib/fingerprint.mjs';
@@ -228,8 +228,11 @@ const write = (rel, body) => {
 
 // Assets, with a version stamp for cache busting.
 const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/favicon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
-const assetV = crypto.createHash('sha1').update(assetFiles.map((f) => fs.readFileSync(path.join(ROOT, f))).join('')).digest('hex').slice(0, 10);
-for (const f of assetFiles) if (f !== 'assets/sw.js') write(f, fs.readFileSync(path.join(ROOT, f)));
+// Maps: loaded only when a visitor opens a map (site.js imports map.js, which loads Leaflet). Tile settings from config.
+assetFiles.push('assets/js/map.js', 'assets/css/map.css', 'assets/vendor/leaflet/leaflet.js', 'assets/vendor/leaflet/leaflet.css', 'assets/vendor/leaflet/LICENSE');
+const assetV = crypto.createHash('sha1').update(assetFiles.map((f) => fs.readFileSync(path.join(ROOT, f))).join('') + JSON.stringify(MAP)).digest('hex').slice(0, 10);
+const assetBody = (f) => (f === 'assets/js/map.js' ? fs.readFileSync(path.join(ROOT, f), 'utf8').replace('__MAP_CONFIG__', JSON.stringify(MAP)) : fs.readFileSync(path.join(ROOT, f)));
+for (const f of assetFiles) if (f !== 'assets/sw.js') write(f, assetBody(f));
 // PWA: service worker at the root (so it covers every page) and the web app manifest.
 write('sw.js', fs.readFileSync(path.join(ROOT, 'assets/sw.js'), 'utf8').replaceAll('__VERSION__', assetV));
 write('manifest.webmanifest', JSON.stringify({

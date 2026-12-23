@@ -13,6 +13,16 @@ export const SITE = {
   disclaimer: 'Not affiliated with USDA or any state agency.',
 };
 
+// Map tiles (assets/js/map.js, stamped in at build time as __MAP_CONFIG__). One place to switch the provider:
+// OpenStreetMap's own tile servers are free but meant for light use (tile usage policy: visible attribution,
+// a valid Referer, no heavy use, no offline prefetching). If traffic grows, point `tiles` at another raster
+// provider or a Cloudflare-cached proxy and update `attribution` to what that provider requires.
+export const MAP = {
+  tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+  maxZoom: 19,
+};
+
 export const API =
   'https://services1.arcgis.com/RLQu0rK7h4kbsBq5/arcgis/rest/services/snap_retailer_location_data/FeatureServer/0/query';
 export const PAGE_SIZE = 1000;

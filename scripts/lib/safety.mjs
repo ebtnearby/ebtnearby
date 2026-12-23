@@ -3,6 +3,7 @@
 //  - No form that could collect EBT card numbers, PINs or balances: the only form is the home search
 //    (no action, no method, an input with no name, so nothing is ever submitted), plus the pop-up's close form.
 //  - No USDA or agency logos (no image whose path or alt names one).
+//  - No map code or tiles in the page: Leaflet, map.js and tiles load only when a visitor opens a map.
 import { SITE } from './config.mjs';
 
 export function checkPage(where, html) {
@@ -28,4 +29,5 @@ export function checkPage(where, html) {
     if (/usda|fns|seal|logo-gov/i.test(m[0])) fail(`agency image: ${m[0]}`);
   }
   if (/type="password"/i.test(html)) fail('password field');
+  if (/vendor\/leaflet|leaflet\.(js|css)|tile\.openstreetmap|\/assets\/js\/map\.js|\/assets\/css\/map\.css/.test(html)) fail('map code or tiles in the page HTML (maps load only on tap)');
 }

@@ -3,6 +3,8 @@
 //  - Store data (/data/*.json): the saved copy at once, refreshed in the background, so a county you looked at
 //    works offline. At most 40 data files are kept (oldest dropped) to stay small on cheap phones.
 //  - Styles, script and icons: saved copy first (their URLs change with every release).
+//  - Maps: map.js and Leaflet (/assets/js/map.js, /assets/vendor/leaflet/) are kept after the first time a map is
+//    opened (the /assets/ rule). Map tiles come from another site and are never cached or prefetched here.
 // Nothing personal is cached: no searches, no location. Build stamps VERSION.
 const VERSION = '__VERSION__';
 const SHELL = `ebtn-shell-${VERSION}`, PAGES = 'ebtn-pages', DATA = 'ebtn-data';

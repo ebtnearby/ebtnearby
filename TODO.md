@@ -50,6 +50,9 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
       every day against USDA data" or "Updated when USDA updates its list". Left for after the `index-policy`
       merge (those strings live in pages.mjs/html.mjs). Changing them moves every page's lastmod once.
 - [ ] Per-state guard floor: a pulled state must drop 5% **and** 20+ stores to abort (`STATE_DROP_MIN`). Keep 20?
+- Map tiles: OpenStreetMap's free servers for now (light use only). If map traffic grows, pick a provider (some need
+  an account or key: MapTiler, Stadia Maps, Thunderforest, Mapbox) or a Cloudflare-cached proxy; one constant
+  `MAP` in config.mjs. Not signed up for anything.
 
 ## Out of scope (owner, 2026-12-22): do not build
 - "Can I buy ___ with EBT?" pages. Spanish version.
@@ -59,6 +62,9 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 ## Done (2026-12-22)
 - [x] Smart 404 like DOTDecoded (2026-12-22): "Did you mean" links from the missing address (state, town or county,
   ZIP, chain, store type, incentives, new/closed), only to pages or sections this build made. See CLAUDE.md "Not found page".
+- Maps (owner request 2026-12-22), done 2026-12-22: county, city and ZIP pages get "Show these stores on a map"
+  (self-hosted Leaflet, OpenStreetMap, loaded only on tap, type colours, clustering, Stores near me); the store pop-up
+  gets "Show on a map". Home farms never mapped. See CLAUDE.md "Maps".
 - Redesign from the owner mockups (County page desktop + phone): green hero with gold count, search card, store
   cards with avatar + bookmark, sidebar, FAQ accordion, dark footer, iOS tab bar on phones, menu sheet with Get app.
 - Home page from the owner mockup "v2 Home": hero search, stat cards, kind picker + state tile map, chains, FAQ.

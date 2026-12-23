@@ -1,0 +1,39 @@
+/* EBTNearby map styles, loaded by assets/js/map.js together with Leaflet, only when a visitor opens a map.
+   Dots use the avatar colours (--av-XX from site.css). The OpenStreetMap attribution stays visible.
+   Tiles are inverted and dimmed in dark mode. */
+.smap-panel { margin-top: 10px; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 10px; }
+.smap-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.smap-h { margin: 0 auto 0 4px; }
+.smap-btn { min-height: 44px; padding: 0 14px; border: 0; border-radius: 11px; background: var(--fill-2); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.smap-btn[aria-pressed="true"] { background: var(--gold); color: var(--gold-ink); }
+.smap-map { height: min(460px, 62vh); border-radius: 12px; overflow: hidden; background: var(--fill); }
+.pop-map-in { width: 100%; height: 180px; }
+.pop-map .smap-off { position: absolute; margin: 0; }
+@media (max-width: 640px) { .smap-map { height: min(380px, 58vh); } }
+.smap-off { margin: 8px 4px 0; color: var(--danger); font-size: .9rem; }
+.smap-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 4px 4px; padding: 0; font-size: .88rem; color: var(--ink-2); }
+.smap-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.smap-legend li.dim { opacity: .4; }
+.smap-legend .mp { width: 14px; height: 14px; border-width: 2px; }
+.smap-note { margin: 6px 4px 0; font-size: .86rem; color: var(--ink-2); }
+.smap-here h3 { margin: 14px 4px 8px; font-size: 1.05rem; }
+.smap-here .hint { margin: 10px 4px 0; }
+.mpin { background: none; border: 0; display: grid !important; place-items: center; }
+.mpin:focus-visible, .mpin-big:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 50%; }
+.mp { display: block; width: 20px; height: 20px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); background: var(--av-OT); }
+.mp-SM { background: var(--av-SM); } .mp-SS { background: var(--av-SS); } .mp-GR { background: var(--av-GR); } .mp-FM { background: var(--av-FM); }
+.mp-SP { background: var(--av-SP); } .mp-RM { background: var(--av-RM); } .mp-CV { background: var(--av-CV); } .mp-OT { background: var(--av-OT); }
+.mp-me { display: block; width: 18px; height: 18px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(26, 115, 232, .25); }
+.mcl { display: grid; place-items: center; border-radius: 50%; background: var(--g-600); color: #fff; font-weight: 800; font-size: .82rem; border: 3px solid rgba(255, 255, 255, .9); box-shadow: 0 0 0 4px rgba(35, 97, 75, .25), 0 2px 6px rgba(0, 0, 0, .3); }
+.mcl-s { width: 32px; height: 32px; } .mcl-m { width: 38px; height: 38px; } .mcl-l { width: 44px; height: 44px; font-size: .76rem; }
+.leaflet-container { font: inherit; }
+.leaflet-container .leaflet-control-attribution { font-size: 11px; background: rgba(255, 255, 255, .85); color: #333; }
+.leaflet-container .leaflet-control-attribution a { color: #0b5c43; }
+.leaflet-touch .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
+@media (prefers-color-scheme: dark) {
+  .smap-map .leaflet-tile-pane, .pop-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
+  .leaflet-container .leaflet-control-attribution { background: rgba(22, 33, 29, .88); color: #c9d3ce; }
+  .leaflet-container .leaflet-control-attribution a { color: #8fd8b5; }
+  .leaflet-bar a { background: #16211d; color: #eef3f0; border-bottom-color: #2a3833; }
+  .mcl { background: #2b7357; }
+}

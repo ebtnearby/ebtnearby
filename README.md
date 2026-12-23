@@ -63,6 +63,9 @@ No page per store: details open in a pop-up from the county JSON.
   reason only; shown only when GA4_ID is set).
 - Filters remember the last type; lists put supermarkets and grocery stores first. Share and Print buttons.
 - Service worker (assets/sw.js): pages and county data you viewed work offline.
+- Maps (assets/js/map.js, loaded only on tap): "Show these stores on a map" on county, city and ZIP pages and
+  "Show on a map" in the store pop-up. Self-hosted Leaflet 1.9.4 (assets/vendor/leaflet, BSD-2) with
+  OpenStreetMap tiles; the tile provider is the `MAP` constant in scripts/lib/config.mjs. Home farms are never mapped.
 
 ## Setup (one time)
 

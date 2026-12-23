@@ -119,16 +119,20 @@
   const pop = $('store-pop');
   const REPORTED = 'ebtn-reported';
   const canReport = () => typeof window.gtag === 'function';
-  document.addEventListener('click', async (e) => {
+  document.addEventListener('click', (e) => {
     const btn = e.target.closest('button.sn');
     if (!btn || !pop) return;
     const li = btn.closest('[data-id]');
     const holder = li && li.closest('[data-json]');
     if (!li || !holder) return;
-    const id = Number(li.dataset.id);
+    openStore(holder.dataset.json, Number(li.dataset.id), btn.textContent);
+  });
+  // Opens the pop-up for one store of a county file (store names in lists, and map pins in map.js).
+  async function openStore(json, id, name) {
+    const holder = { dataset: { json } };
     const body = pop.querySelector('.pop-body');
-    body.innerHTML = `<div class="grabber" aria-hidden="true"></div><h2 id="pop-title">${esc(btn.textContent)}</h2><p>Loading details…</p>`;
-    if (typeof pop.showModal === 'function') pop.showModal(); else pop.setAttribute('open', '');
+    body.innerHTML = `<div class="grabber" aria-hidden="true"></div><h2 id="pop-title">${esc(name)}</h2><p>Loading details…</p>`;
+    if (!pop.open) { if (typeof pop.showModal === 'function') pop.showModal(); else pop.setAttribute('open', ''); }
     try {
       const data = await getJSON(holder.dataset.json);
       const st = data.st;
@@ -146,6 +150,7 @@
       const reported = store.get(REPORTED, []).includes(s.id);
       body.innerHTML = `<div class="grabber" aria-hidden="true"></div><h2 id="pop-title">${esc(s.n)}</h2>`
         + `<dl class="group">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`
+        + (s.lat != null && !s.p ? '<div class="pop-map"><button type="button" class="pop-map-open">Show on a map</button></div>' : '')
         + '<div class="actions">'
         + (dir ? `<a class="act primary" href="${esc(dir)}" target="_blank" rel="noopener nofollow">Get directions</a>` : '')
         + `<button type="button" class="act save-store" aria-pressed="${isSaved(s.id)}">${isSaved(s.id) ? 'Saved to My stores' : 'Save to My stores'}</button>`
@@ -170,11 +175,41 @@
           body.querySelector('.report').innerHTML = '<p class="note" role="status">Thanks, reported. We check reports against the next weekly USDA update.</p>';
         });
       }
+      // Store map: on tap, or at once when Leaflet is already loaded (the visitor opened a map on this page).
+      const pm = body.querySelector('.pop-map');
+      if (pm) {
+        const show = () => loadMap().then((m) => m.storeMap(pm, s, mapApi)).catch(() => { pm.textContent = 'The map could not load. Use Get directions.'; });
+        if (window.L) show(); else pm.querySelector('button').addEventListener('click', show);
+      }
     } catch {
       body.insertAdjacentHTML('beforeend', '<p>Details could not load. The address on the page is current as of the last weekly update.</p>');
     }
-  });
+  }
   if (pop) pop.addEventListener('click', (e) => { if (e.target === pop) pop.close(); });
+
+  // ------------------------------------------------------------ maps (assets/js/map.js, loaded only on tap)
+  // Nothing map-related loads with the page: no Leaflet, no tiles. "Show these stores on a map" (.smap) and the
+  // pop-up's "Show on a map" import map.js, which loads the self-hosted Leaflet. Location stays in the browser.
+  const ASSET_V = ((document.currentScript && document.currentScript.src) || '').split('v=')[1] || '';
+  let mapMod = null;
+  const loadMap = () => (mapMod ||= import(`/assets/js/map.js?v=${ASSET_V}`).catch((e) => { mapMod = null; throw e; }));
+  // GA4 hooks: map_open { where: county|city|zip|store, stores }, map_pin_click { type }, sent through
+  // window.track() from the analytics code when it is present; without it they do nothing. Never a location.
+  const mapTrack = (name, params) => { try { if (typeof window.track === 'function') window.track(name, params); } catch { /* none */ } };
+  const mapApi = { openStore, getJSON, countyStores, itemHTML, miles, esc, num, TYPES, RANK, track: mapTrack, locKey: 'ebtn-loc' };
+  for (const box of document.querySelectorAll('.smap')) {
+    box.hidden = false;
+    const b = box.querySelector('.smap-open');
+    b.addEventListener('click', () => {
+      if (b.getAttribute('aria-expanded') === 'true') { loadMap().then((m) => m.closePlaceMap(box)); return; }
+      b.disabled = true;
+      b.querySelector('span').textContent = 'Loading the map…';
+      loadMap().then((m) => m.openPlaceMap(box, mapApi)).catch(() => {
+        b.disabled = false;
+        b.querySelector('span').textContent = 'The map could not load. Try again';
+      });
+    });
+  }
 
   // ------------------------------------------------------------ type filters (remembered)
   const TYPE_KEY = 'ebtn-type';
