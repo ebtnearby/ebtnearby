@@ -109,6 +109,11 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 ## Rules that are never broken (owner spec, 2026-12-22)
 - "Not affiliated with USDA or any state agency." in the **header and the footer** of every page (`SITE.disclaimer`).
   No USDA, FNS or state seals or logos. Nothing that looks like a government site.
+- **Never show the contact address** (owner 2026-12-23, against spam): not as text, and never in plain form in any
+  page, script, sitemap, JSON-LD or data file. "Email us" (`[data-email]`: footer link in `layout()`, button in
+  `aboutPage()` under `#contact`) is assembled from split parts at click time in `assets/js/site.js` (`mailTo()`,
+  subject "EBTNearby"). Without JS the link goes to `/about/#contact`, where a `<noscript>` note says email needs
+  JavaScript. `grep -rI '@gmail' dist assets scripts` must print nothing.
 - **Never collect EBT card numbers, PINs, balances or case numbers.** No balance-check forms. The only form on the
   site is the search card (`form#search`, no action, no method, one input `#q` with no `name`, so nothing is
   ever submitted) plus the pop-up's `method="dialog"` close form. `safety.mjs` fails the build on anything else.
