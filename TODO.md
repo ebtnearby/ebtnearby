@@ -2,6 +2,11 @@
 
 Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same change that does them.
 
+## Work in progress (branches; each in its own worktree)
+- `integrate` (2026-12-22): smart-404 (with index-policy), change-driven, maps, desktop-search and ga4-consent
+  merged and wired together, visitor wording "updated when USDA updates its list", banner on every first visit.
+  Waiting for the owner's review and go before it is pushed to `main`. The feature branches are superseded by it.
+
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
 - [x] Hosting: GitHub Pages from the update Action (owner 2026-12-22), custom domain ebtnearby.com set, DNS CNAMEs
@@ -26,8 +31,10 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
       `banner_types`, `pages`, `from_pct`, `saved`, `gone`. Built in already: `search_term`, `percent_scrolled`.
       Also: Admin > Data collection, keep Google signals off; no Google Ads link; a data filter or report filter on
       hostname ebtnearby.com keeps local test hits out.
-- [ ] After the first deploy with `ga.js`: Realtime shows `page_view` and `ui_click` from a phone; from a
-      Europe/* time zone nothing arrives before Accept.
+- [ ] After the first deploy with `ga.js`: Realtime shows `page_view` and `ui_click` from a phone (US: before any
+      choice, with the banner showing); from a Europe/* time zone nothing arrives before Accept.
+- [ ] GA4 custom definitions for the merged parts too: dimensions `where`, `guess_st`, `guess_kind`, `link_kind`,
+      `missing_path` (already listed), metric `stores`.
 
 ## Check after the first live run
 - [ ] The state release `state-*` was created and the second run diffs against it.
@@ -50,31 +57,24 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.
 - [ ] Watch the chain table: add chains that reach 50+ locations (count unmatched name stems).
 - [x] Sticky search bar for computers and tablets (owner 2026-12-22), done 2026-12-22: bottom bar with the same
-      search form, near me, a store-type picker on list pages and a "/" shortcut. See CLAUDE.md Client.
-  - [ ] At merge with the consent banner: it must set `body.consent-open` while open; wire `search_bar_open` /
-        `search_bar_use` to `track()` (see CLAUDE.md Client).
+      search form, near me, a store-type picker on list pages and a "/" shortcut; hides while the cookie banner is
+      open; events through `window.track`. See CLAUDE.md Client.
 
 - [x] **No thin pages** (owner 2026-12-22, "like dotdecoded.com"), done 2026-12-22: quality bar in
       `scripts/lib/quality.mjs` (county 5, city 15, ZIP 10, type 10, incentive 5, new/stopped 5, 60% same-list
       check); below the bar no page, stores listed on the parent page; place notes from each page's numbers;
       `checkBar()` and site tests. Sitemap 14,121 -> 7,885 URLs. See CLAUDE.md "Quality bar".
   - [ ] Two weeks after launch: check Search Console "Crawled, not indexed" for county and city pages near the
-        minimums; raise `CITY_PAGE_MIN` / `COUNTY_MIN` if many are refused.
+        minimums; raise `CITY_PAGE_MIN` (15, owner 2026-12-22) / `COUNTY_MIN` if many are refused.
 
 ## Owner decisions
-- [ ] Visitor wording still says "Updated weekly" / "every week" (page descriptions, source line, FAQ, About,
-      partners, embed, RSS). Data now updates when USDA changes it, checked every 6 hours. Suggested: "Checked
-      every day against USDA data" or "Updated when USDA updates its list". Left for after the `index-policy`
-      merge (those strings live in pages.mjs/html.mjs). Changing them moves every page's lastmod once.
 - [ ] Per-state guard floor: a pulled state must drop 5% **and** 20+ stores to abort (`STATE_DROP_MIN`). Keep 20?
-- Map tiles: OpenStreetMap's free servers for now (light use only). If map traffic grows, pick a provider (some need
-  an account or key: MapTiler, Stadia Maps, Thunderforest, Mapbox) or a Cloudflare-cached proxy; one constant
-  `MAP` in config.mjs. Not signed up for anything.
-- [ ] Cookie banner for US visitors: today only EEA, UK and Swiss time zones see it (everyone else is counted and
-      can decline under "Cookie settings"); DOTDecoded shows it on every first visit. Say if EBTNearby should too
-      (one line in `ga.js`: open the banner when no choice is saved).
-- [ ] Search text in GA4: sent masked (only a 5-digit ZIP keeps its digits). Say if you would rather send only
-      the kind and length of a search, never the words.
+- [ ] Sticky search bar while the cookie banner is open (desktop): it hides until the visitor chooses, and since
+      2026-12-22 every first visit shows the banner. Keep, or lift the banner above the bar and show both?
+- Decided 2026-12-22 (recorded in CLAUDE.md "Owner decisions"): visitor wording "Updated when USDA updates its
+  list" (done); cookie banner on every first visit, US included, naming `_ga` and `_ga_<id>` (done); keep sending
+  searches to GA4, masked (as built); map tiles stay on OpenStreetMap's free servers (switch only if traffic
+  grows, one constant `MAP`); city page minimum stays 15 (revisit after two weeks of Search Console).
 
 ## Out of scope (owner, 2026-12-22): do not build
 - "Can I buy ___ with EBT?" pages. Spanish version.
@@ -97,6 +97,10 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   Chrome: US counted (page view, clicks, filters, pop-up, directions, save, FAQ, scroll, search masked, ZIP,
   near me without coordinates, script error masked); Berlin nothing and no cookie before Accept, queue sent on
   Accept; London Decline sends nothing; Cookie settings Decline deletes cookies; bots send nothing; embed no cookie.
+- Integration (2026-12-22, branch `integrate`): the five branches merged; every module tracks through
+  `window.track`; map near-me list private; 404 page_type `404`; banner on every first visit naming the GA
+  cookies; wording no longer says weekly; CLAUDE.md reworked into one guide (way of working, checklist, owner
+  decisions, pitfalls). 64 tests; browser checks: maps 8, integration 26, sticky bar, consent, 404.
 - Redesign from the owner mockups (County page desktop + phone): green hero with gold count, search card, store
   cards with avatar + bookmark, sidebar, FAQ accordion, dark footer, iOS tab bar on phones, menu sheet with Get app.
 - Home page from the owner mockup "v2 Home": hero search, stat cards, kind picker + state tile map, chains, FAQ.
@@ -112,4 +116,4 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - iOS-style bottom bar with search sheet, near me, closest-by-type banner, Get app (PWA, offline).
 - Store pop-up with directions, Save to My stores, Report a problem; filters remembered; groceries first;
   share and print; textured page body; dark mode.
-- Checks: safety rules on every page, 18 tests, JavaScript-off list check, 10-store spot check vs the feed.
+- Checks: safety rules on every page, 64 tests, JavaScript-off list check, 10-store spot check vs the feed.

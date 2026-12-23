@@ -57,10 +57,13 @@ No page per store: details open in a pop-up from the county JSON.
 
 ## On every page (assets/js/site.js)
 
-- Bottom bar: ZIP / city search (iOS-style sheet), Stores near me, Get app (PWA install; iPhone gets the
-  Add to Home Screen steps). Closest store of each type in a banner under the header once location is shared.
+- Search card: ZIP / city search (iOS-style sheet), Stores near me; phones get a tab bar (Search, States, Chains,
+  My stores, Get app). Closest store of each type in a banner under the header once location is shared.
+- Computers and tablets: the same search docks in a sticky bar at the bottom once the card scrolls away ("/" to search).
 - Store pop-up: directions, Save to My stores, Report a problem (GA4 event `report_store`: record id, state,
   reason only; shown only when GA4_ID is set).
+- Analytics (only with GA4_ID): our own light GA4 sender `assets/js/ga.js` (no gtag.js), a cookie banner on the
+  first visit, masked searches, never the visitor's location. Events: CLAUDE.md "Analytics events".
 - Filters remember the last type; lists put supermarkets and grocery stores first. Share and Print buttons.
 - Service worker (assets/sw.js): pages and county data you viewed work offline.
 - Maps (assets/js/map.js, loaded only on tap): "Show these stores on a map" on county, city and ZIP pages and

@@ -1,20 +1,79 @@
 # EBTNearby
 
-Where you can use EBT/SNAP: a pure static site (HTML, CSS, vanilla JS, JSON) on GitHub Pages, rebuilt by a
-GitHub Action whenever the public USDA SNAP retailer data changes (only the changed states are pulled). No server, no database, no framework, no npm
-dependencies, no AI. Live domain: ebtnearby.com (not deployed yet, see TODO.md).
+Where you can use EBT/SNAP: a pure static site (HTML, CSS, vanilla JS, JSON) on GitHub Pages, rebuilt by a GitHub
+Action whenever the public USDA SNAP retailer data changes (checked every 6 hours; only the changed states are
+pulled). No server, no database, no framework, no npm dependencies, no AI. Live at https://ebtnearby.com (repo
+`ebtnearby/ebtnearby`). TODO.md is the short checklist.
 
 **Who it is for:** people with an EBT card, mostly on a phone, often standing somewhere with a weak signal. Also
 food banks, churches and caseworkers who print or embed lists. Write plainly, big text, short sentences.
 
-## Read first
-- **Hard rules:** the non-negotiables below. They are checked by `scripts/lib/safety.mjs` and the tests.
-- **Before you change anything:** read TODO.md, then the section here for the area you touch.
-- **Before you report done:** `node scripts/build.mjs --offline --states all` (needs `.cache/raw/`, see Local),
-  then `node scripts/test.mjs` (all pass), then look at the page in the preview (`node scripts/serve.mjs`).
-  Update this file and TODO.md in the same change.
-- **Do not ask what is already decided here.** Ask the owner only for open items in TODO.md ("Owner decisions"),
-  anything that costs money, changes hosting, or publishes a new kind of data.
+## Read first (2 minutes)
+- **Hard rules:** "Rules that are never broken" below. `scripts/lib/safety.mjs` checks them on every page during
+  the build, and the tests check the rest. No dashes (em or en) or emojis in visible text.
+- **Before you change anything:** read TODO.md (its "Work in progress" list names the branches being built right
+  now), then the section here for the area you touch. Check `git log`, `git branch -a` and `git worktree list`:
+  other agents may be working in their own worktrees. Add a TODO item if the work is new.
+- **Work on a branch in its own worktree** ("Way of working"). Never push `main` without the owner's go.
+- **Before you report done:** the "Before you push" checklist, then mark the TODO item done and bring this file up
+  to date, in the same commit as the change.
+- **Do not ask what is already decided here** ("Owner decisions" has the list with dates). Ask the owner only for
+  the open items in TODO.md ("Owner decisions"), anything that costs money, changes hosting, or publishes a new
+  kind of data.
+
+## Way of working
+- **One branch per change, in its own worktree:** `git worktree add <scratch>/ebt-<name> -b <name> main`. Never
+  edit or build in the main checkout while others work; never touch another worktree.
+- **Local data in a worktree:** copy `.cache/raw/` from the main checkout (or symlink it for read-only `--offline`
+  builds) and keep a private `.cache/state/` in the worktree. For the last production state, download the newest
+  release: `gh release download <state-YYYYMMDD-N> -R ebtnearby/ebtnearby -p state.tar.gz` and untar it into the
+  worktree's `.cache/`. **Never write the main checkout's `.cache/` from a worktree build** (several helpers did on
+  2026-12-22 and its `state/` stopped matching production).
+- **Commits:** explicit paths only (`git add <file> ...`, never `git add -A` or `.`), never `.DS_Store`, never
+  data or generated pages (`dist/`, `.cache/`), never a token. Messages say what changed and why and end with
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Check `git diff --cached --stat` before each commit.
+- **Merging parallel branches:** merge one at a time into an integration branch, keep both sides' intent, run the
+  whole checklist after the last merge. Docs (this file, TODO.md, README) merge by union, then are made coherent.
+- **Push and deploy:** pushing `main` deploys nothing by itself (Pages is deployed by the update Action); a run by
+  hand of "Update when USDA data changes" ships code changes. Both only with the owner's go.
+
+## Before you push (one checklist)
+1. `GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs --offline --states all` (needs `.cache/raw/`, see Local). The
+   build runs `safety.mjs` and `checkBar()` on every page and fails on a broken rule. Read its `plan:`, `cut:`,
+   `pages by kind:` and `built ... pages, ... files` lines; report changes to them.
+2. `node scripts/test.mjs`: every test passes (64 on 2026-12-22).
+3. Build once more **with GA4 off** (`node scripts/build.mjs --offline --states all`, no `GA4_ID`) and run
+   `node scripts/test.mjs` again: no page may load `ga.js` or talk to Google, and everything else must still work.
+4. Browser checks (Playwright is not in the repo; a scratch `playwright-core` with the installed Chrome works):
+   `PLAYWRIGHT=<path>/playwright-core node scripts/tests/map.browser.mjs` and
+   `node scripts/tests/site.browser.mjs` (same variable; needs the GA4-on build). Both answer tiles and GA hits
+   locally. In any other browser check, route `google-analytics.com` and `tile.openstreetmap.org` yourself.
+5. Look at the pages you touched at **375 px and 1440 px, light and dark** (`node scripts/serve.mjs <port>`):
+   no sideways scroll, nothing under the tab bar (phones) or the sticky search bar (computers), banner not over
+   the search.
+6. **Page weight**, first visit, gzip -9 of the HTML plus every script and stylesheet it loads (2026-12-22, GA4
+   on): home 42.0 KB, Fulton County 38.7 KB, Atlanta 42.3 KB, 404 47.1 KB (HTML 5.4 + its own JS 9.5). Of that,
+   site.css 10.3, site.js 14.2, ga.js 7.0. A change that adds more than 1 KB gz to every page says so and why.
+   Maps (Leaflet, map.js and map.css, about 52 KB gz) and the tiles never count: they load only on tap.
+7. No dashes: `grep -rlE '—|–|&mdash;|&ndash;' dist --include=*.html` prints nothing.
+8. Update this file and TODO.md in the same commit.
+
+## Owner decisions (with dates; do not reopen)
+- 2026-12-22 Rules below ("owner spec"); out of scope list; no Python, Node only; GitHub Pages deployed by the
+  Action; keep the 1 s pause between API calls.
+- 2026-12-22 Change-driven updates ("update only data that had changed"), replacing "keep it weekly": check every
+  6 hours, pull only changed states, full refresh every 28 days. Visitor wording says "Updated when USDA updates
+  its list", never weekly.
+- 2026-12-22 No thin pages, like DOTDecoded: the quality bar. **City page minimum stays 15** (`CITY_PAGE_MIN`);
+  revisit after two weeks of Search Console data.
+- 2026-12-22 Smart 404 like DOTDecoded. Sticky search bar for computers ("sticky footer search for the computer").
+- 2026-12-22 Maps "like the lawyer project": self-hosted Leaflet, loaded on tap. **Tiles stay on OpenStreetMap's
+  free servers** with the attribution visible; switch providers only if traffic grows (one constant, `MAP`).
+- 2026-12-22 GA4 tracks everything, with consent, through our own light sender (no gtag.js). **The cookie banner
+  shows on every first visit everywhere, US included** (DOTDecoded's way); EEA/UK/CH send nothing before Accept,
+  everyone else is counted unless they decline. **Searches keep going to GA4, masked** (digit runs other than a
+  5-digit ZIP, emails, phones).
+- Still open: see TODO.md "Owner decisions".
 
 ## Rules that are never broken (owner spec, 2026-12-22)
 - "Not affiliated with USDA or any state agency." in the **header and the footer** of every page (`SITE.disclaimer`).
@@ -22,80 +81,70 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 - **Never collect EBT card numbers, PINs, balances or case numbers.** No balance-check forms. The only form on the
   site is the search card (`form#search`, no action, no method, one input `#q` with no `name`, so nothing is
   ever submitted) plus the pop-up's `method="dialog"` close form. `safety.mjs` fails the build on anything else.
+  The sticky search bar moves that same form; it never adds a second one.
 - **Home farms:** a "Farmers and Markets" record whose name has no market word (`MARKET_WORDS` in `clean.mjs`)
   is treated as a farm or home vendor: no street address, ZIP, ZIP+4 or map point anywhere (pages, JSON, schema,
-  snapshot). City and county only. Leans toward hiding.
-- **No personal info in analytics** (owner 2026-12-22, "make sure ga4 tracks everything"; exact rules in
-  "Analytics and consent"). GA4 records page views and what people tap, through our own sender `ga.js`. Never sent:
-  latitude/longitude or any location of the visitor ("near me" sends only that it was used, the result count and
-  the nearest county and state; stores from a near-me list are sent by type only); anything that could be an EBT
-  card number, PIN, balance or case number (`mask()` turns every run of 6+ digits, emails and phone numbers into
-  `[number]`/`[email]`; in search text every digit run that is not exactly a 5-digit ZIP is masked); the query
-  string of the page address (only `utm_*` and `source` are kept). The search query is never put in a URL. No
-  Google Signals, no ads features. EEA, UK and Swiss visitors are asked first; nothing is sent before Accept.
+  snapshot, maps). City and county only. Leans toward hiding.
+- **No personal info in analytics** (exact rules in "Analytics and consent"). GA4 records page views and what
+  people tap, through our own sender `ga.js`. Never sent: the visitor's position (near me sends only that it was
+  used, the result count and the nearest county and state; stores in any near-me list are sent by type only);
+  anything that could be an EBT card number, PIN, balance or case number (`mask()`); the page address's query
+  string (only `utm_*` and `source` kept). The search query is never put in a URL. No Google Signals, no ads.
+  The cookie banner shows on every first visit; EEA, UK and Swiss visitors send nothing before Accept.
 - **No page per store.** Store details open in a pop-up from the county JSON.
-- **Store lists are plain HTML text** (Google must see them with JavaScript off).
-- **No thin pages, same rule as DOTDecoded (owner 2026-12-22):** a page exists only with enough real, distinct
-  data; below the bar it is not built and its stores are listed on the parent page; noindex only for utility
-  views. Details in "Quality bar: no thin pages".
+- **Store lists are plain HTML text** (Google must see them with JavaScript off). Maps are an extra, never the
+  only way to see a store.
+- **No thin pages, same rule as DOTDecoded:** a page exists only with enough real, distinct data; below the bar it
+  is not built and its stores are listed on the parent page; noindex only for utility views ("Quality bar").
 - Every list page: H1 with count and place, counts by type, the list, "Get directions", "Call the store to
   confirm", source and pull date, nearby places, a short FAQ, BreadcrumbList + ItemList schema.
 - **Don't build** (feature PDF, section 7): store hours or phone numbers (not in the data), balance checkers or
   card/PIN fields, logins or email sign-ups, AI answers about eligibility, payday/cash-advance/gambling ads.
-- **Out of scope (owner, 2026-12-22):** "Can I buy ___ with EBT?" pages, a Spanish version, and anything whose
-  details change often: EBT deposit schedules, online SNAP retailers, SUN Bucks / Summer EBT. Do not add them.
+- **Out of scope:** "Can I buy ___ with EBT?" pages, a Spanish version, and anything whose details change often:
+  EBT deposit schedules, online SNAP retailers, SUN Bucks / Summer EBT. Do not add them.
 - Never commit data or generated pages (`dist/`, `.cache/`). Never put a token in code; GitHub secrets only.
 
-## Stack and why (owner decisions)
-- **Node.js build, no Python** (owner 2026-12-22: "no python pure static"; same as DOTDecoded). Node 22+, `.mjs`,
-  built-in `fetch`, `fs`, `crypto` only. Nothing runs on the site except static files.
-- **GitHub Pages, deployed by the update GitHub Action** (owner 2026-12-22: "the weekly has to be done on github").
-  Pages source "GitHub Actions" (`upload-pages-artifact` + `deploy-pages`), custom domain ebtnearby.com, DNS on
-  Cloudflare (proxied CNAME to `ebtnearby.github.io`). Limit 1 GB per site: the workflow stops at 950 MB
-  (2026-12-22: 702 MB). No token or secret needed to deploy.
-- **Change-driven updates** (owner 2026-12-22: "update only data that had changed", replacing "keep it weekly"):
-  `update.yml` checks every 6 hours with one call (the layer's `dataLastEditDate`); when it moved, one grouped
-  statistics call fingerprints every state and only the changed states are pulled; nothing deploys when nothing
-  changed; every state is pulled every 28 days as a safety net. See "Update pipeline". Keep the **1 second pause**
-  between API calls (owner).
+## Stack and why
+- **Node.js build, no Python** (owner: "no python pure static"; same as DOTDecoded). Node 22+, `.mjs`, built-in
+  `fetch`, `fs`, `crypto`, `zlib` only. Nothing runs on the site except static files.
+- **GitHub Pages, deployed by the update Action** (owner: "the weekly has to be done on github"). Pages source
+  "GitHub Actions" (`upload-pages-artifact` + `deploy-pages`), custom domain ebtnearby.com, DNS on Cloudflare
+  (proxied CNAME to `ebtnearby.github.io`). Limit 1 GB per site: the workflow stops at 950 MB (2026-12-22: 552 MB).
+  No token or secret needed to deploy.
+- **Change-driven updates**: `update.yml` checks every 6 hours (cron `17 */6 * * *`) with one call; when the
+  layer's edit date moved, one statistics call fingerprints every state and only the changed states are pulled;
+  nothing deploys when nothing changed; every state is pulled every 28 days. See "Update pipeline".
 
 ## Files
 | Path | What |
 | --- | --- |
-| `scripts/build.mjs` | The whole update pipeline (check, pull changed states, guard, diff, model, pages, JSON, sitemap, RSS, PWA files) |
-| `scripts/lib/config.mjs` | Constants: states (50 + DC + GU + VI), store types, limits, slugify |
+| `scripts/build.mjs` | The whole update pipeline (check, pull changed states, guard, diff, model, pages, JSON, sitemap, RSS, 404 indexes, PWA files) |
+| `scripts/lib/config.mjs` | Constants: states (50 + DC + GU + VI), store types, limits, `MAP` (tile provider), slugify |
 | `scripts/lib/fetch.mjs` | ArcGIS pull: per state, 1,000 rows/call, polite backoff, `feedLastEdit()`, `stateFingerprints()` |
 | `scripts/lib/fingerprint.mjs` | Per-state fingerprint terms (SQL + the same in JS), `statesToPull`, `FULL_REFRESH_DAYS` |
+| `scripts/lib/snapshot.mjs` | The last run's state: snapshot, 5% guards (total, per state), diff, changes files, 30-day window, page hashes |
 | `scripts/lib/clean.mjs` | Name junk, title case, place names, home-farm rule |
 | `scripts/lib/model.mjs` | State → counties → cities → ZIP areas (quality bar applied); county labels; centroids; nearest |
 | `scripts/lib/quality.mjs` | Quality bar: thresholds, duplicate check, `checkBar()` (fails the build on a thin page) |
 | `scripts/lib/notes.mjs` | Place notes: sentences chosen by the page's own numbers |
-| `scripts/lib/snapshot.mjs` | The last run's state: snapshot, 5% guards (total, per state), diff, changes files, 30-day window, page hashes |
-| `scripts/lib/html.mjs` | Layout (header, hero, search card, sidebar, footer, tab bar, sticky search bar shell `#sbar`, sheet, pop-up), store cards, schema, FAQ |
+| `scripts/lib/html.mjs` | `layout()` (head with `ga.js`, header, hero, search card, sidebar, footer, tab bar, `#sbar` shell, sheet, pop-up), store cards, `mapPanel()`, schema, FAQ |
 | `scripts/lib/pages.mjs` | Every page type |
 | `scripts/lib/chains.mjs` | Chain alias table for "Does ___ take EBT?" pages |
 | `scripts/lib/census.mjs` | SNAP household share (ACS S2201); `normPlace`, `findCounty` (county matching) |
 | `scripts/lib/foodaccess.mjs` | Food access line from `ebtnearby-data` (`food-access.json`) |
 | `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` |
-| `scripts/lib/safety.mjs` | Hard-rule checks on every page |
 | `scripts/lib/notfound.mjs` | The smart 404 page and its indexes (`/nf/`), made from the final page list |
-| `assets/js/notfound.js`, `notfound-guess.js`, `assets/css/notfound.css` | 404 only: reads the missing address, "Did you mean" links (guess logic is pure, tested in Node) |
-| `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
-| `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html) |
-| `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`; `site.test.mjs` also checks the sticky bar shell on every page) |
-| `assets/js/site.js` (last block) | Sticky search bar for computers and tablets (see Client) |
-| `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/` | The client files loaded with every page |
-| `assets/js/map.js`, `assets/css/map.css` | Maps, imported by site.js only when a visitor opens one (see Maps) |
-| `assets/vendor/leaflet/` | Self-hosted Leaflet 1.9.4 (BSD-2, `LICENSE` beside it), loaded by map.js only |
-| `scripts/tests/map.browser.mjs` | Headless Chrome check of the maps (needs Playwright; not in `test.mjs`) |
-| `.github/workflows/update.yml`, `tests.yml` | Update when USDA data changes (check every 6 h, build and deploy); tests on every push |
-| `scripts/lib/safety.mjs` | Hard-rule checks on every page (incl. `checkAnalytics`: no Google tag or other tracker, sender + Cookie settings present) |
 | `scripts/lib/analytics.mjs` | Build side of analytics: `withKinds` (page_type per page function), `pageContext`, `gaHead`, `cookieLink`, the embed's `embedSender` |
+| `scripts/lib/safety.mjs` | Hard-rule checks on every page, including `checkAnalytics` and the map rule |
 | `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
-| `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html) |
+| `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>` |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
-| `assets/css/site.css`, `assets/js/site.js`, `assets/js/ga.js`, `assets/sw.js`, `assets/icons/` | The only client files (`ga.js`: GA4 sender, banner, site-wide events) |
-| `.github/workflows/weekly.yml`, `tests.yml` | Weekly build and deploy; tests on every push |
+| `scripts/tests/map.browser.mjs`, `site.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
+| `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; last block: the sticky search bar) |
+| `assets/js/ga.js` | GA4 sender, cookie banner, site-wide events (only when `GA4_ID` is set) |
+| `assets/js/map.js`, `assets/css/map.css`, `assets/vendor/leaflet/` | Maps, imported by site.js only on tap; self-hosted Leaflet 1.9.4 (BSD-2, `LICENSE` beside it) |
+| `assets/js/notfound.js`, `notfound-guess.js`, `assets/css/notfound.css` | 404 only: reads the missing address, "Did you mean" links (guess logic is pure, tested in Node) |
+| `.github/workflows/update.yml`, `tests.yml` | Update when USDA data changes (check every 6 h, build, deploy, save state); tests on every push |
 
 ## Data source
 `https://services1.arcgis.com/RLQu0rK7h4kbsBq5/arcgis/rest/services/snap_retailer_location_data/FeatureServer/0/query`
@@ -192,7 +241,7 @@ the next real change, since nothing is saved without a deploy); one state change
   for counties, cities and type pages. Largest page about 373 KB raw (Cook County, 41 KB gzipped).
 - **File budget:** `FILE_LIMIT = 19000` planned; the build raises the city minimum above `CITY_PAGE_MIN` if needed
   and fails over 20,000 on disk (a leftover of the Cloudflare plan; GitHub Pages has no file cap, size is what
-  counts). 2026-12-22: 7,889 pages, 11,192 files, 543 MB.
+  counts). 2026-12-22 (integrated build): 7,889 pages, 11,281 files, 552 MB.
 - Lists are ordered **real groceries first**: Supermarket, Grocery, Super store, Farmers market, Specialty,
   Restaurant Meals Program, Convenience, Other; then by name.
 - Nearby: counties near a county, towns near a county/city/ZIP, ZIP codes near a ZIP (centroids of stores).
@@ -245,53 +294,45 @@ purpose: the stations are independent. Restaurant chains (McDonald's, Subway, Ja
 To find missing chains: count unmatched name stems over the snapshot (see git history of this section's change).
 
 ## Client (`assets/js/site.js`), on every page
-- **Search card** under the hero (replaced the sticky bottom bar with the mockup redesign; phones get the tab bar,
-  whose Search tab jumps to it). Focus opens a bottom **sheet** (grabber, Done,
-  drag down to close, grouped rows with chevrons): Stores near me, My stores, suggestions from `/data/places.json`,
-  ZIP results from `/data/zip/<2 digits>.json` + county JSON.
-- **Sticky search bar** (computers and tablets, 641px and up; owner 2026-12-22: "we need some sticky footer search for
-  the computer"): a slim bar pinned to the bottom of the screen, the last block of `site.js` plus the "sticky search
-  bar" block at the end of `site.css`. `layout()` writes only an empty shell after the tab bar,
-  `<div id="sbar" class="sbar" hidden><div class="wrap sbar-in"></div></div>`. When the search card (or the home hero
-  search) scrolls out of view, JS **moves the same `form#search`** into the bar, and moves it back when the card's
-  spot is in view again. Nothing is cloned, so the site still has exactly one form and one input `#q` and
-  `safety.mjs` is unchanged; every listener (sheet, suggestions, ZIP search, near me) keeps working. A placeholder
-  (`.sbar-slot`) keeps the card's height, so nothing shifts; a field in use (focused, or the sheet open) is never
-  moved. While the bar is on, `body.sbar-on` lifts the scroll buttons above it and opens the sheet right above it
-  (the bar sits over the scrim, so you see what you type). On list pages a **Show** button mirrors the page's
-  `.filters` chips as an upward menu (it clicks the real chip, so the remembered type works the same). **"/"**
-  focuses the search (not while typing or with a pop-up open; `aria-keyshortcuts="/"`); a "Press / to search" hint
-  shows from 1100px. Hidden: on phones (the tab bar stays), in print, and while `body.consent-open` is set (the
-  cookie banner must add that class while it is open). Without JS the shell stays `hidden`. `body.js .site-foot`
-  gets extra bottom padding from 641px, so the footer's last line and the last Get directions button are never
-  under the bar. Colors only from the CSS variables (light and dark). Analytics hooks (no query text, ever):
-  `search_bar_open` `{via:'sticky', how:'click'|'slash'}` and `search_bar_use`
-  `{via:'sticky', kind:'submit'|'pick'|'near'|'type', type?}`, sent through `window.track` when it exists, else
-  `gtag`, else nothing. A left rail was considered for very wide screens and not needed: the bar's content stays in
-  the 1120px column at every width.
-- **Near me:** location asked only on tap, rounded to 3 decimals (about 100 m), kept in `sessionStorage` for the
-  visit. Nearest 4 counties from `/data/counties.json`, then their store JSON; 20 closest in the sheet and the
-  **closest store of each type** (within 30 miles) in the banner under the header (`#near-top`).
-- **Store pop-up** (`dialog#store-pop`, a bottom sheet on phones): details, Get directions, Save to My stores,
-  Report a problem (only when GA4 is on): event `report_store` with `record_id`, `state`, `reason`
-  (`closed`, `no_ebt`, `wrong_address`, `wrong_type`). Nothing typed is ever sent. Remembered in localStorage.
+- **Search card** under the hero (phones get the tab bar, whose Search tab jumps to it). Focus opens a bottom
+  **sheet** (grabber, Done, drag down to close, grouped rows with chevrons): Stores near me, My stores,
+  suggestions from `/data/places.json`, ZIP results from `/data/zip/<2 digits>.json` + county JSON.
+- **Sticky search bar** (computers and tablets, 641 px and up): a slim bar pinned to the bottom of the screen, the
+  last block of `site.js` and the "sticky search bar" block of `site.css`. `layout()` writes only an empty shell
+  after the footer, `<div id="sbar" class="sbar" hidden><div class="wrap sbar-in"></div></div>`. When the search
+  card (or the home hero search) scrolls out of view, JS **moves the same `form#search`** into the bar and moves it
+  back when the card's spot is in view again. Nothing is cloned (one form, one input `#q`), so every listener keeps
+  working. A placeholder (`.sbar-slot`) keeps the card's height; a field in use (focused, or the sheet open) is
+  never moved. While docked, `body.sbar-on` lifts the scroll buttons above it and opens the sheet right above it.
+  On list pages a **Show** button mirrors the page's `.filters` chips as an upward menu (it clicks the real chip).
+  **"/"** focuses the search (not while typing or with a pop-up open; `aria-keyshortcuts="/"`); a "Press / to
+  search" hint shows from 1100 px. Hidden on phones (the tab bar stays), in print, and while the cookie banner is
+  open (`body.consent-open`). `body.js .site-foot` gets extra bottom padding from 641 px, so the footer's last
+  line and the last Get directions button are never under it. A left rail was considered and not needed.
+- **Near me:** location asked only on tap, rounded to 3 decimals (about 100 m), kept in `sessionStorage`
+  (`ebtn-loc`) for the visit. Nearest 4 counties from `/data/counties.json`, then their store JSON; 20 closest in
+  the sheet and the **closest store of each type** (within 30 miles) in the banner under the header (`#near-top`).
+- **Store pop-up** (`dialog#store-pop`, a bottom sheet on phones): `openStore(json, id, name, { el, t, via })`,
+  called by store names in lists and by map pins. Details, "Show on a map", Get directions, Save to My stores,
+  Report a problem (only when GA4 is on, i.e. `window.ebtnTrack` exists): `report_store` with `record_id`,
+  `state`, `reason`. Nothing typed is ever sent. Reported stores remembered in localStorage (`ebtn-reported`).
 - **My stores:** `localStorage` `ebtn-saved` (max 50). `/my-stores/` and home check each against the current
-  Report a problem (only when GA4 is on, i.e. `window.ebtnTrack` exists): event `report_store` with `record_id`,
-  `state`, `reason` (`closed`, `no_ebt`, `wrong_address`, `wrong_type`). Nothing typed is ever sent. Remembered in
-  localStorage.
-- **My stores:** `localStorage` `ebtn-saved` (max 50). `/my-stores/` and home check each against this week's
-  county JSON and mark "No longer accepts SNAP" when gone.
-- **Filters** remember the last type (`ebtn-type`). **Share** (Web Share, `?utm_source=share`) and **Print**.
-- **PWA / Get app** (owner asked for Get app; now the sidebar card on desktop and the menu sheet on phones): `manifest.webmanifest`, icons in
-  `assets/icons/` (rendered from the logo with headless Chrome), `sw.js` at the root (built from `assets/sw.js`
-  with the asset version): pages network-first with cached fallback, `/data/` cached (max 40 files), assets cache
-  first. Chrome/Android: `beforeinstallprompt`. iPhone: a sheet with the Add to Home Screen steps. Hidden when
-  already installed.
+  county JSON and mark "No longer accepts SNAP" when it is gone from USDA's latest list.
+- **Filters** remember the last type (`ebtn-type`; the map reads it too). **Share** (Web Share,
+  `?utm_source=share`) and **Print**.
+- **PWA / Get app** (sidebar card on desktop, tab bar and menu sheet on phones): `manifest.webmanifest`, icons in
+  `assets/icons/`, `sw.js` at the root (built from `assets/sw.js` with the asset version): pages network-first
+  with cached fallback, `/data/` cached (max 40 files), assets cache first, map tiles never. Chrome/Android:
+  `beforeinstallprompt`. iPhone: a sheet with the Add to Home Screen steps. Hidden when already installed.
+- **Analytics:** every event goes through `window.track` (site.js `track()`, the sticky bar, map.js through
+  `mapApi.track`, notfound.js); without GA4 nothing is sent. See "Analytics events".
+- **Asset version:** one hash over every asset file plus `MAP` (`assetV` in build.mjs), stamped into `?v=` and
+  `sw.js`. A new asset file goes in `assetFiles` there (the 404 files have their own version in notfound.mjs).
 
 ## Maps (owner 2026-12-22: "a light map version like the one in the lawyer project")
 Same approach as the contractors site (`js/shared/maps.mjs` there): self-hosted Leaflet, OpenStreetMap tiles, no
 API key, loaded only when asked. **Nothing map-related loads with a page** (no Leaflet, no map.js, no tile): first
-visit weight went from 24.4 KB to 25.6 KB gz on Fulton County (button styles and the hooks in site.js only).
+visit cost: the button styles and the hooks in site.js only (about 1.2 KB gz).
 - **County, city and ZIP pages:** `mapPanel()` (html.mjs) writes a hidden `div.smap` with the county JSON files
   (`data-map`) and, on city/ZIP pages, `data-city` / `data-zip` to narrow them. site.js shows it; the button
   imports `assets/js/map.js`, which loads `leaflet.js`, `leaflet.css` and `map.css`. A county map shows the whole
@@ -311,17 +352,19 @@ visit weight went from 24.4 KB to 25.6 KB gz on Fulton County (button styles and
   one-finger drag. Wheel zoom only after clicking into the map. Dots and clusters are focusable buttons (Enter or
   Space). Buttons 44 px or more. Dark mode inverts and dims the tiles (CSS filter). map.js keeps the opened map
   clear of a fixed bottom bar (`#sbar` on computers, the tab bar on phones).
-- **Tiles and policy:** the provider is one constant, `MAP` in `config.mjs` (URL, attribution, max zoom), stamped
+- **Tiles and policy** (owner 2026-12-22: stay on OpenStreetMap's free tiles): the provider is one constant, `MAP` in `config.mjs` (URL, attribution, max zoom), stamped
   into map.js at build time and part of the asset version. OpenStreetMap's tile servers are free but for light use:
   the attribution "(c) OpenStreetMap contributors" (linked to the copyright page) must stay visible (never copy the
   contractors code that hides it), the Referer is sent (Referrer-Policy strict-origin-when-cross-origin), no
   prefetching or offline tiles. **Traffic risk:** if maps get heavy use, OSM can block the site; then switch `MAP.tiles`
   to another raster provider or a Cloudflare-cached proxy of a provider that allows it, and update the attribution.
   Providers that need an account or API key (MapTiler, Stadia Maps, Thunderforest, Mapbox) are an owner decision.
+  The about page's privacy list says OSM's servers see the visitor's address and the map area shown.
 - **Service worker:** map.js, map.css and Leaflet are under `/assets/`, so they are kept after the first use;
   tiles are cross-origin and never cached.
-- **Analytics:** `map_open` (`where`: county, city, zip, store; `stores`: count) and `map_pin_click` (`type`), sent
-  through `window.track()` when it exists. Never a location.
+- **Analytics:** `map_open` (`where`: county, city, zip, store; `stores`: count) and `map_pin_click` (`type`),
+  through `mapApi.track` (site.js `track()`, so `window.track`). Never a location. The "Stores near me" list
+  (`.smap-here[data-near]`) is a near-me area: its stores are sent by type only.
 - **Checks:** `safety.mjs` fails a page whose HTML references Leaflet, map.js, map.css or tiles; `maps.test.mjs`
   and `site.test.mjs` check the button, the stamped config, the attribution and the licence header;
   `PLAYWRIGHT=<path to playwright-core> node scripts/tests/map.browser.mjs` opens a county map and a pop-up in
@@ -349,16 +392,6 @@ one) using inline JSON `#kind-data`; without JS the map links to state pages. Pu
 data). Then top 20 chains, a flat FAQ "Good to know" and the "Take it with you" app card.
 Header strip: "Not affiliated with USDA or any state agency. Independent guide · we never ask for your card
 number or PIN." (the disclaimer sentence must stay exact: safety.mjs and the tests match it).
-
-## Analytics and secrets
-Secrets: none required. Optional: `INDEXNOW_KEY`, `CF_BEACON_TOKEN`,
-`CENSUS_API_KEY` (optional). The food access file needs no secret. Variables: `EBT_STATES` (`all`, set), `GA4_ID` (set to `G-FTBNMV7NS1` (optional,
-`G-XXXX`; turns on GA4 cookie-free and the Report button). Census needs a free key (the API now answers
-`missing_key` without one); the line is left out without it.
-GA4 events (only when `GA4_ID` is set; `window.gtag` is checked first): `report_store` (`record_id`, `state`, `reason`),
-`not_found_view` (`missing_path`, `guess_st`, `guess_kind`, `suggestions`), `not_found_click` (`position`, `link_kind`,
-`link_path`, `missing_path`). The 404 events carry the path only: never the query string or hash, emails and digit
-runs of 6+ masked, cut to 100 characters. Nothing typed is ever sent.
 
 ## Not found page (404, since 2026-12-22, owner: "an advanced 404 page like dotdecoded")
 - **Stays a real 404:** `/404.html`, which GitHub Pages serves with status 404 for any missing path (`serve.mjs`
@@ -395,8 +428,9 @@ runs of 6+ masked, cut to 100 characters. Nothing typed is ever sent.
   with `buildState` (sections, small county, Fort Wayne case), 30 real-shaped addresses, at most 8, no duplicates,
   only indexed pages; with `dist/`: 404.html is `noindex,follow`, no canonical, no refresh or redirect, passes
   `safety.mjs`, one index per state, not in the sitemap, and real broken addresses guess pages (and `#ids`) that
-  exist on disk. Headless Chrome (2026-12-22, merged with the quality bar): 33 broken addresses, all status 404
-  with their guesses, `not_found_view`/`not_found_click` in `dataLayer`, no JS errors, no sideways scroll at 375 px.
+  exist on disk. Headless Chrome (2026-12-22, integrated build): 33 broken addresses, all status 404 with their
+  guesses, `not_found_view`/`not_found_click` sent through `window.track` (page_type `404`), no JS errors.
+
 ## Analytics and consent (since 2026-12-22, owner: "make sure ga4 tracks everything and add the consent")
 Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
 - **Sender**: no page loads Google's gtag.js (186 KB gz measured 2026-12-22, on every first visit, on phone data)
@@ -411,19 +445,24 @@ Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
   `page_type` from the pages.mjs function that made the page via `withKinds`).
 - **Bots**: `navigator.webdriver`, HeadlessChrome, Lighthouse, PageSpeed, GTmetrix, Google's inspection tool and
   crawler user agents send nothing and see no banner.
-- **Consent (same rules as DOTDecoded)**: a saved choice in localStorage `ebtn-consent` wins. Without one, a visitor
-  whose time zone is in the EEA, UK or Switzerland (`needsConsent()`: every `Europe/*` and `Arctic/*` zone, the
+- **Consent** (DOTDecoded's rules; banner everywhere since owner 2026-12-22): a saved choice in localStorage
+  `ebtn-consent` wins, and then no banner shows. Without one, **every visitor sees the banner** on the first visit.
+  In a time zone of the EEA, UK or Switzerland (`needsConsent()`: every `Europe/*` and `Arctic/*` zone, the
   Atlantic islands, Cyprus, the EU's outermost regions Reunion, Mayotte, Guadeloupe, Martinique, French Guiana,
-  Saint-Martin; an unknown zone counts as asked) sees the banner and **nothing is sent and no cookie is set before
-  Accept**: the page's events wait in memory (at most 50), Accept sends them, Decline drops them. Everyone else
-  is counted at once and sees no banner (US visitors on phones: no cover over the list); they can decline under
-  "Cookie settings" (footer link `data-cookie-settings`, falls back to `/about/#privacy` without JS). Decline
-  deletes `_ga` and `_ga_<id>`. Google judged the region by IP; a browser cannot, so the time zone stands in.
-- **Banner** (`ga.js` `banner()`, CSS "cookie banner" at the end of site.css): 17px text, two equal 48px
-  buttons (Decline, Accept), theme tokens so light and dark both work. Phones: a card just above the tab bar
-  (`bottom: 68px`), so the tab bar's buttons stay usable; the scroll buttons hide while it is open. Desktop: a
-  card at the bottom left. Hidden in print. `/about/#privacy` says all of this in plain words: keep it true.
-- **Masking** (`mask()` in ga.js, unit-tested): emails become `[email]`; a number is a run of digits where spaces,
+  Saint-Martin; an unknown zone counts as asked) **nothing is sent and no cookie is set before Accept**: events
+  wait in memory (at most 50), Accept sends them, Decline drops them. Everyone else is counted from the start (the
+  banner informs and offers Decline). Decline, on the banner or later under "Cookie settings" (footer link
+  `data-cookie-settings`, `/about/#privacy` without JS), stops sending and deletes `_ga` and `_ga_<id>`.
+  Google judges the region by IP; a browser cannot, so the time zone stands in.
+- **Banner** (`ga.js` `banner()`, CSS "cookie banner" at the end of site.css): names the cookies plainly: "We
+  count visits with two Google Analytics cookies, _ga and _ga_<id> (kept up to 2 years)", then "Nothing is counted
+  until you tap Accept." (EEA/UK/CH) or "Tap Decline to stop it.", and that saved stores, filters and offline
+  pages stay on the device and are never sent. Two equal buttons (Decline, Accept), theme tokens for light and
+  dark. Phones: a compact card (15.5 px text, 44 px buttons, about 190 px tall at 375 px) just above the tab bar,
+  below the search card; the scroll buttons hide while it is open. Desktop: a card at the bottom left; the sticky
+  search bar hides while it is open (`body.consent-open`). Hidden in print. `/about/#privacy` says all of this in
+  plain words, plus what stays on the device and the map tiles: keep it true.
+- **Masking** (`mask()` in ga.js, unit-tested; owner 2026-12-22: keep sending searches, masked): emails become `[email]`; a number is a run of digits where spaces,
   dots, dashes, brackets or a plus do not break the run (`4111 1111 1111 1111` is one run of 16). Runs of 6+
   digits become `[number]` in every text parameter (card, phone, case numbers, also in error messages and the
   404 path). In `search_term` every run that is not exactly 5 digits becomes `[number]` too: decided 2026-12-22,
@@ -431,14 +470,15 @@ Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
   ZIP is kept (a ZIP+4 is masked). Store numbers in page text ("DOLLAR GENERAL 4371") stay. `record_id` (the
   public USDA retailer number) is never masked.
 - **Near me**: the position never leaves the phone. `near_me_result` sends the outcome, the count, how many types
-  the banner shows, and the nearest county and state slug. In near-me areas (the "Near you" sheet and the
-  closest-by-type banner) store events and clicks carry only `store_type` and `near_me=yes`: no store name,
+  the banner shows, and the nearest county and state slug. In near-me areas (the "Near you" sheet, the
+  closest-by-type banner and the map's "Stores near me" list, `ga.js` `nearArea`) store events and clicks carry only `store_type` and `near_me=yes`: no store name,
   record number or distance. Google Maps URLs are never sent anywhere (they hold an address or a farm's point).
 - **For other scripts**: `window.track(name, params)`, also named `window.ebtnTrack` (defined by ga.js; missing
-  when GA4 is off, so call it as `window.track && window.track(...)`). While the banner is open `<body>` has the
-  class `consent-open` (the desktop search bar and the map hide or move on it). A script that runs before ga.js can push `[name, params]` to
-  `window.ebtnQ`. `window.ebtnArea(el)` gives the page area of an element, `window.ebtnNear(el)` whether it is in
-  a near-me area. site.js wraps it as `track()`.
+  when GA4 is off, so call it as `typeof window.track === 'function' && window.track(...)`). Every module does:
+  site.js `track()`, the sticky bar, map.js (through `mapApi.track`), notfound.js. While the banner is open
+  `<body>` has the class `consent-open`. A script that runs before ga.js can push `[name, params]` to
+  `window.ebtnQ`. `window.ebtnArea(el)` gives the page area of an element (`sticky_search` for the docked bar,
+  `map` inside a map box), `window.ebtnNear(el)` whether it is in a near-me area.
 - **Embed box** (`/embed/`, inside partner pages): its own tiny inline sender (`embedSender`): no cookie, a client
   id in the frame's own localStorage, never in the EEA/UK/CH time zones (no banner in a partner's page), never for
   bots.
@@ -449,10 +489,13 @@ Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
   script but the Cloudflare beacon; with GA4 on, when the ga.js tag is missing, has another id, loads after
   site.js, or the footer has no "Cookie settings"; the embed needs its consent and bot checks and no cookie.
   `scripts/tests/analytics.test.mjs` runs ga.js in a fake browser (US counted, Berlin and London nothing before
-  Accept, queue on Accept, nothing after Decline, saved choice wins, Decline deletes cookies, bots), tests
+  Accept, queue on Accept, nothing after Decline, US sees the banner and is counted, saved choice wins, Decline
+  deletes cookies, bots), tests
   `mask`, `needsConsent`, the parameter builder, the page context and the events table below.
-- **Browser check** (2026-12-22, headless Chrome through playwright-core, GA requests routed and answered 204):
-  see TODO.md Done for what was checked. Any browser test: block or fulfil `google-analytics.com` yourself.
+- **Browser checks**: `scripts/tests/site.browser.mjs` (banner in the US and Berlin, counted or not before a
+  choice, Decline deletes cookies, banner size and place on a phone, sticky bar hidden while it is open, map and
+  bar events, near-me privacy). Any browser test: route `google-analytics.com` and answer 204 yourself, and
+  remember ga.js ignores automated browsers (set a normal user agent and override `navigator.webdriver`).
 - **GA4 side**: parameters show in reports only after they are registered under Admin > Custom definitions (owner
   task in TODO). Keep Google signals off in the property (Admin > Data collection), no Ads links.
 
@@ -484,12 +527,6 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `map_open`, `map_pin_click` | `map.js` (through site.js `mapApi.track`) | open: `where` (`county`, `city`, `zip`, `store`), `stores` (points on the map); pin: `type` (store type code). Never the visitor's position; stores in the map's "Stores near me" list are near-me (ga.js `nearArea`) |
 | `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `results` (-1 when the list failed), `zip_given`, `parent_host`; click: `link` (`see_all`, `logo`), `parent_host` |
 
-### Secrets and variables
-Secrets: none required. Optional: `INDEXNOW_KEY`, `CF_BEACON_TOKEN`, `CENSUS_API_KEY`. The food access file needs
-no secret. Variables: `EBT_STATES` (`all`, set), `GA4_ID` (set to `G-FTBNMV7NS1`; turns on `ga.js`, the banner,
-Cookie settings and the Report button). Census needs a free key (the API now answers `missing_key` without one);
-the line is left out without it.
-
 ## Context data repository (owner 2026-12-22): `ebtnearby/ebtnearby-data`
 Slow-changing context data is pulled and rolled up to counties in the public repo **ebtnearby/ebtnearby-data**
 (its own CLAUDE.md and README), which publishes small JSON files as release assets. Large downloads never run in
@@ -508,41 +545,61 @@ the line is left out, the build never fails.
   covered: Connecticut planning regions (the 2019 atlas has the old counties), 3 old Alaska areas, Bedford City VA,
   Guam, Virgin Islands.
 
+## Secrets and variables
+Secrets: none required. Optional: `INDEXNOW_KEY`, `CF_BEACON_TOKEN`, `CENSUS_API_KEY` (free; the Census API answers
+`missing_key` without one and the SNAP household line is left out). The food access file needs no secret.
+Variables: `EBT_STATES` (`all`, set), `GA4_ID` (set to `G-FTBNMV7NS1`; turns on `ga.js`, the banner, Cookie
+settings and the Report button).
+
 ## Local
-    node scripts/build.mjs --states all          # check, then pull only changed states (first run: all, 5-8 min)
-    node scripts/build.mjs --states all --full   # pull every state (about 325 calls)
-    node scripts/build.mjs --if-changed --check  # only the check (one call): prints skip or "something to do"
-    node scripts/build.mjs --offline --states all # rebuild from .cache/raw (under a minute)
+    node scripts/build.mjs --states all           # check, then pull only changed states (first run: all, 5-8 min)
+    node scripts/build.mjs --states all --full    # pull every state (about 325 calls)
+    node scripts/build.mjs --if-changed --check   # only the check (one call): prints skip or "something to do"
+    node scripts/build.mjs --offline --states all # rebuild from .cache/raw, no calls (under a minute)
+    GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs --offline --states all   # the same with GA4 on (as in production)
     node scripts/build.mjs --resume               # reuse states pulled in the last 24 h
-    node scripts/serve.mjs                        # http://localhost:8080/
+    node scripts/serve.mjs 8765                   # http://localhost:8765/ (default port 8080)
     node scripts/test.mjs
-Local runs write `.cache/state/` too; to simulate a first run, delete `.cache/state/`. Screenshots: drive the
-installed Chrome over the DevTools protocol (headless, fake geolocation); there is no Playwright here.
-Local runs write `.cache/state/` too; to simulate a first week, delete `.cache/state/`. Screenshots: drive the
-installed Chrome over the DevTools protocol (headless, fake geolocation); there is no Playwright in the repo (a
-scratch install of `playwright-core` with `channel: 'chrome'` works). **In every browser check, route
-`google-analytics.com` and answer 204 yourself** (log the `/g/collect` URLs, never let a test hit reach GA4), and
-remember `ga.js` ignores automated browsers: to see hits, set a normal user agent and override
-`navigator.webdriver` to false in an init script. `GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs ...` builds with GA4 on.
+Every run writes `.cache/state/` (and `.cache/raw/` for pulled states) of the checkout it runs in; in a worktree
+see "Way of working". To simulate a first run, delete that `.cache/state/`. Before trusting a local port, check
+what answers there (`lsof -iTCP:<port> -sTCP:LISTEN`): another project may hold it. The preview server reads
+`dist/` per request, so a rebuild while it runs can make it fail mid-check; restart it after a build.
 
 ## Adding a page type
 Write it in `pages.mjs` (return `path`, `title`, `description`, `main`, `schema`, optional `noindex` (utility
 views only), `tools`, `feed`, and `bar: { kind, n }` for a list page, with its minimum in `quality.mjs`
-`checkBar()`), decide in `quality.mjs` when it is built and where its stores go below the bar, push it in `build.mjs` section 5, add its file count to `plan()` / `staticFiles`, link it from somewhere,
-and make sure `site.test.mjs` still passes (one H1; list pages need the count H1, schema and FAQ).
+`checkBar()`); decide in `quality.mjs` when it is built and where its stores go below the bar; push it in
+`build.mjs`; add its file count to `plan()` / `staticFiles`; link it from somewhere; give it a `page_type` (from
+`withKinds`, or `KINDS` in analytics.mjs; a page made outside `P.` sets `kind` itself, like the 404); a list page
+with map points gets `mapPanel()`. Then `site.test.mjs` must still pass (one H1; list pages need the count H1,
+schema and FAQ; every page the search form and the `#sbar` shell).
 
 ## Pitfalls learned
+- **README rendered as the site on day one:** while Pages built from a branch, ebtnearby.com served README.md
+  as its home page. Pages source must be "GitHub Actions"; never switch it back to a branch.
+- **New domains look broken on public Wi-Fi:** DNSFilter and similar filters block newly registered domains.
+  Test with `dig @1.1.1.1 ebtnearby.com` and `curl --resolve ebtnearby.com:443:<ip> https://ebtnearby.com/`
+  before calling the site down.
+- **GitHub Pages ignores `dist/_headers`** (Cloudflare Pages syntax, a leftover). Security headers
+  (`X-Frame-Options: DENY` except `/embed/*`, nosniff, Referrer-Policy, Permissions-Policy) must come from
+  Cloudflare Transform Rules (Rules > Transform Rules > Modify Response Header). GitHub Pages sets `max-age=600`.
+- **Cloudflare SSL/TLS mode must be Full** (not Flexible): Flexible talks to GitHub over HTTP, and with GitHub's
+  "Enforce HTTPS" every request redirects to itself.
+- **OpenStreetMap tile policy:** the attribution stays visible, a Referer is sent, no prefetching, no offline
+  tiles, no heavy use. Never copy map code that hides the attribution. Heavy use can get the site blocked: switch
+  `MAP` (owner decision).
+- **Never write the main checkout's `.cache/` from a worktree build**, and never trust it as production state:
+  download the newest `state-*` release instead.
 - Only " 0" is junk at the end of names; other trailing digits are store numbers.
 - The feed spells some cities two ways and some Virginia cities without "City": see Cleaning rules.
 - CSS: a background list needs one `background-repeat`/`background-size` value per layer, or the list repeats
   and gradients tile into visible blocks.
-- `dist/_headers` is Cloudflare Pages syntax and **GitHub Pages ignores it**. Security headers (`X-Frame-Options:
-  DENY` except `/embed/*`, nosniff, Referrer-Policy, Permissions-Policy) must come from Cloudflare Transform Rules
-  (Rules > Transform Rules > Modify Response Header) on the proxied domain. GitHub Pages sets `max-age=600` on all files.
 - `site.test.mjs` reads every `/data/**/*.json` store file; new index files (`places.json`, `counties.json`,
-  `zip/`) must be excluded there.
+  `zip/`) must be excluded there (`/nf/` is outside `/data/` on purpose).
 - `safety.mjs` allows exactly one input (`#q`). A new input anywhere fails the build: that is on purpose.
-- The guard compares only states both runs have, so adding a state never trips it.
+- Built-site tests call `checkPage` with the GA4 id read from the page itself, so they pass on a GA4-on and a
+  GA4-off build; a new test that calls `checkPage` on `dist/` pages must do the same.
+- The guards compare only states both runs have, so adding a state never trips them.
 - Fingerprint SQL (ArcGIS hosted, SQL Server rules): integer sums overflow and the whole query answers only
   "Unable to perform query", so every weighted term starts with `CAST(... AS FLOAT)`; values stay integers under
   2^53 so sums are exact in any order. `CHAR_LENGTH` ignores trailing spaces and `POSITION` is case-insensitive
@@ -550,10 +607,9 @@ and make sure `site.test.mjs` still passes (one H1; list pages need the count H1
   is added, check it matches `fingerprintRows` on all 53 states before relying on it (a mismatch only warns, but
   costs a re-pull).
 - Leaflet marker buttons answer Enter only for Leaflet's own popups: map.js listens for Enter/Space itself (`onPress`).
-  The sticky search bar respects this by moving the one form, never by adding a second one.
-- The guard compares only states both weeks have, so adding a state never trips it.
-- A new `track()`/`send()` event must get a row in "Analytics events" (`analytics.test.mjs` fails otherwise), and
-  a new page function in `pages.mjs` gets its `page_type` from `withKinds` (add it to `KINDS` in analytics.mjs
-  if the snake-case of its name is not a good report name).
+- The smart 404 pre-fills the search box with its guess: a browser check that types into `#q` there must clear it.
+- A new `track()`/`send()` event must get a row in "Analytics events" (`analytics.test.mjs` fails otherwise).
 - Never send a Google Maps URL or a store's distance from the visitor: directions links carry a store address or
   a farm's map point, and a near-me store pins down where the visitor is. `ga.js` drops maps URLs itself.
+- A browser check of a county or city must use a place that still has a page after the quality bar (Taliaferro
+  County GA has none; Schley County GA, 5 stores, does).
