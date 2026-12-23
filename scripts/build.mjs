@@ -17,7 +17,8 @@ import { cleanRows } from './lib/clean.mjs';
 import { feedLastEdit, fetchState } from './lib/fetch.mjs';
 import { PULLED, layout } from './lib/html.mjs';
 import { buildState } from './lib/model.mjs';
-import * as P from './lib/pages.mjs';
+import * as PAGES from './lib/pages.mjs';
+import { withKinds } from './lib/analytics.mjs';
 import { checkPage } from './lib/safety.mjs';
 import { CHAIN_MIN, chainOf } from './lib/chains.mjs';
 import { cityKey } from './lib/model.mjs';
@@ -33,6 +34,7 @@ const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : d; };
 const flag = (n) => argv.includes(`--${n}`);
 const log = (...a) => console.log(...a);
+const P = withKinds(PAGES); // each page carries its page_type for analytics
 
 const want = (opt('states') || process.env.EBT_STATES || 'GA').toUpperCase();
 const CODES = want === 'ALL' ? STATES.map((s) => s.code) : want.split(',').map((s) => s.trim()).filter(Boolean);
@@ -177,7 +179,7 @@ const write = (rel, body) => {
 };
 
 // Assets, with a version stamp for cache busting.
-const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/favicon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
+const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/js/ga.js', 'assets/favicon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
 const assetV = crypto.createHash('sha1').update(assetFiles.map((f) => fs.readFileSync(path.join(ROOT, f))).join('')).digest('hex').slice(0, 10);
 for (const f of assetFiles) if (f !== 'assets/sw.js') write(f, fs.readFileSync(path.join(ROOT, f)));
 // PWA: service worker at the root (so it covers every page) and the web app manifest.
@@ -202,7 +204,7 @@ if (ga4 && !/^G-[A-Z0-9]{4,20}$/.test(ga4)) throw new Error('GA4_ID must look li
 for (const p of pages) {
   const hash = crypto.createHash('sha1').update(`${p.title}\n${p.description}\n${JSON.stringify(p.hero || {})}\n${p.main}\n${p.aside || ''}\n${p.after || ''}`).digest('hex').slice(0, 16);
   const html = layout({ ...p, assetV, beacon, ga4 }).replaceAll(PULLED, PULLED_TEXT);
-  checkPage(p.path, html);
+  checkPage(p.path, html, { ga4 });
   write(p.path.endsWith('/') ? `${p.path}index.html` : p.path, html);
   if (p.noindex) continue;
   const prev = oldPages[p.path];
@@ -237,7 +239,7 @@ write('data/counties.json', JSON.stringify(places.c.filter((c) => c[4] != null).
 for (const [shard, m] of zipIndex) write(`data/zip/${shard}.json`, JSON.stringify(m));
 
 // Embed box for partner sites (noindex, may be framed): /embed/?zip=30303
-{ const html = embedPage(assetV); checkPage('/embed/', html); write('embed/index.html', html); }
+{ const html = embedPage(assetV, ga4); checkPage('/embed/', html, { ga4, embed: true }); write('embed/index.html', html); }
 
 // RSS per state: new and removed stores of the last 30 days.
 const xmlEsc = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));

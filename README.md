@@ -61,6 +61,6 @@ No page per store: details open in a pop-up from the county JSON.
 1. Repo Settings > Pages: source "GitHub Actions", custom domain ebtnearby.com (DNS: CNAME to `ebtnearby.github.io`).
 2. Optional GitHub secrets: `INDEXNOW_KEY`
    (8+ letters/digits), `CF_BEACON_TOKEN` (cookie-free Cloudflare Web Analytics). Variable `GA4_ID`
-   (optional) turns on cookie-free GA4 and the Report a problem button.
+   (optional) turns on GA4 (light first-party sender with a consent banner; see CLAUDE.md) and Report a problem.
 3. GitHub variable `EBT_STATES`: `all` (every state, DC, Guam and the Virgin Islands).
 4. Run the workflow by hand once (Actions > Weekly build). The first run has no diff and no guard.

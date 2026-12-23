@@ -25,8 +25,14 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 - **Home farms:** a "Farmers and Markets" record whose name has no market word (`MARKET_WORDS` in `clean.mjs`)
   is treated as a farm or home vendor: no street address, ZIP, ZIP+4 or map point anywhere (pages, JSON, schema,
   snapshot). City and county only. Leans toward hiding.
-- **No personal info in analytics.** Searches and location never leave the browser. GA4 runs with consent
-  denied (cookie-free pings, `allow_google_signals:false`). The search query is never put in a URL.
+- **No personal info in analytics** (owner 2026-12-22, "make sure ga4 tracks everything"; exact rules in
+  "Analytics and consent"). GA4 records page views and what people tap, through our own sender `ga.js`. Never sent:
+  latitude/longitude or any location of the visitor ("near me" sends only that it was used, the result count and
+  the nearest county and state; stores from a near-me list are sent by type only); anything that could be an EBT
+  card number, PIN, balance or case number (`mask()` turns every run of 6+ digits, emails and phone numbers into
+  `[number]`/`[email]`; in search text every digit run that is not exactly a 5-digit ZIP is masked); the query
+  string of the page address (only `utm_*` and `source` are kept). The search query is never put in a URL. No
+  Google Signals, no ads features. EEA, UK and Swiss visitors are asked first; nothing is sent before Accept.
 - **No page per store.** Store details open in a pop-up from the county JSON.
 - **Store lists are plain HTML text** (Google must see them with JavaScript off).
 - Every list page: H1 with count and place, counts by type, the list, "Get directions", "Call the store to
@@ -61,11 +67,12 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/census.mjs` | SNAP household share (ACS S2201); `normPlace`, `findCounty` (county matching) |
 | `scripts/lib/foodaccess.mjs` | Food access line from `ebtnearby-data` (`food-access.json`) |
 | `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` |
-| `scripts/lib/safety.mjs` | Hard-rule checks on every page |
+| `scripts/lib/safety.mjs` | Hard-rule checks on every page (incl. `checkAnalytics`: no Google tag or other tracker, sender + Cookie settings present) |
+| `scripts/lib/analytics.mjs` | Build side of analytics: `withKinds` (page_type per page function), `pageContext`, `gaHead`, `cookieLink`, the embed's `embedSender` |
 | `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html) |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
-| `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/` | The only client files |
+| `assets/css/site.css`, `assets/js/site.js`, `assets/js/ga.js`, `assets/sw.js`, `assets/icons/` | The only client files (`ga.js`: GA4 sender, banner, site-wide events) |
 | `.github/workflows/weekly.yml`, `tests.yml` | Weekly build and deploy; tests on every push |
 
 ## Data source
@@ -156,8 +163,9 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   visit. Nearest 4 counties from `/data/counties.json`, then their store JSON; 20 closest in the sheet and the
   **closest store of each type** (within 30 miles) in the banner under the header (`#near-top`).
 - **Store pop-up** (`dialog#store-pop`, a bottom sheet on phones): details, Get directions, Save to My stores,
-  Report a problem (only when GA4 is on): event `report_store` with `record_id`, `state`, `reason`
-  (`closed`, `no_ebt`, `wrong_address`, `wrong_type`). Nothing typed is ever sent. Remembered in localStorage.
+  Report a problem (only when GA4 is on, i.e. `window.ebtnTrack` exists): event `report_store` with `record_id`,
+  `state`, `reason` (`closed`, `no_ebt`, `wrong_address`, `wrong_type`). Nothing typed is ever sent. Remembered in
+  localStorage.
 - **My stores:** `localStorage` `ebtn-saved` (max 50). `/my-stores/` and home check each against this week's
   county JSON and mark "No longer accepts SNAP" when gone.
 - **Filters** remember the last type (`ebtn-type`). **Share** (Web Share, `?utm_source=share`) and **Print**.
@@ -190,11 +198,99 @@ data). Then top 20 chains, a flat FAQ "Good to know" and the "Take it with you" 
 Header strip: "Not affiliated with USDA or any state agency. Independent guide · we never ask for your card
 number or PIN." (the disclaimer sentence must stay exact: safety.mjs and the tests match it).
 
-## Analytics and secrets
-Secrets: none required. Optional: `INDEXNOW_KEY`, `CF_BEACON_TOKEN`,
-`CENSUS_API_KEY` (optional). The food access file needs no secret. Variables: `EBT_STATES` (`all`, set), `GA4_ID` (set to `G-FTBNMV7NS1` (optional,
-`G-XXXX`; turns on GA4 cookie-free and the Report button). Census needs a free key (the API now answers
-`missing_key` without one); the line is left out without it.
+## Analytics and consent (since 2026-12-22, owner: "make sure ga4 tracks everything and add the consent")
+Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
+- **Sender**: no page loads Google's gtag.js (186 KB gz measured 2026-12-22, on every first visit, on phone data)
+  or any other analytics script. `assets/js/ga.js` (6.8 KB gz, `defer`, in the head before `site.js`, only
+  when `GA4_ID` is set) posts GA4 hits itself to `https://www.google-analytics.com/g/collect` (`v=2`, `tid`, `cid`
+  from the first-party cookie `_ga`, session in `_ga_<id>` with 30 minutes idle, `_fv`, `_ss`, `seg`, `_et`, `_p`,
+  `_s`, `ul`, `sr`, `dt`; `gcs=G101` and `npa=1`: no ads storage, no ads personalization). `dl` and `dr` are sent
+  without their query string (only `utm_*` and `source` kept). Parameters: numbers as `epn.<k>`, booleans as
+  `ep.<k>=yes|no`, text as `ep.<k>` after `mask()`, 100 characters at most; keys named like a position
+  (`lat`, `lon`, `coords`, `location`...) are dropped. `sendBeacon`, else `fetch` keepalive. The measurement id
+  and the page context come from the script tag (`data-tid`, `data-page`, written by `gaHead` in analytics.mjs;
+  `page_type` from the pages.mjs function that made the page via `withKinds`).
+- **Bots**: `navigator.webdriver`, HeadlessChrome, Lighthouse, PageSpeed, GTmetrix, Google's inspection tool and
+  crawler user agents send nothing and see no banner.
+- **Consent (same rules as DOTDecoded)**: a saved choice in localStorage `ebtn-consent` wins. Without one, a visitor
+  whose time zone is in the EEA, UK or Switzerland (`needsConsent()`: every `Europe/*` and `Arctic/*` zone, the
+  Atlantic islands, Cyprus, the EU's outermost regions Reunion, Mayotte, Guadeloupe, Martinique, French Guiana,
+  Saint-Martin; an unknown zone counts as asked) sees the banner and **nothing is sent and no cookie is set before
+  Accept**: the page's events wait in memory (at most 50), Accept sends them, Decline drops them. Everyone else
+  is counted at once and sees no banner (US visitors on phones: no cover over the list); they can decline under
+  "Cookie settings" (footer link `data-cookie-settings`, falls back to `/about/#privacy` without JS). Decline
+  deletes `_ga` and `_ga_<id>`. Google judged the region by IP; a browser cannot, so the time zone stands in.
+- **Banner** (`ga.js` `banner()`, CSS "cookie banner" at the end of site.css): 17px text, two equal 48px
+  buttons (Decline, Accept), theme tokens so light and dark both work. Phones: a card just above the tab bar
+  (`bottom: 68px`), so the tab bar's buttons stay usable; the scroll buttons hide while it is open. Desktop: a
+  card at the bottom left. Hidden in print. `/about/#privacy` says all of this in plain words: keep it true.
+- **Masking** (`mask()` in ga.js, unit-tested): emails become `[email]`; a number is a run of digits where spaces,
+  dots, dashes, brackets or a plus do not break the run (`4111 1111 1111 1111` is one run of 16). Runs of 6+
+  digits become `[number]` in every text parameter (card, phone, case numbers, also in error messages and the
+  404 path). In `search_term` every run that is not exactly 5 digits becomes `[number]` too: decided 2026-12-22,
+  a 4-digit query (or "pin 1234") could be a PIN, and the search is for ZIP codes and places, so only a 5-digit
+  ZIP is kept (a ZIP+4 is masked). Store numbers in page text ("DOLLAR GENERAL 4371") stay. `record_id` (the
+  public USDA retailer number) is never masked.
+- **Near me**: the position never leaves the phone. `near_me_result` sends the outcome, the count, how many types
+  the banner shows, and the nearest county and state slug. In near-me areas (the "Near you" sheet and the
+  closest-by-type banner) store events and clicks carry only `store_type` and `near_me=yes`: no store name,
+  record number or distance. Google Maps URLs are never sent anywhere (they hold an address or a farm's point).
+- **For other scripts**: `window.track(name, params)`, also named `window.ebtnTrack` (defined by ga.js; missing
+  when GA4 is off, so call it as `window.track && window.track(...)`). While the banner is open `<body>` has the
+  class `consent-open` (the desktop search bar and the map hide or move on it). A script that runs before ga.js can push `[name, params]` to
+  `window.ebtnQ`. `window.ebtnArea(el)` gives the page area of an element, `window.ebtnNear(el)` whether it is in
+  a near-me area. site.js wraps it as `track()`.
+- **Embed box** (`/embed/`, inside partner pages): its own tiny inline sender (`embedSender`): no cookie, a client
+  id in the frame's own localStorage, never in the EEA/UK/CH time zones (no banner in a partner's page), never for
+  bots.
+- **Optional Cloudflare Web Analytics** (`CF_BEACON_TOKEN`) is the only outside script `safety.mjs` allows
+  (cookie-free). Not set today.
+- **Guards**: `checkAnalytics` in safety.mjs fails the build when a page mentions `googletagmanager.com`,
+  `gtag(`, a `GTM-` id, Google's `analytics.js`/`ga.js` URLs, a known tracker or ads host, or loads any outside
+  script but the Cloudflare beacon; with GA4 on, when the ga.js tag is missing, has another id, loads after
+  site.js, or the footer has no "Cookie settings"; the embed needs its consent and bot checks and no cookie.
+  `scripts/tests/analytics.test.mjs` runs ga.js in a fake browser (US counted, Berlin and London nothing before
+  Accept, queue on Accept, nothing after Decline, saved choice wins, Decline deletes cookies, bots), tests
+  `mask`, `needsConsent`, the parameter builder, the page context and the events table below.
+- **Browser check** (2026-12-22, headless Chrome through playwright-core, GA requests routed and answered 204):
+  see TODO.md Done for what was checked. Any browser test: block or fulfil `google-analytics.com` yourself.
+- **GA4 side**: parameters show in reports only after they are registered under Admin > Custom definitions (owner
+  task in TODO). Keep Google signals off in the property (Admin > Data collection), no Ads links.
+
+### Analytics events (every `track()`/`send()` call; add a row with each new one)
+`node --test scripts/tests/analytics.test.mjs` fails when code sends an event this table does not list, or the
+table lists one no code sends. Every event also carries `page_type`. Other modules send through `window.track` (same function
+as `window.ebtnTrack`); their rows say "through `window.track`" and the test checks them only one way until the
+module is merged.
+| Event | Sent by | Parameters |
+|---|---|---|
+| `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chains`, `my_stores`, `card_safety`, `partners`, `about`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
+| `scroll`, `user_engagement` | `ga.js` | `percent_scrolled` 25, 50, 75, 90 (pages at least 1.25 screens tall); engaged time in `_et` when the page is hidden |
+| `ui_click` | `ga.js`, every link, button, summary and option | `click_kind` (`link`, `button`, `summary`), `click_area` (`header`, `hero`, `search`, `breadcrumbs`, `filters`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area), `click_id`, `position` (place in its list, or tab number) |
+| `faq_open`, `section_open` | `ga.js`, a `<details>` opened | `question`, `position`; other sections: `section`, `click_area` |
+| `print`, `theme_change`, `js_error`, `confirm_note_view`, `offline_view` | `ga.js` | print: `list_count`; theme: `theme`; error: `error_message`, `error_source` (file:line; also promise rejections; at most 5 a page); confirm note: the "Call the store to confirm" box came on screen (once a page); offline: `pages` opened with no signal since the last hit (sent once back online) |
+| `consent_choice` | `ga.js`, after Accept (a Decline is never sent) | `choice` (`granted`), `via` (`banner`, `settings`) |
+| `store_popup_open`, `store_popup_close` | `site.js`, the store pop-up | `store_type`, `record_id`, `state` (or `near_me` instead of the last two), `found`, `click_area`; close: `seconds` |
+| `store_save`, `store_unsave` | `site.js`, bookmark on a card or Save in the pop-up | `via` (`card`, `popup`), `store_type`, `record_id`, `state` (or `near_me`), `saved_count` |
+| `directions_click` | `site.js`, Directions on a card or Get directions in the pop-up | `via`, `click_area`, `store_type`, `record_id`, `state` (or `near_me`) |
+| `report_open`, `report_store` | `site.js`, Report a problem in the pop-up | `record_id`, `state`; report: `reason` (`closed`, `no_ebt`, `wrong_address`, `wrong_type`) |
+| `filter_select`, `kind_pick` | `site.js`, type chips on lists; the home kind buttons | `store_type` (code or `all`), `shown` (cards left); `kind` |
+| `search`, `search_select`, `search_abandon` | `site.js`, the search card and sheet | search (submit, ZIP row): `search_term` (masked), `query_kind` (`zip`, `number`, `place`, `place_number`), `query_length`, `results`, `counties` (ZIP), `outcome` (`zip`, `place`, `no_results`), `via` (`submit`, `row`); select: `search_term`, `position`, `place_type` (`City`, `County`, `State`), `link_path`, `via` (`tap`, `keyboard`); abandon (sheet closed with text and no search): `search_term`, `suggestions` |
+| `near_me_click`, `near_me_result`, `near_me_forget` | `site.js`, Use my location / Near me | click: `via` (`button`, `sheet_row`), `cached`; result: `outcome` (`found`, `none`, `denied`, `unavailable`, `timeout`, `error`, `load_failed`), `results` (max 20), `banner_types`, `nearest_state`, `nearest_county` (slug), `cached`. Never a position or a distance |
+| `sheet_open`, `sheet_close`, `menu_open` | `site.js`, the bottom sheet and the phone menu | `sheet` (`search`, `near_me`, `zip`, `menu`, `app`); close: `how` (`done`, `scrim`, `escape`, `drag`, `forget`) |
+| `share`, `page_jump` | `site.js`, Share button; scroll buttons | `method` (`web_share`, `clipboard`, `prompt`), `outcome` (`shared`, `cancelled`, `copied`, `shown`); `dir` (`top`, `bottom`), `from_pct` |
+| `get_app_click`, `app_install_prompt`, `app_installed`, `sw_install` | `site.js`, Get app (tab bar, sidebar, menu), the install prompt, the service worker | `via` (area), `method` (`prompt`, `ios_steps`, `steps`); `outcome` (`accepted`, `dismissed`); none; `kind` (`first`, `update`) |
+| `my_stores_view` | `site.js`, `/my-stores/` after the weekly check | `saved`, `gone` (no longer in USDA's list) |
+| `search_bar_open`, `search_bar_use` | desktop sticky search bar (branch desktop-search), through `window.track` | open: `via` (`sticky`), `how` (`click`, `slash`); use: `via` (`sticky`), `kind` (`submit`, `pick`, `near`, `type`), `type` |
+| `not_found_view`, `not_found_click` | 404 page module (branch smart-404), through `window.track` | its own parameters (masked like every text parameter) |
+| `map_open`, `map_pin_click` | light map (branch maps), through `window.track` | its own parameters; never the visitor's position |
+| `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `results` (-1 when the list failed), `zip_given`, `parent_host`; click: `link` (`see_all`, `logo`), `parent_host` |
+
+### Secrets and variables
+Secrets: none required. Optional: `INDEXNOW_KEY`, `CF_BEACON_TOKEN`, `CENSUS_API_KEY`. The food access file needs
+no secret. Variables: `EBT_STATES` (`all`, set), `GA4_ID` (set to `G-FTBNMV7NS1`; turns on `ga.js`, the banner,
+Cookie settings and the Report button). Census needs a free key (the API now answers `missing_key` without one);
+the line is left out without it.
 
 ## Context data repository (owner 2026-12-22): `ebtnearby/ebtnearby-data`
 Slow-changing context data is pulled and rolled up to counties in the public repo **ebtnearby/ebtnearby-data**
@@ -221,7 +317,11 @@ the line is left out, the build never fails.
     node scripts/serve.mjs                        # http://localhost:8080/
     node scripts/test.mjs
 Local runs write `.cache/state/` too; to simulate a first week, delete `.cache/state/`. Screenshots: drive the
-installed Chrome over the DevTools protocol (headless, fake geolocation); there is no Playwright here.
+installed Chrome over the DevTools protocol (headless, fake geolocation); there is no Playwright in the repo (a
+scratch install of `playwright-core` with `channel: 'chrome'` works). **In every browser check, route
+`google-analytics.com` and answer 204 yourself** (log the `/g/collect` URLs, never let a test hit reach GA4), and
+remember `ga.js` ignores automated browsers: to see hits, set a normal user agent and override
+`navigator.webdriver` to false in an init script. `GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs ...` builds with GA4 on.
 
 ## Adding a page type
 Write it in `pages.mjs` (return `path`, `title`, `description`, `main`, `schema`, optional `noindex`, `tools`,
@@ -240,3 +340,8 @@ and make sure `site.test.mjs` still passes (one H1; list pages need the count H1
   `zip/`) must be excluded there.
 - `safety.mjs` allows exactly one input (`#q`). A new input anywhere fails the build: that is on purpose.
 - The guard compares only states both weeks have, so adding a state never trips it.
+- A new `track()`/`send()` event must get a row in "Analytics events" (`analytics.test.mjs` fails otherwise), and
+  a new page function in `pages.mjs` gets its `page_type` from `withKinds` (add it to `KINDS` in analytics.mjs
+  if the snake-case of its name is not a good report name).
+- Never send a Google Maps URL or a store's distance from the visitor: directions links carry a store address or
+  a farm's map point, and a near-me store pins down where the visitor is. `ga.js` drops maps URLs itself.

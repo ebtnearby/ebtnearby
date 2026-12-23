@@ -14,7 +14,7 @@
 # Secrets: none required. INDEXNOW_KEY (optional),
 #          CF_BEACON_TOKEN (optional, cookie-free Cloudflare Web Analytics), CENSUS_API_KEY (optional, free:
 #          "About 14% of households get SNAP" lines, refreshed every 60 days).
-# Variables: EBT_STATES (default GA; "all" for every state, DC, Guam, Virgin Islands), GA4_ID (optional, G-XXXX: cookie-free page counts and the Report a problem button).
+# Variables: EBT_STATES (default GA; "all" for every state, DC, Guam, Virgin Islands), GA4_ID (optional, G-XXXX: the light GA4 sender ga.js with the consent banner, and the Report a problem button).
 name: Weekly build
 
 on:

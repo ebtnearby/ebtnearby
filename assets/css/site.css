@@ -484,3 +484,23 @@ dialog form { padding: 4px 16px 16px; }
 .map-foot.sm { display: none; }
 @media (max-width: 640px) { .map-foot.sm { display: flex; } .map-side .lg, .chainrows.lg, .toplist.lg { display: none; } }
 @media (max-width: 640px) { .searchhero .field { flex: none; height: 52px; } .btn-near { height: 52px; } }
+
+/* ---------------------------------------------------------------- cookie banner (ga.js, only when GA4 is on)
+   Phone first: a card just above the tab bar (never over its buttons), big text, two equal buttons. Desktop: a
+   card at the bottom left. Light and dark through the theme tokens. */
+.consent { position: fixed; z-index: 42; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 480px;
+  background: var(--card); color: var(--ink); border: 1px solid var(--sep); border-top: 4px solid var(--gold); border-radius: var(--r);
+  box-shadow: 0 10px 30px rgba(18, 51, 39, .22); padding: 16px; font-size: 17px; line-height: 1.4; }
+.consent p { margin: 0 0 12px; }
+.consent p a { color: var(--tint); text-decoration: underline; display: inline-block; min-height: 24px; }
+.consent-btns { display: flex; gap: 10px; }
+.consent-btns button { flex: 1; min-height: 48px; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; border: 1.5px solid var(--sep); background: var(--card); color: var(--ink); }
+.consent-btns button.on { background: var(--g-600); border-color: var(--g-600); color: #fff; }
+body.consent-open .scroll-btns { display: none; }
+body.consent-open { padding-bottom: 180px; }
+@media (max-width: 640px) {
+  .consent { left: 8px; right: 8px; max-width: none; bottom: calc(68px + env(safe-area-inset-bottom)); }
+  body.consent-open { padding-bottom: 230px; }
+}
+@media (prefers-color-scheme: dark) { .consent { box-shadow: 0 10px 30px rgba(0, 0, 0, .5); } }
+@media print { .consent { display: none !important; } body.consent-open { padding-bottom: 0; } }

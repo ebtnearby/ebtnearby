@@ -5,6 +5,7 @@
 import { ITEMLIST_MAX, SITE, STATE_BY_CODE, TYPE_BY_CODE } from './config.mjs';
 import { countyLabel } from './model.mjs';
 import { chainOf } from './chains.mjs';
+import { cookieLink, gaHead } from './analytics.mjs';
 
 export const PULLED = '{{PULLED}}'; // replaced with the pull date after the page hash is taken
 
@@ -215,7 +216,7 @@ function searchForm(home) {
     <label class="field">${I.search}<input id="q" type="search" enterkeyhint="search" placeholder="ZIP code or city" aria-label="Search stores by ZIP code or city" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"></label>
     <button type="button" id="near-go" class="btn-gold btn-near">${I.nav}<span class="lg">Near me</span><span class="sm">Use my location</span></button>
   </form>
-  <p class="privacy"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>Your search and location stay in your browser. Nothing is sent to us.</p>`;
+  <p class="privacy"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>Your location stays on your phone. We never ask for your card number or PIN.</p>`;
   return `<form id="search" class="searchcard" role="search" autocomplete="off">
     <label class="field">${I.search}<input id="q" type="search" enterkeyhint="search" placeholder="ZIP code or city" aria-label="Search stores by ZIP code or city" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"></label>
     <button type="button" id="near-go" class="btn-loc" aria-label="Use my location">${I.nav}<span>Use my location</span></button>
@@ -230,16 +231,14 @@ function searchForm(home) {
  * the page first (honest lastmod), then fills in the date.
  */
 export function layout({ title, description, path, hero, main, aside = '', after = '', schema = [], noindex = false,
-  assetV = '', beacon = '', ga4 = '', tools = false, feed = '' }) {
+  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '' }) {
   if (!hero) ({ hero, main, after } = liftHero(main, after));
   const canonical = SITE.origin + path;
   const ld = schema.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('');
   const analytics = beacon
     ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: beacon }))}'></script>`
     : '';
-  const gtag = ga4
-    ? `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});try{if(navigator.webdriver||/HeadlessChrome|Lighthouse|bot|crawl|spider/i.test(navigator.userAgent))window['ga-disable-${ga4}']=true;}catch(e){}gtag('js',new Date());gtag('config','${ga4}',{allow_google_signals:false});</script><script async src="https://www.googletagmanager.com/gtag/js?id=${ga4}"></script>`
-    : '';
+  const gtag = gaHead({ ga4, assetV, path, kind }); // light GA4 sender, no Google script (analytics.mjs)
   const tab = (href, ic, label, on) => `<a href="${href}"${on ? ' aria-current="page"' : ''}>${ic}<span>${label}</span></a>`;
   const sub = hero.sub ? `<p class="sub">${hero.subShort ? `<span class="lg">${hero.sub}</span><span class="sm">${hero.subShort}</span>` : hero.sub}</p>` : '';
   return `<!DOCTYPE html>
@@ -311,7 +310,7 @@ ${after ? `<div class="wrap after">${after}</div>` : ''}
       <li><a href="/snap-incentives/">SNAP incentives</a></li><li><a href="/new-snap-retailers/">New stores</a></li>
       <li><a href="/stopped-accepting-snap/">Stopped taking SNAP</a></li><li><a href="/my-stores/">My stores</a></li>
       <li><a href="/ebt-card-safety/">Card safety</a></li><li><a href="/partners/">For food banks</a></li>
-      <li><a href="/about/">About and privacy</a></li>
+      <li><a href="/about/">About and privacy</a></li>${cookieLink(ga4)}
     </ul>
   </div>
 </footer>

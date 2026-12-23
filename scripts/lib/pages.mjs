@@ -497,9 +497,10 @@ export function aboutPage() {
 <h2 id="privacy">Privacy</h2>
 <ul>
 <li>We never ask for, collect or store EBT card numbers, PINs, balances or case numbers. This site has no balance checker and no login.</li>
-<li>The ZIP and city search runs in your browser. What you type is not sent to us.</li>
-<li>"Use my location" uses your browser's location only on your device to sort nearby stores. It is never sent to us.</li>
-<li>We count page views with cookie-free analytics (Google Analytics with cookies turned off, or Cloudflare Web Analytics). No personal information, searches or location are sent.</li>
+<li>The ZIP and city search runs in your browser and never puts what you type in a page address. To learn which searches find nothing, we send the search words to Google Analytics, but first we remove every long number (6 digits or more), email address and phone number, so a card number, PIN or case number typed by mistake is never sent. A search of only numbers is sent only when it is a 5-digit ZIP code.</li>
+<li>"Use my location" uses your location only on your device to sort nearby stores. It is never sent to us or to Google. We only count that it was used, how many stores it found and the nearest county. Stores from that list are counted by type only.</li>
+<li>We use Google Analytics to see which pages and buttons help people: pages viewed, taps on links and buttons, how far you scroll, searches (cleaned as above) and page errors. It sets two cookies of this site (_ga, and one more whose name starts with _ga_) to tell visits apart. No ads and no Google signals. We send it with our own small script, so no Google code runs on your phone. Cloudflare, which delivers the site, may also count page views without cookies.</li>
+<li>In Europe, the UK and Switzerland we ask first: nothing is sent and no cookie is set until you tap Accept. Everywhere else visits are counted unless you decline: open "Cookie settings" at the bottom of any page and tap Decline. You can change your choice there at any time, and Decline deletes the cookies.</li>
 <li>"Report a problem" sends only the store's record number, its state and the reason you tap. Nothing you type.</li>
 <li>"My stores" are saved on your phone only. The app (Add to Home Screen) keeps pages you viewed on your phone so they open with a weak signal.</li>
 </ul>`;
