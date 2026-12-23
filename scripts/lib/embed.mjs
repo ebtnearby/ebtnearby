@@ -33,7 +33,7 @@ export function embedPage(assetV = '', ga4 = '') {
 <h1 id="h">Stores that take EBT</h1>
 <ul id="list"></ul>
 <a class="more" id="more" href="${SITE.origin}/" target="_blank" rel="noopener">See all stores on EBTNearby</a>
-<footer>${esc(SITE.disclaimer)} Call the store to confirm it takes EBT. Data from USDA, updated weekly.</footer>
+<footer>${esc(SITE.disclaimer)} Call the store to confirm it takes EBT. Data from USDA, updated when USDA updates its list.</footer>
 <script>
 (async () => {
   ${embedSender(ga4)}

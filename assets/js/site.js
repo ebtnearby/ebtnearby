@@ -85,12 +85,12 @@
       el.innerHTML = compact ? '' : '<p class="empty">No saved stores yet. Tap a store name, then Save to My stores.</p>';
       return;
     }
-    el.innerHTML = `${compact ? '<h2>My stores</h2>' : ''}<ul class="stores">${list.map((x) => `<li data-saved="${x.id}"><span class="av av-${esc(x.t)}" aria-hidden="true">${esc(letter(x.n))}</span><div class="si"><a class="sn" href="${esc(x.url)}">${esc(x.n)}</a><span class="ad">${esc(x.ad)}</span><span class="tt tt-${esc(x.t)}">${esc(TYPES[x.t] || '')}</span><span class="seen">Checking this week's list…</span></div></li>`).join('')}</ul>`;
+    el.innerHTML = `${compact ? '<h2>My stores</h2>' : ''}<ul class="stores">${list.map((x) => `<li data-saved="${x.id}"><span class="av av-${esc(x.t)}" aria-hidden="true">${esc(letter(x.n))}</span><div class="si"><a class="sn" href="${esc(x.url)}">${esc(x.n)}</a><span class="ad">${esc(x.ad)}</span><span class="tt tt-${esc(x.t)}">${esc(TYPES[x.t] || '')}</span><span class="seen">Checking the latest USDA list…</span></div></li>`).join('')}</ul>`;
     for (const x of list) {
       const li = el.querySelector(`li[data-saved="${x.id}"]`);
       try {
         const still = (await getJSON(x.json)).r.some((r) => r[0] === x.id);
-        li.querySelector('.seen').textContent = still ? 'Still in USDA\'s SNAP list this week' : 'No longer accepts SNAP: not in this week\'s USDA list';
+        li.querySelector('.seen').textContent = still ? 'Still in USDA\'s latest SNAP list' : 'No longer accepts SNAP: not in USDA\'s latest list';
         if (!still) li.classList.add('gone');
       } catch {
         li.querySelector('.seen').textContent = '';
@@ -205,7 +205,7 @@
         b.addEventListener('click', () => {
           track('report_store', { record_id: String(s.id), state: st, reason: b.dataset.reason });
           store.set(REPORTED, [...store.get(REPORTED, []), s.id].slice(-200));
-          body.querySelector('.report').innerHTML = '<p class="note" role="status">Thanks, reported. We check reports against the next weekly USDA update.</p>';
+          body.querySelector('.report').innerHTML = '<p class="note" role="status">Thanks, reported. We check reports against the next USDA update.</p>';
         });
       }
       // Store map: on tap, or at once when Leaflet is already loaded (the visitor opened a map on this page).
@@ -216,7 +216,7 @@
       }
     } catch {
       track('store_popup_open', { ...info, found: false, via });
-      body.insertAdjacentHTML('beforeend', '<p>Details could not load. The address on the page is current as of the last weekly update.</p>');
+      body.insertAdjacentHTML('beforeend', '<p>Details could not load. The address on the page is current as of the last USDA update.</p>');
     }
   }
   if (pop) pop.addEventListener('click', (e) => { if (e.target === pop) pop.close(); });

@@ -303,7 +303,7 @@ for (const st of states) {
   const items = [...ch.added.map((s) => ['New', s, `${st.url}new-snap-retailers/`]), ...ch.removed.map((s) => ['Stopped taking SNAP', s, `${st.url}stopped-accepting-snap/`])]
     .sort((a, b) => b[1].seen.localeCompare(a[1].seen)).slice(0, 200);
   write(`${st.slug}/feed.xml`, `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel><title>${xmlEsc(`EBT stores in ${st.name}: new and closed`)}</title><link>${SITE.origin}${st.url}</link><description>${xmlEsc(`Stores that started or stopped accepting SNAP EBT in ${st.name}, from weekly USDA data. ${SITE.disclaimer}`)}</description><language>en-us</language>
+<rss version="2.0"><channel><title>${xmlEsc(`EBT stores in ${st.name}: new and closed`)}</title><link>${SITE.origin}${st.url}</link><description>${xmlEsc(`Stores that started or stopped accepting SNAP EBT in ${st.name}, from USDA data, updated when USDA updates its list. ${SITE.disclaimer}`)}</description><language>en-us</language>
 ${items.map(([what, s, link]) => `<item><title>${xmlEsc(`${what}: ${s.n}, ${s.ci}`)}</title><link>${SITE.origin}${link}</link><guid isPermaLink="false">${what === 'New' ? 'add' : 'rem'}-${s.id}-${s.seen}</guid><pubDate>${new Date(`${s.seen}T12:00:00Z`).toUTCString()}</pubDate></item>`).join('\n')}
 </channel></rss>
 `);

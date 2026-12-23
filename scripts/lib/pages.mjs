@@ -117,7 +117,7 @@ ${sourceLine}`;
   return {
     path: state.url, hero, aside, after: placeFaq(state.name, counts, state),
     title: `Where to use EBT in ${state.name}: ${num(n)} SNAP stores by county`,
-    description: `${num(n)} stores in ${state.name} accept EBT (SNAP): ${describeCounts(counts)}. Find stores by county and city with addresses and directions. Updated weekly.`,
+    description: `${num(n)} stores in ${state.name} accept EBT (SNAP): ${describeCounts(counts)}. Find stores by county and city with addresses and directions. Updated when USDA updates its list.`,
     main,
     schema: [breadcrumbSchema(crumbs), placeListSchema(`Counties in ${state.name} with SNAP EBT stores`, counties)],
   };
@@ -171,7 +171,7 @@ ${sourceLine}`;
     bar: { kind: 'county', n },
     tools: true,
     title: `Where to use EBT in ${place}${main1 ? ` (${main1.name})` : ''}: ${num(n)} SNAP stores`,
-    description: `${num(n)} stores in ${county.label}, ${state.name}${main1 ? `, most of them in ${main1.name},` : ''} accept EBT (SNAP): ${describeCounts(counts)}. Addresses, store types and directions. Updated weekly.`,
+    description: `${num(n)} stores in ${county.label}, ${state.name}${main1 ? `, most of them in ${main1.name},` : ''} accept EBT (SNAP): ${describeCounts(counts)}. Addresses, store types and directions. Updated when USDA updates its list.`,
     main,
     schema: [breadcrumbSchema(crumbs), storeListSchema(`SNAP EBT stores in ${place}`, big ? listedStores : county.stores)],
   };
@@ -211,7 +211,7 @@ ${sourceLine}`;
     bar: { kind: 'city', n, split: city.county.stores.length > PAGE_LIST_MAX, countyShare: city.county.stores.length <= PAGE_LIST_MAX && city.county.hasPage ? sameShare(city.stores, city.county.stores) : 0 },
     tools: true,
     title: `Where to use EBT in ${place}: ${num(n)} SNAP stores`,
-    description: `${num(n)} stores in ${city.name}, ${state.name} accept EBT (SNAP): ${describeCounts(counts)}. Addresses, store types and directions. Updated weekly.`,
+    description: `${num(n)} stores in ${city.name}, ${state.name} accept EBT (SNAP): ${describeCounts(counts)}. Addresses, store types and directions. Updated when USDA updates its list.`,
     main,
     schema: [breadcrumbSchema(crumbs), split ? placeListSchema(`ZIP codes in ${place} with SNAP EBT stores`, city.zips) : storeListSchema(`SNAP EBT stores in ${place}`, city.stores)],
   };
@@ -243,7 +243,7 @@ ${sourceLine}`;
     bar: { kind: 'zip', n },
     tools: true,
     title: `Where to use EBT in ${place}: ${num(n)} SNAP stores`,
-    description: `${num(n)} stores in ZIP ${z.zip}, ${city.name}, ${state.name} accept EBT (SNAP): ${describeCounts(counts)}. Addresses and directions, updated weekly.`,
+    description: `${num(n)} stores in ZIP ${z.zip}, ${city.name}, ${state.name} accept EBT (SNAP): ${describeCounts(counts)}. Addresses and directions, updated when USDA updates its list.`,
     main,
     schema: [breadcrumbSchema(crumbs), storeListSchema(`SNAP EBT stores in ${place}`, z.stores)],
   };
@@ -292,14 +292,14 @@ ${sourceLine}
 ${faq([
     [`How many ${lower(type.many)} take EBT in ${state.name}?`, `${num(n)}, as of ${PULLED}. The county with the most is ${esc([...counties].sort((a, b) => b.count - a.count)[0]?.label || 'not listed')}.`],
     [`Can I use my EBT card for everything at ${lower(type.many)}?`, 'No. SNAP covers food to eat at home, such as produce, meat, dairy, bread, snacks and seeds or plants that grow food. It does not cover alcohol, tobacco, vitamins, hot prepared food (outside the Restaurant Meals Program) or non-food items.'],
-    ['How do I know a store still takes EBT?', 'Call the store before you go. This list is refreshed every week from public USDA data, but a store can stop accepting SNAP at any time.'],
+    ['How do I know a store still takes EBT?', 'Call the store before you go. This list is updated from public USDA data whenever USDA updates its list, but a store can stop accepting SNAP at any time.'],
   ])}`;
   return {
     path: url,
     tools: true,
     bar: { kind: 'type', n },
     title: `${type.many} that take EBT in ${state.name} (${num(n)})`,
-    description: `${num(n)} ${lower(type.many)} in ${state.name} accept SNAP EBT. ${n <= TYPE_LIST_MAX ? 'Full list with addresses and directions' : 'Counts by county'}, updated weekly.`,
+    description: `${num(n)} ${lower(type.many)} in ${state.name} accept SNAP EBT. ${n <= TYPE_LIST_MAX ? 'Full list with addresses and directions' : 'Counts by county'}, updated when USDA updates its list.`,
     main,
     schema: [breadcrumbSchema(crumbs), n <= TYPE_LIST_MAX ? storeListSchema(`${type.many} that take EBT in ${state.name}`, stores) : placeListSchema(`${type.many} by county in ${state.name}`, counties)],
   };
@@ -336,7 +336,7 @@ ${faq([
     tools: true,
     bar: { kind: 'incentive', n: stores.length },
     title: `SNAP incentive stores in ${state.name} (${num(stores.length)})`,
-    description: `${num(stores.length)} stores in ${state.name} offer SNAP nutrition incentives such as extra money for fruits and vegetables. Addresses and directions, updated weekly.`,
+    description: `${num(stores.length)} stores in ${state.name} offer SNAP nutrition incentives such as extra money for fruits and vegetables. Addresses and directions, updated when USDA updates its list.`,
     main,
     schema: [breadcrumbSchema(crumbs), storeListSchema(`SNAP incentive stores in ${state.name}`, stores)],
   };
@@ -380,7 +380,7 @@ ${sourceLine}`;
   return {
     path: '/snap-incentives/',
     title: `SNAP incentive programs: ${num(total)} stores with extra fruit and vegetable money`,
-    description: 'Stores and farmers markets that offer SNAP nutrition incentives (GusNIP and others), by state. Updated weekly from public USDA data.',
+    description: 'Stores and farmers markets that offer SNAP nutrition incentives (GusNIP and others), by state. Updated from public USDA data when USDA updates its list.',
     main,
     after: faq([
       ['What is a SNAP incentive program?', 'A program that stretches SNAP dollars, usually for fruits and vegetables. Many are paid for by the federal Gus Schumacher Nutrition Incentive Program (GusNIP) and run by local groups.'],
@@ -408,7 +408,7 @@ export function changesPage(kind, state, list, ctx) {
   const intro = kind === 'added'
     ? `Stores in ${esc(state.name)} that appeared in the USDA SNAP retailer data in the last ${RECENT_DAYS} days (since ${fmtDay(ctx.recentFrom)}).`
     : `Stores in ${esc(state.name)} that dropped out of the USDA SNAP retailer data in the last ${RECENT_DAYS} days (since ${fmtDay(ctx.recentFrom)}). A store can leave the list because it closed, changed owners, or is no longer authorized. Some come back after renewing.`;
-  const empty = `<p class="empty">${firstWeek ? 'This site started tracking changes with its first weekly pull. Check back next week.' : `None in the last ${RECENT_DAYS} days.`}</p>`;
+  const empty = `<p class="empty">${firstWeek ? 'This site started tracking changes with its first pull of the USDA list. Check back after USDA updates it.' : `None in the last ${RECENT_DAYS} days.`}</p>`;
   const main = `${breadcrumbs(crumbs)}
 <h1>${k.h(n, esc(state.name))}</h1>
 <p class="lead">${intro}</p>
@@ -422,7 +422,7 @@ ${sourceLine}`;
     bar: { kind: 'changes', n },
     feed: `/${state.slug}/feed.xml`,
     title: `${kind === 'added' ? 'New stores that take EBT' : 'Stores that stopped taking EBT'} in ${state.name} (last ${RECENT_DAYS} days)`,
-    description: `${num(n)} stores in ${state.name} ${kind === 'added' ? 'started' : 'stopped'} accepting SNAP EBT in the last ${RECENT_DAYS} days, from weekly USDA retailer data.`,
+    description: `${num(n)} stores in ${state.name} ${kind === 'added' ? 'started' : 'stopped'} accepting SNAP EBT in the last ${RECENT_DAYS} days, from USDA retailer data.`,
     main,
     noindex: n === 0,
     schema: [breadcrumbSchema(crumbs)],
@@ -441,17 +441,17 @@ export function changesNational(kind, states, ctx) {
   const dated = (list) => `<ul class="stores dated">${list.map((s) => storeItem(s, { popup: false, seen: `${kind === 'added' ? 'Added' : 'Gone'} ${fmtDay(s.seen)}` })).join('')}</ul>`;
   const main = `${breadcrumbs(crumbs)}
 <h1>${k.h(total, 'the last ' + RECENT_DAYS + ' days')}</h1>
-<p class="lead">Changes in the USDA SNAP retailer data since ${fmtDay(ctx.recentFrom)}, found by comparing each weekly pull with the one before.</p>
+<p class="lead">Changes in the USDA SNAP retailer data since ${fmtDay(ctx.recentFrom)}, found by comparing each new copy of USDA's list with the one before.</p>
 <section><h2>By state</h2><ul class="cols places">${rows.map((r) => { const u = changesUrl(kind, r.s, r.list.length); const body = `<span>${esc(r.s.name)}</span><b>${num(r.list.length)}</b>`; return `<li>${u ? `<a href="${esc(u)}">${body}</a>` : `<span class="row">${body}</span>`}</li>`; }).join('')}</ul></section>
 ${latest.length ? `<section class="list"><h2>Most recent</h2>${dated(latest)}</section>` : ''}
 ${small.map((r) => `<section class="list"><h2 id="st-${r.s.slug}">${esc(r.s.name)} <small>(${num(r.list.length)})</small></h2>${dated(r.list)}</section>`).join('\n')}
-${total ? '' : `<p class="empty">${ctx.firstPull ? 'Tracking started with this site\'s first weekly pull. Check back next week.' : 'No changes in this period.'}</p>`}
+${total ? '' : `<p class="empty">${ctx.firstPull ? 'Tracking started with this site\'s first pull of the USDA list. Check back after USDA updates it.' : 'No changes in this period.'}</p>`}
 ${sourceLine}`;
   return {
     path: url,
     tools: true,
     title: `${kind === 'added' ? 'New stores that accept EBT' : 'Stores that stopped accepting EBT'} (last ${RECENT_DAYS} days)`,
-    description: `${num(total)} stores ${kind === 'added' ? 'started' : 'stopped'} accepting SNAP EBT in the last ${RECENT_DAYS} days, by state. From weekly USDA retailer data.`,
+    description: `${num(total)} stores ${kind === 'added' ? 'started' : 'stopped'} accepting SNAP EBT in the last ${RECENT_DAYS} days, by state. From USDA retailer data.`,
     main,
     noindex: total === 0,
     schema: [breadcrumbSchema(crumbs)],
@@ -502,8 +502,8 @@ export function homePage(states, ctx) {
   const hero = {
     home: true,
     h1: 'Find stores that take EBT <span class="hl">near you</span>',
-    sub: `<b>${num(total)}</b> SNAP retailers across all 50 states, DC and the territories. Updated weekly from public USDA data.`,
-    subShort: `<b>${num(total)}</b> SNAP retailers, updated weekly from public USDA data.`,
+    sub: `<b>${num(total)}</b> SNAP retailers across all 50 states, DC and the territories. Updated from public USDA data when USDA updates its list.`,
+    subShort: `<b>${num(total)}</b> SNAP retailers, updated when USDA updates its list.`,
     tiles: `<div class="stats">${common ? statCard('Most common', common.many, counts.get(common.code), 'light') : ''}${chains[0] ? statCard('Biggest chain', chains[0].name, chains[0].stores.length) : ''}${top[0] ? statCard('Most stores', top[0].name, top[0].stores.length) : ''}</div>`,
   };
   const tiles = TILE_MAP.filter(([c]) => byCode.has(c)).map(([c, r, col]) => {
@@ -542,7 +542,7 @@ ${sourceLine}</div>
   return {
     path: '/', hero,
     title: 'EBTNearby: where can I use EBT? Find SNAP stores near you',
-    description: `Find ${num(total)} stores that take EBT (SNAP) by ZIP code, city or county: supermarkets, farmers markets, Restaurant Meals Program and more. Updated weekly.`,
+    description: `Find ${num(total)} stores that take EBT (SNAP) by ZIP code, city or county: supermarkets, farmers markets, Restaurant Meals Program and more. Updated when USDA updates its list.`,
     main,
     schema: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/` },
       placeListSchema('States with stores that take SNAP EBT', top.map((st) => ({ name: st.name, url: st.url })))],
@@ -557,7 +557,7 @@ export function aboutPage() {
 <h2>Not a government site</h2>
 <p>${esc(SITE.disclaimer)} EBTNearby is independent. We do not decide which stores accept SNAP and cannot help with your case or benefits. Contact your state SNAP office for that.</p>
 <h2>Where the data comes from</h2>
-<p>Every week we download the public SNAP retailer location data published by the USDA Food and Nutrition Service. We fix capitalization, trim stray characters from names, and compare the new week with the last one to find stores that were added or removed. If the store count falls by more than 5% in one week, we stop and keep last week's pages rather than publish a broken list. Data last pulled ${PULLED}.</p>
+<p>We check the public SNAP retailer location data published by the USDA Food and Nutrition Service several times a day, and download a state again only when USDA has changed it. We fix capitalization, trim stray characters from names, and compare the new data with the last copy to find stores that were added or removed. If the store count falls by more than 5% at once, we stop and keep the last good pages rather than publish a broken list. Data last pulled ${PULLED}.</p>
 <p>Some county pages also show two figures that change about once a year: the share of households that get SNAP (Census Bureau, American Community Survey) and the share of people who live far from a supermarket or large grocery store (USDA Economic Research Service, Food Access Research Atlas). Far means more than 1 mile in a town, or more than 10 miles in the country, in a straight line.</p>
 <p>Stores can stop accepting SNAP at any time. <strong>Call the store to confirm</strong> before you make a trip.</p>
 <h2>Small farms</h2>
@@ -623,7 +623,7 @@ ${faq([
     title: `Does ${chain.name} take EBT? ${num(n)} locations in USDA's SNAP list`,
     description: rm
       ? `${chain.name} takes EBT only at some locations, through the Restaurant Meals Program: ${num(n)} in USDA's list. Who qualifies, and where.`
-      : `${num(n)} ${chain.name} locations accept SNAP EBT in USDA's retailer list, in ${byState.length} states. Counts by state and city, updated weekly.`,
+      : `${num(n)} ${chain.name} locations accept SNAP EBT in USDA's retailer list, in ${byState.length} states. Counts by state and city, updated when USDA updates its list.`,
     main,
     schema: [breadcrumbSchema(crumbs), placeListSchema(`${chain.name} locations that take EBT, by state`, byState)],
   };
@@ -699,7 +699,7 @@ export function partnersPage() {
 <p><a href="${SITE.origin}/">Find stores that take EBT on EBTNearby</a></p>`;
   const main = `${breadcrumbs(crumbs)}
 <h1>Free EBT store lists for food banks, churches and caseworkers</h1>
-<p class="lead">Use EBTNearby's lists of stores that accept SNAP EBT with the people you serve. Everything is free, needs no account, and is updated every week from public USDA data.</p>
+<p class="lead">Use EBTNearby's lists of stores that accept SNAP EBT with the people you serve. Everything is free, needs no account, and is updated from public USDA data whenever USDA updates its list.</p>
 <h2>Print a one-page list</h2>
 <p>Open any county, city or ZIP code page and tap <strong>Print</strong> at the top. The printout shows each store's name, address and type, the date of the data, and the page address so people can find the full list later.</p>
 <h2>Add a store box to your website</h2>

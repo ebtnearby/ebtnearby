@@ -108,10 +108,10 @@ export function mapPanel(label, { json = [], city = '', zip = '' } = {}) {
 }
 
 export const confirmNote =
-  `<p class="confirm">${I.phone}<span><strong>Call the store to confirm</strong> it still takes EBT before you go. Stores can stop accepting SNAP at any time, and this list is updated once a week.</span></p>`;
+  `<p class="confirm">${I.phone}<span><strong>Call the store to confirm</strong> it still takes EBT before you go. Stores can stop accepting SNAP at any time, and this list is updated when USDA updates its list.</span></p>`;
 
 export const sourceLine =
-  `<p class="source">Source: USDA Food and Nutrition Service SNAP retailer location data (public ArcGIS feed), pulled ${PULLED}. Updated weekly.</p>`;
+  `<p class="source">Source: USDA Food and Nutrition Service SNAP retailer location data (public ArcGIS feed), pulled ${PULLED}. Updated when USDA updates its list.</p>`;
 
 /** Counts by type in the main column (home, chain pages): small cards, linked to type pages when given. */
 export function typeCounts(counts, links = {}) {
