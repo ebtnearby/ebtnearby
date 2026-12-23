@@ -57,7 +57,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 6. **Page weight**, first visit, gzip -9 of the HTML plus every script and stylesheet it loads, GA4 on: WEIGHTLINE
    A change that adds more than 1 KB gz to every page says so and why. Recorded additions (2026-12-22): the state
    map 0.9 KB to every page and 1.8 KB to the home HTML; client features (distance, badges, text size) about 2.2 KB
-   (site.js +1.2, site.css +0.7, HTML +0.25); map apps about 2.4 KB (site.js +2.1); chain pages site.css +0.9.
+   (site.js +1.2, site.css +0.7, HTML +0.25); the incentive badge and chip 0.9 KB (site.js +0.67, site.css +0.24); map apps about 2.4 KB (site.js +2.1); chain pages site.css +0.9.
    Maps (Leaflet, map.js and map.css, about 52 KB gz) and the tiles never count: they load only on tap; nor do
    `near.js` (5.3 KB gz, once a location is shared, cards are drawn in the sheet or a map, or on My stores),
    `mapapp.js`, `statemap.js` (home, after load) and `chainnear.js` (chain-in-state pages).
@@ -151,7 +151,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>` |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
 | `scripts/tests/pages.test.mjs` | Chain-in-state, RMP and incentive pages: thresholds, duplicates, slug collisions, 404 guesses, safety; built-site checks |
-| `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `statemap.browser.mjs`, `mapapp.browser.mjs`, `client.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
+| `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `statemap.browser.mjs`, `mapapp.browser.mjs`, `client.browser.mjs`, `incentive.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
 | `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; then the sticky search bar block, the sister-site side tab block and the map app block; `mapapp.js` is the chooser) |
 | `assets/js/ga.js` | GA4 sender, cookie banner, site-wide events (only when `GA4_ID` is set) |
 | `assets/js/statemap.js` | Home only: the state tile map tips (imported by site.js when `.tilemap` is on the page; its own CSS) |
@@ -366,6 +366,23 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   ("Stopped taking SNAP on <date>") and lists 3 alternatives (see "Distance, changes badges and text size").
 - **Filters** remember the last type (`ebtn-type`; the map reads it too). **Share** (Web Share,
   `?utm_source=share`) and **Print**.
+- **SNAP incentive badge and chip** (since 2026-12-22): a store with `inc` (GusNIP or Waiver; only 206 stores
+  nationally on 2026-12-22, mostly Oklahoma via Hunger Free Oklahoma, Indiana, and 77 Waiver stores with no
+  grantee) gets an outlined pill "Extra produce money" with a leaf icon beside its type pill (`.tags` > `.tt` +
+  `.xp`), in `storeItem()` (html.mjs) and site.js `itemHTML()` (near-me sheet, the map's near list). Its `title`
+  and the pop-up row say "This store is in a SNAP incentive program (GusNIP, run by <grantee>). Ask at the register
+  how it works here." (`incentiveNote()`; Waiver reads "a SNAP waiver program"). Never an amount and never a
+  program brand such as "Double Up Food Bucks" unless the grantee field names it. Saved stores (My stores) and the
+  closest-by-type banner carry no badge. On county, city and ZIP pages `filters(counts, inc)` adds an
+  "Extra produce money N" chip when the listed stores include at least one (N counts the stores in this page's
+  list, so a big county counts only its "smaller places"). **How it combines:** it is a toggle on top of the type
+  chips (AND: "Supermarkets" + chip = supermarkets in a program); "All" clears both; a type chip keeps it; when
+  nothing matches, a note under the chips says so (`.f-none`). Only the type is remembered (`ebtn-type`); the
+  toggle is per page view (most lists have no such store). The map ignores it (type only). The sticky bar's Show
+  menu mirrors the chip. Event: `filter_select` with `incentive` yes/no. Colours: `--g-600`/`--g-500` on the card
+  (light), `--tint` (dark); measured 7.28:1 light, 7.78:1 dark, count 5.59:1, pressed 8.99:1. Weight: +0.9 KB gz on
+  every first visit (site.js +0.67, site.css +0.24), about 0.05 KB gz per badge in the page HTML (Muskogee County,
+  4 badges + chip: +0.18). Tests: `incentive.test.mjs`, `incentive.browser.mjs`.
 - **PWA / Get app** (sidebar card on desktop, tab bar and menu sheet on phones): `manifest.webmanifest`, icons in
   `assets/icons/`, `sw.js` at the root (built from `assets/sw.js` with the asset version): pages network-first
   with cached fallback, `/data/` cached (max 40 files), assets cache first, map tiles never. Chrome/Android:
@@ -698,14 +715,14 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `map_app_choose` | `mapapp.js` (the chooser, imported by site.js), a pick in the map app chooser | `app` (`google`, `apple`, `waze`, `osm`; `ask` for "Ask me each time"), `remembered` (saved on the device), `via` (`card`, `popup`: first tap on directions; `change`: the pop-up's Change; `menu`, `my_stores`: the settings rows). Never the destination |
 | `report_open`, `report_store` | `site.js`, Report a problem in the pop-up | `record_id`, `state`; report: `reason` (`closed`, `no_ebt`, `wrong_address`, `wrong_type`) |
 | `state_tile_hover` | `statemap.js`, home tile map: the tip shown for 400 ms (hover or keyboard focus) or a first tap; once per state per page view | `state` (code) |
-| `filter_select`, `kind_pick` | `site.js`, type chips on lists; the home kind buttons | `store_type` (code or `all`), `shown` (cards left); `kind` |
+| `filter_select`, `kind_pick` | `site.js`, type chips and the "Extra produce money" chip on lists; the home kind buttons | `store_type` (code or `all`; the type picked when the incentive chip is tapped), `incentive` (yes/no: the incentive chip is on), `shown` (cards left); `kind` |
 | `search`, `search_select`, `search_abandon` | `site.js`, the search card and sheet | search (submit, ZIP row): `search_term` (masked), `query_kind` (`zip`, `number`, `place`, `place_number`), `query_length`, `results`, `counties` (ZIP), `outcome` (`zip`, `place`, `no_results`), `via` (`submit`, `row`); select: `search_term`, `position`, `place_type` (`City`, `County`, `State`), `link_path`, `via` (`tap`, `keyboard`); abandon (sheet closed with text and no search): `search_term`, `suggestions` |
 | `near_me_click`, `near_me_result`, `near_me_forget` | `site.js`, Use my location / Near me; `chainnear.js` (chain-in-state panel) | click: `via` (`button`, `sheet_row`, `chain_panel`), `cached`; result: `outcome` (`found`, `none`, `denied`, `unavailable`, `timeout`, `error`, `load_failed`), `results` (max 20), `banner_types`, `nearest_state`, `nearest_county` (slug), `cached`. Never a position or a distance |
 | `sheet_open`, `sheet_close`, `menu_open` | `site.js`, the bottom sheet and the phone menu | `sheet` (`search`, `near_me`, `zip`, `menu`, `app`); close: `how` (`done`, `scrim`, `escape`, `drag`, `forget`) |
 | `share`, `page_jump` | `site.js`, Share button; scroll buttons | `method` (`web_share`, `clipboard`, `prompt`), `outcome` (`shared`, `cancelled`, `copied`, `shown`); `dir` (`top`, `bottom`), `from_pct` |
 | `get_app_click`, `app_install_prompt`, `app_installed`, `sw_install` | `site.js`, Get app (tab bar, sidebar, menu), the install prompt, the service worker | `via` (area), `method` (`prompt`, `ios_steps`, `steps`); `outcome` (`accepted`, `dismissed`); none; `kind` (`first`, `update`) |
 | `my_stores_view` | `site.js`, `/my-stores/` after checking each saved store against the latest county JSON | `saved`, `gone` (no longer in USDA's list) |
-| `search_bar_open`, `search_bar_use` | `site.js` (sticky search bar block), the sticky search bar from 641px, only while the form is docked | open: `via` (`sticky`), `how` (`click`, `slash`); use: `via` (`sticky`), `kind` (`submit`, `pick`, `near`, `type`), `type` (type code or `all`, kind `type` only). Never the query text (the `search` event already carries it, masked) |
+| `search_bar_open`, `search_bar_use` | `site.js` (sticky search bar block), the sticky search bar from 641px, only while the form is docked | open: `via` (`sticky`), `how` (`click`, `slash`); use: `via` (`sticky`), `kind` (`submit`, `pick`, `near`, `type`), `type` (type code, `all`, or `incentive` for the "Extra produce money" chip; kind `type` only). Never the query text (the `search` event already carries it, masked) |
 | `not_found_view`, `not_found_click` | `notfound.js`, the 404 page | view: `missing_path` (no query or hash; emails and 6+ digit runs masked), `guess_st`, `guess_kind` (first guess's kind or `none`), `suggestions`; click: `position`, `link_kind`, `link_path`, `missing_path` |
 | `map_open`, `map_pin_click` | `map.js` (through site.js `mapApi.track`) | open: `where` (`county`, `city`, `zip`, `store`), `stores` (points on the map); pin: `type` (store type code). Never the visitor's position; stores in the map's "Stores near me" list are near-me (ga.js `nearArea`) |
 | `promo_open`, `promo_click` | `site.js` (last block), the sister-site side tab | `site` (`priceprint`), `placement` (`sidetab`); open: `via` (`tap`, `hover`, `focus`; the automatic peek sends nothing); click: `seconds` since it opened |

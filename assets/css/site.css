@@ -159,6 +159,14 @@ button.sn:hover { color: var(--tint); }
 .tt-FM { background: #ecf3e1; color: #4d7326; }
 .tt-RM { background: #f2e9f6; color: #74418c; }
 @media (prefers-color-scheme: dark) { .tt-SM, .tt-SS, .tt-GR, .tt-FM, .tt-RM { background: var(--fill-2); color: var(--ink); } }
+/* SNAP incentive badge ("Extra produce money"): text plus a leaf icon, outlined so it never reads as a type pill */
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; }
+.tags .tt { margin-top: 0; }
+.xp { display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; font-weight: 700; border-radius: 999px; padding: 2px 9px 2px 7px; border: 1px solid var(--g-500); color: var(--g-600); background: var(--card); }
+.filters .f-inc { display: inline-flex; align-items: center; gap: 5px; color: var(--g-600); border-color: var(--g-500); }
+.filters .f-inc[aria-pressed="true"] { color: #fff; }
+.f-none[hidden] { display: none; }
+@media (prefers-color-scheme: dark) { .xp, .filters .f-inc { color: var(--tint); border-color: var(--tint); } .filters .f-inc[aria-pressed="true"] { color: #fff; border-color: var(--g-700); } }
 .sa { display: flex; align-items: center; gap: 8px; flex: none; }
 .dir { display: inline-flex; align-items: center; gap: 7px; background: var(--g-600); color: #fff; font-weight: 700; font-size: .92rem; border-radius: 11px; padding: 0 16px; height: 42px; }
 .dir:hover { text-decoration: none; background: var(--g-700); }
@@ -361,6 +369,7 @@ dialog form { padding: 4px 16px 16px; }
   .stores { gap: 0; }
   .stores li { box-shadow: none; border: 0; border-bottom: 1px solid #ccc; border-radius: 0; padding: 6px 0; break-inside: avoid; }
   .tt { background: none !important; padding: 0; color: #333 !important; }
+  .xp { border: 0; padding: 0; color: #333 !important; } .xp svg { display: none; }
   .lg { display: inline !important; } .sm { display: none !important; }
   .print-only { display: block; font-size: 10pt; border-top: 1px solid #000; padding-top: 6px; }
   a { color: #000; }
@@ -526,6 +535,7 @@ dialog form { padding: 4px 16px 16px; }
   .sbar-menu button { display: flex; justify-content: space-between; gap: 16px; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); font-size: 1rem; text-align: left; cursor: pointer; }
   .sbar-menu button:hover, .sbar-menu button:focus-visible { background: var(--fill); }
   .sbar-menu button[aria-pressed="true"] { color: var(--tint); font-weight: 700; }
+  .sbar-menu button.f-inc { justify-content: flex-start; gap: 6px; align-items: center; } .sbar-menu .f-inc i { margin-left: auto; padding-left: 10px; }
   .sbar-menu i { font-style: normal; color: var(--ink-2); }
   .sbar-key { flex: none; color: var(--ink-2); font-size: .86rem; white-space: nowrap; }
   .sbar-key kbd { font: inherit; font-weight: 700; color: var(--ink); background: var(--fill); border: 1px solid var(--sep); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; }

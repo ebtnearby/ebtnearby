@@ -158,7 +158,7 @@ jobs:
         if: steps.build.outputs.skip != 'true'
         run: |
           day=$(node -p "require('./.cache/state/meta.json').pulledAt")
-          tag="state-$(echo "$day" | tr -d -)-${{ github.run_number }}"
+          tag="state-$(echo "$day" | tr -d -)-${{ github.run_id }}"   # run_id: unique across workflow files (run_number restarted with update.yml and collided)
           tar -czf "$RUNNER_TEMP/state.tar.gz" -C .cache state raw   # about 25 MB (2026-12-22)
           gh release create "$tag" "$RUNNER_TEMP/state.tar.gz" --title "State $day" \
             --notes "State used by the next run: fingerprints, raw rows, snapshot for the diff, page hashes for lastmod. Built by run ${{ github.run_id }}." --latest=false

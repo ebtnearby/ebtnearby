@@ -29,6 +29,7 @@ const I = {
   map: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg>',
   store: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 9h16l-1-5H5zM5 9v11h14V9M10 20v-6h4v6"/></svg>',
   menu: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  leaf: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 19C5 10 11 5 20 4c0 9-5 15-14 15zM5 19l7-7"/></svg>',
   download: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v11m0 0-4-4m4 4 4-4M5 17v3h14v-3"/></svg>',
 };
 export const icon = I;
@@ -52,6 +53,20 @@ export function initials(name) {
   return (String(name).match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase();
 }
 
+// ------------------------------------------------------------------ SNAP incentive badge
+// GusNIP and Waiver programs give SNAP shoppers extra money for fruits and vegetables. The badge never names an
+// amount or a program brand ("Double Up Food Bucks"...) the data does not give: only the program code and the
+// grantee, as USDA lists them. site.js has the same wording (itemHTML, the pop-up).
+export const INC_LABEL = 'Extra produce money';
+const INC_PROG = { GusNIP: 'GusNIP', Waiver: 'a SNAP waiver program' };
+export function incentiveNote(s) {
+  const prog = INC_PROG[s.inc] || s.inc;
+  const who = s.g ? `${prog}, run by ${s.g}` : prog;
+  return `This store is in a SNAP incentive program (${who}). Ask at the register how it works here.`;
+}
+export const incentiveBadge = (s) =>
+  `<span class="xp" title="${esc(incentiveNote(s))}">${I.leaf}${INC_LABEL}</span>`;
+
 /** One store as a card. All text is plain HTML; the name opens the pop-up, the bookmark saves (site.js). */
 export function storeItem(s, { seen = '', popup = true, gone = false, more = '' } = {}) {
   const type = TYPE_BY_CODE.get(s.t);
@@ -60,7 +75,8 @@ export function storeItem(s, { seen = '', popup = true, gone = false, more = '' 
   return `<li${popup ? ` data-id="${s.id}"` : ''} data-t="${s.t}"${gone ? ' class="gone"' : ''}>`
     + `<span class="av av-${s.t}" aria-hidden="true">${esc(initials(s.n))}</span>`
     + `<div class="si">${name}<span class="ad">${esc(fullAddress(s))}${s.p ? ' <em>(small farm or home vendor: street address not shown)</em>' : ''}</span>`
-    + `<span class="tt tt-${s.t}">${esc(type.one)}</span>${newBadge(s)}${seen ? `<span class="seen">${esc(seen)}</span>` : ''}${more}</div>`
+    + (s.inc ? `<span class="tags"><span class="tt tt-${s.t}">${esc(type.one)}</span>${incentiveBadge(s)}</span>` : `<span class="tt tt-${s.t}">${esc(type.one)}</span>`)
+    + `${newBadge(s)}${seen ? `<span class="seen">${esc(seen)}</span>` : ''}${more}</div>`
     + '<div class="sa">'
     + (dir ? `<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener nofollow">${I.nav}<span class="lg">Directions</span><span class="sm">Get directions</span></a>` : '')
     + (popup ? `<button type="button" class="bm" aria-pressed="false" aria-label="Save ${esc(s.n)} to My stores">${I.bookmark}</button>` : '')
@@ -94,12 +110,14 @@ export function statTiles(counts, links = {}) {
   return tiles.length ? `<div class="tiles">${tiles.join('')}</div>` : '';
 }
 
-/** "Show  All 4  Supermarkets 1 ..." chips: counts by type in plain HTML; site.js makes them filter. */
-export function filters(counts) {
+/** "Show  All 4  Supermarkets 1 ..." chips: counts by type in plain HTML; site.js makes them filter.
+ *  `inc` = stores in a SNAP incentive program in this page's list: with 1 or more, an "Extra produce money N"
+ *  toggle joins the row (it narrows whatever type is picked; "All" clears both). */
+export function filters(counts, inc = 0) {
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   const chips = ORDER.filter((c) => counts.get(c) > 0)
     .map((c) => `<button type="button" data-t="${c}">${esc(TYPE_BY_CODE.get(c).many)} <i>${num(counts.get(c))}</i></button>`);
-  return `<div class="filters"><span>Show</span><button type="button" data-t="" aria-pressed="true">All <i>${num(total)}</i></button>${chips.join('')}</div>`;
+  return `<div class="filters"><span>Show</span><button type="button" data-t="" aria-pressed="true">All <i>${num(total)}</i></button>${chips.join('')}${inc ? `<button type="button" class="f-inc" data-inc aria-pressed="false">${I.leaf}${INC_LABEL} <i>${num(inc)}</i></button>` : ''}</div>`;
 }
 
 /** "Show these stores on a map": hidden without JavaScript; site.js shows it and loads assets/js/map.js only on tap.

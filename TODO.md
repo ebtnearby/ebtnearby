@@ -75,6 +75,12 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [x] **Text size toggle** (owner-approved 2026-12-22), done 2026-12-22: normal / large / extra large in the header
       and the phone menu sheet, kept on the device, applied before first paint.
 - [ ] GA4 custom definitions for the client features: dimensions `on`, `size` (`where` already listed).
+- [x] **SNAP incentive badge and filter** (2026-12-22, branch `incentive-badge`): "Extra produce money" pill on
+      store cards with an incentive program, a matching chip in the type filter row (AND with the type), pop-up
+      explains program and grantee; `filter_select` carries `incentive`. See CLAUDE.md Client.
+  - [ ] Owner: register `incentive` as an event-scoped GA4 dimension.
+  - [ ] Owner decision: the USDA historical retailer file (authorization dates) for "Accepting SNAP since <year>";
+        research report 2026-12-22, nothing built.
 - [ ] QR code on printed lists (needs a small QR encoder; the page address prints as text today).
 - [ ] Store mix bar chart on county pages (counts only; never call it a score).
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.
