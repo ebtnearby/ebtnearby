@@ -54,9 +54,12 @@ export function inlineData(pages, states) {
  *                               'allen-county/' = the county page that already lists the city (Fort Wayne)
  *   z: { zip: [town, target?] } the town with the most stores there, and its ZIP area page or section
  *   k: { slug: url }            store types, incentives, new and stopped: own page, or the section that lists them
+ *                               (Restaurant Meals Program below RMP_MIN: its section of /restaurant-meals-program/)
+ *   h: { chain-slug: slug }     chain-in-state pages (/alabama/dollar-general/), when built; the page slug differs
+ *                               from the chain's only when a town or county took it (Speedway, IN: speedway-stores)
  * Names are '' when the slug spells them.
  */
-export function stateIndex(st, have) {
+export function stateIndex(st, have, chains = []) {
   const ok = (url) => have.has(url.split('#')[0]);
   const rel = (url) => (url.startsWith(st.url) ? url.slice(st.url.length) : null);
   const place = (slug, name, url, fallback = '') => {
@@ -93,7 +96,7 @@ export function stateIndex(st, have) {
   for (const ty of TYPES) {
     if (!ty.slug || !st.stores.some((s) => s.t === ty.code)) continue;
     const own = `${st.url}${ty.slug}/`;
-    k[ty.slug] = have.has(own) ? own : `${st.url}#type-${ty.slug}`;
+    k[ty.slug] = have.has(own) ? own : ty.code === 'RM' ? `/restaurant-meals-program/#st-${st.slug}` : `${st.url}#type-${ty.slug}`;
   }
   if (st.stores.some((s) => s.inc)) {
     const u = have.has(`${st.url}snap-incentives/`) ? `${st.url}snap-incentives/` : `/snap-incentives/#st-${st.slug}`;
@@ -101,7 +104,12 @@ export function stateIndex(st, have) {
   }
   for (const slug of ['new-snap-retailers', 'stopped-accepting-snap']) if (have.has(`${st.url}${slug}/`)) k[slug] = `${st.url}${slug}/`;
   for (const [slug, u] of Object.entries(k)) if (!ok(u)) delete k[slug];
-  return { c, t, z, k };
+  const h = {};
+  for (const ch of chains) {
+    const cs = ch.byState?.[st.code];
+    if (cs?.hasPage && have.has(cs.url)) h[ch.slug] = cs.slug;
+  }
+  return Object.keys(h).length ? { c, t, z, k, h } : { c, t, z, k };
 }
 
 /** Towns and counties by first letter: { slug: [name, ST, target, ST, target, ...] }, the places with the most
@@ -145,11 +153,11 @@ export function notFoundPage(pages, states, root) {
 }
 
 /** Write the 404's files: its JS and CSS, /nf/<st>.json and /nf/towns/<a>.json. Returns a log line with the sizes. */
-export function writeNotFound(write, pages, states, root) {
+export function writeNotFound(write, pages, states, root, chains = []) {
   const v = assetVersion(root);
   for (const f of ASSETS) write(f, fs.readFileSync(path.join(root, f), 'utf8').replaceAll('__NFV__', v));
   const have = built(pages);
-  const indexes = states.map((st) => [st.code, stateIndex(st, have)]);
+  const indexes = states.map((st) => [st.code, stateIndex(st, have, chains)]);
   const gz = (s) => zlib.gzipSync(s, { level: 9 }).length;
   const sizes = [];
   for (const [code, ix] of indexes) {

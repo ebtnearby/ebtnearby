@@ -235,7 +235,8 @@ function searchForm(home) {
 
 // ------------------------------------------------------------------ the page
 /**
- * The full page. A page gives `hero` { crumbs, h1 (HTML), sub, subShort, tiles (HTML) }, `main`, optional
+ * The full page. A page gives `hero` { crumbs, h1 (HTML), sub, subShort, tiles (HTML), cls (extra class: a
+ * page with its own hero look, e.g. `cs` for chain-in-state pages), extra (HTML under the sub line) }, `main`, optional
  * `aside` (sidebar) and `after` (full width, e.g. the FAQ). Any of them may contain PULLED: build.mjs hashes
  * the page first (honest lastmod), then fills in the date.
  */
@@ -287,12 +288,13 @@ ${ld}
   <p class="disclaimer"><span class="wrap">${esc(SITE.disclaimer)} Independent guide · we never ask for your card number or PIN.</span></p>
 </header>
 <aside id="near-top" class="near-top" aria-label="Closest stores by type" hidden></aside>
-<section class="hero${hero.home ? ' home' : ''}">
+<section class="hero${hero.home ? ' home' : ''}${hero.cls ? ` ${hero.cls}` : ''}">
   <div class="wrap hero-in">
     <div class="hero-text">
       ${hero.crumbsHtml || (hero.crumbs ? breadcrumbs(hero.crumbs) : '')}
       <h1>${hero.h1 || esc(title)}</h1>
       ${sub}
+      ${hero.extra || ''}
       ${hero.home ? searchForm(true) : ''}
     </div>
     ${hero.tiles || ''}

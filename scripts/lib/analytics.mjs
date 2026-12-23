@@ -38,7 +38,7 @@ export function pageContext(path, kind = '') {
   if (kind === 'county') ctx.page_county = seg[1];
   if (kind === 'city' || kind === 'zip') ctx.page_city = seg[1];
   if (kind === 'zip') ctx.page_zip = seg[2];
-  if (kind === 'type') ctx.page_kind = seg[1];
+  if (kind === 'type' || kind === 'chain_state') ctx.page_kind = seg[1];
   if (kind === 'chain') ctx.page_kind = (path.match(/^\/does-(.+)-take-ebt\/$/) || [])[1];
   return ctx;
 }

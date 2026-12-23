@@ -44,11 +44,13 @@ on the newest `state-*` GitHub Release.
 | `/georgia/fulton-county/` | County (5+ stores): every store as plain HTML, grouped by city |
 | `/georgia/atlanta/` | City (15+ stores, not the same list as its county) |
 | `/georgia/farmers-markets/` etc. | Store type per state (10+ stores) |
-| `/georgia/snap-incentives/`, `/snap-incentives/` | Incentive programs (GusNIP, Waiver); state page with 5+ stores |
+| `/georgia/snap-incentives/`, `/snap-incentives/` | Incentive programs (GusNIP, Waiver) by county and program; state page with 5+ stores |
 | `/georgia/new-snap-retailers/`, `/georgia/stopped-accepting-snap/` | Last 30 days of changes (state page with 5+, and national) |
 | `/about/` | About and privacy |
 | `/404.html` | Not found (a real 404, noindex): "Did you mean" links from the address (state, town, county, ZIP, chain, store type), pointing at the page or section that lists the place; the search box; every state |
 | `/does-dollar-general-take-ebt/`, `/chains/` | Chain pages (alias table in scripts/lib/chains.mjs, 50+ locations) |
+| `/nebraska/dollar-general/` | Chain in a state (15+ locations, not most of the chain): by county, near you, the list (828 pages) |
+| `/arizona/restaurant-meals-program/`, `/restaurant-meals-program/` | Restaurant Meals Program: who can use it (USDA), restaurants by county; states under 10 are a section of the national page |
 | `/my-stores/` | Saved stores (on the phone only), marked when they leave USDA's list |
 | `/<state>/feed.xml` | RSS of new and closed stores |
 | `/<state>/<city>/<zip>/` | ZIP areas (10+ stores) of cities with 300+ stores (keeps pages light) |

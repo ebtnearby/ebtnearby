@@ -166,7 +166,7 @@ export function typeNote(type, state, ctx) {
   const nat = all.filter((s) => s.t === type.code).length;
   const b = band(n, state.stores.length, nat, all.length);
   shape.push(b);
-  const many = lower(type.many);
+  const many = type.code === 'RM' ? type.many : lower(type.many); // a program name keeps its capitals
   const parts = [`${esc(type.many)} are ${share(n, state.stores.length)} of the SNAP stores in ${esc(state.name)}, ${VS[b]} the ${share(nat, all.length)} nationwide.`];
   const counties = state.counties.map((c) => ({ c, k: c.stores.filter((s) => s.t === type.code).length })).filter((x) => x.k);
   if (state.counties.length >= 3) {
@@ -175,6 +175,37 @@ export function typeNote(type, state, ctx) {
       ? `Every one of ${esc(state.name)}'s ${num(state.counties.length)} ${areaWord(state)} has at least one.`
       : `${num(counties.length)} of ${esc(state.name)}'s ${num(state.counties.length)} ${areaWord(state)} have ${many}; the others have none in USDA's list.`);
   }
+  return finish(parts, shape);
+}
+
+/** Chain in a state: its share of the state's stores against its share nationwide, its rank among the state's
+ * chains, how many counties it reaches and the county with the most. */
+export function chainStateNote(chain, state, ctx) {
+  const shape = ['chain'];
+  const all = allStores(ctx);
+  const cs = chain.byState[state.code];
+  const n = cs.stores.length;
+  const b = band(n, state.stores.length, chain.stores.length, all.length);
+  shape.push(b);
+  const parts = [`${esc(chain.name)} has ${share(n, state.stores.length)} of the ${num(state.stores.length)} SNAP stores in ${esc(state.name)}, ${VS[b]} its ${share(chain.stores.length, all.length)} share nationwide.`];
+  const ranked = (ctx.chains || []).map((c) => c.byState?.[state.code]?.stores.length || 0).filter(Boolean).sort((x, y) => y - x);
+  const rank = ranked.filter((k) => k > n).length + 1;
+  if (ranked.length >= 3 && rank <= 10) {
+    shape.push(rank === 1 ? 'r-1' : 'r-n');
+    parts.push(rank === 1 ? `No other chain has as many locations in ${esc(state.name)}'s list.` : `It is the ${ordinal(rank)} largest chain in ${esc(state.name)}'s list.`);
+  }
+  const by = new Map();
+  for (const s of cs.stores) by.set(s.countySlug, (by.get(s.countySlug) || 0) + 1);
+  const m = state.counties.length;
+  const [topSlug, topN] = [...by].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
+  const top = state.countyBySlug.get(topSlug);
+  if (m >= 3) {
+    shape.push(by.size === m ? 'every' : by.size === 1 ? 'one' : 'some');
+    parts.push(by.size === 1
+      ? `All of them are in ${link(top.url, top.label)}.`
+      : `Its locations are in ${by.size === m ? `every one of ${esc(state.name)}'s ${num(m)}` : `${num(by.size)} of ${esc(state.name)}'s ${num(m)}`} ${areaWord(state)}; ${link(top.url, top.label)} has the most (${num(topN)}).`);
+  }
+  parts.push(`${esc(state.name)} has ${share(n, chain.stores.length)} of ${esc(chain.name)}'s ${num(chain.stores.length)} locations in USDA's list.`);
   return finish(parts, shape);
 }
 

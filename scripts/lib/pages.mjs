@@ -1,11 +1,11 @@
 // Every page type. Each returns { path, title, description, main, schema, noindex? }.
 // build.mjs wraps it in layout(), hashes it for lastmod and writes it.
-import { COUNTY_MIN, ZIP_MIN, sameShare } from './quality.mjs';
+import { COUNTY_MIN, ZIP_MIN, dupOf, fullLists, sameShare } from './quality.mjs';
 import { PAGE_LIST_MAX, INCENTIVES, RECENT_DAYS, SITE, STATES, TYPES, TYPE_LIST_MAX } from './config.mjs';
 import { byName, cityKey, nearest, typeCounts } from './model.mjs';
 import { findCounty, normPlace, snapShareLine } from './census.mjs';
 import { foodAccessLine } from './foodaccess.mjs';
-import { cityNote, countyNote, incUrl, stateNote, typeNote, zipNote } from './notes.mjs';
+import { chainStateNote, cityNote, countyNote, incUrl, stateNote, typeNote, zipNote } from './notes.mjs';
 import {
   PULLED, appCard, icon, breadcrumbSchema, breadcrumbs, confirmNote, esc, faq, filters, groupHead, h1Count, lower, num,
   placeLinks, placeListSchema, plural, sideList, sourceLine, statTiles, storeItem, storeList, storeListSchema,
@@ -32,7 +32,9 @@ function typeLinks(state) {
   for (const t of TYPES) if (t.slug) links[t.code] = typeUrl(t, state);
   return links;
 }
-export const typeUrl = (t, state) => (state.typePages?.has(t.code) ? `/${state.slug}/${t.slug}/` : `/${state.slug}/#type-${t.slug}`);
+// A state's Restaurant Meals Program restaurants below RMP_MIN are a section of the national RMP page, not of the state page.
+export const typeUrl = (t, state) => (state.typePages?.has(t.code) ? `/${state.slug}/${t.slug}/`
+  : t.code === 'RM' ? `/restaurant-meals-program/#st-${state.slug}` : `/${state.slug}/#type-${t.slug}`);
 
 /** Where a state's new or stopped stores are listed: its own page, a section of the national page, or nowhere. */
 function changesUrl(kind, state, n) {
@@ -98,17 +100,19 @@ export function statePage(state, ctx) {
   const li = (url, text) => `<li>${url ? `<a href="${esc(url)}">${text}</a>` : text}</li>`;
   // Below the quality bar (quality.mjs): small counties and small store types are listed here, not on pages.
   const small = state.counties.filter((c) => !c.hasPage);
-  const folded = TYPES.filter((t) => t.slug && !state.typePages.has(t.code)).map((t) => ({ t, list: state.stores.filter((s) => s.t === t.code) })).filter((x) => x.list.length);
+  const folded = TYPES.filter((t) => t.slug && t.code !== 'RM' && !state.typePages.has(t.code)).map((t) => ({ t, list: state.stores.filter((s) => s.t === t.code) })).filter((x) => x.list.length);
   const main = `${ctx.census ? `<p class="context">${esc(snapShareLine(ctx.census, ctx.census.states[normPlace(state.name)], state.name))}</p>` : ''}
 ${stateNote(state, ctx)}
 ${confirmNote}
 <ul class="jump">
   ${inc ? li(incUrl(state), `${plural(inc, 'store with a SNAP incentive program', 'stores with SNAP incentive programs')}`) : ''}
+  ${counts.get('RM') ? li(typeUrl(TYPES.find((t) => t.code === 'RM'), state), `${plural(counts.get('RM'), 'restaurant', 'restaurants')} in the Restaurant Meals Program`) : ''}
   ${li(changesUrl('added', state, ch.added.length), `${num(ch.added.length)} new in the last ${RECENT_DAYS} days`)}
   ${li(changesUrl('removed', state, ch.removed.length), `${num(ch.removed.length)} stopped taking SNAP in the last ${RECENT_DAYS} days`)}
   ${li(`/${state.slug}/feed.xml`, 'RSS feed of new and closed stores')}
 </ul>
 ${placeLinks('Stores that take EBT by county', counties)}
+${placeLinks(`Chains that take EBT in ${state.name}`, chainsIn(state, ctx))}
 ${small.length ? `<section class="list"><h2>Stores in ${esc(state.name)}'s smaller ${state.code === 'LA' ? 'parishes' : 'counties'}</h2><p class="note">Places with fewer than ${COUNTY_MIN} stores are listed here instead of on a page of their own.</p>
 ${small.map((c) => groupHead(c.label, c.stores.length).replace('<h3 ', `<h3 id="${esc(c.slug)}" `) + storeList(c.stores, c.json)).join('\n')}</section>` : ''}
 ${folded.map(({ t, list }) => `<section class="list"><h2 id="type-${t.slug}">${esc(list.length === 1 ? t.one : t.many)} in ${esc(state.name)} <small>(${num(list.length)})</small></h2>${storeListByCounty(list, state)}</section>`).join('\n')}
@@ -121,6 +125,13 @@ ${sourceLine}`;
     main,
     schema: [breadcrumbSchema(crumbs), placeListSchema(`Counties in ${state.name} with SNAP EBT stores`, counties)],
   };
+}
+
+/** Chains with a chain-in-state page in this state, most locations first. */
+function chainsIn(state, ctx) {
+  return (ctx.chains || []).map((c) => ({ c, cs: c.byState?.[state.code] })).filter((x) => x.cs?.hasPage)
+    .sort((a, b) => b.cs.stores.length - a.cs.stores.length || a.c.name.localeCompare(b.c.name))
+    .map(({ c, cs }) => ({ name: c.name, url: cs.url, count: cs.stores.length }));
 }
 
 // ---------------------------------------------------------------- county
@@ -260,11 +271,76 @@ const TYPE_INTRO = {
   CV: 'Convenience stores accept SNAP EBT for eligible food only. Prices are often higher and choices smaller than at grocery stores.',
 };
 
+// ---------------------------------------------------------------- Restaurant Meals Program
+// Only what USDA's Restaurant Meals Program page says (read 2026-12-22): a state option; who qualifies; restaurants
+// approved by the state and authorized by USDA; the card is coded by the state and declined for anyone else; the
+// states that run it, with Illinois limited to Cook and Franklin counties. No other state rule is stated here.
+// The page now answers at www.fna.usda.gov (the fns.usda.gov address redirects there).
+export const RMP_URL = 'https://www.fns.usda.gov/snap/retailer/restaurant-meals-program';
+export const RMP_STATES = { AZ: '', CA: '', IL: 'Cook and Franklin counties only', MD: '', MA: '', MI: '', NY: '', RI: '', VA: '' };
+const RMP_CHECKED = 'December 2026';
+
+const rmpListed = () => Object.entries(RMP_STATES).map(([c, limit]) => {
+  const st = STATES.find((x) => x.code === c);
+  return `${st.name}${limit ? ` (${limit})` : ''}`;
+}).sort().join(', ').replace(/, ([^,]*)$/, ' and $1');
+
+/** Plain explainer: who can use the program, that the state opts in, how the card works. `state` adds its line. */
+function rmpAbout(state, n) {
+  let line = '';
+  if (state) {
+    line = state.code in RMP_STATES
+      ? `${esc(state.name)} is on USDA's list of states that run the program${RMP_STATES[state.code] ? ` (${esc(RMP_STATES[state.code])})` : ''}.`
+      : `USDA's Restaurant Meals Program page does not list ${esc(state.name)} among the states that run the program (checked ${RMP_CHECKED}), although its retailer list has ${plural(n, 'restaurant', 'restaurants')} here. Ask your SNAP office before you count on it.`;
+  }
+  return `<section class="rmp-about">
+<h2>Who can use the Restaurant Meals Program</h2>
+<p>The Restaurant Meals Program lets some SNAP households buy prepared meals at restaurants with their EBT card. It is a state option: it runs only in states that choose to offer it, and only at restaurants the state approves and USDA authorizes. ${line}</p>
+<p>You can use it if you get SNAP in a state that runs the program and everyone in your household is 60 or older, has a disability (gets disability or blindness payments, or disability retirement benefits from a government agency), or is homeless. The spouse of someone who qualifies can use it too.</p>
+<h2>How to use your card</h2>
+<p>If you qualify, your state sets up your EBT card so it works at restaurants in the program; for anyone else the card is declined. Ask the restaurant before you order whether it still takes EBT for meals.</p>
+<p class="note">Source: <a href="${RMP_URL}" rel="noopener">USDA's Restaurant Meals Program page</a> (checked ${RMP_CHECKED}). States that run it, per that page: ${esc(rmpListed())}.</p>
+</section>`;
+}
+
+export function rmpNational(states, ctx) {
+  const rm = TYPES.find((t) => t.code === 'RM');
+  const rows = states.map((s) => ({ s, list: s.stores.filter((x) => x.t === 'RM').sort(byName) })).filter((r) => r.list.length);
+  const total = rows.reduce((a, r) => a + r.list.length, 0);
+  // States below RMP_MIN (or whose list repeats another page) get a section here, not a page.
+  const small = rows.filter((r) => !r.s.typePages.has('RM'));
+  const crumbs = [['Home', '/'], ['Restaurant Meals Program', '/restaurant-meals-program/']];
+  const top = [...rows].sort((a, b) => b.list.length - a.list.length)[0];
+  const main = `${breadcrumbs(crumbs)}
+<h1>${num(total)} ${total === 1 ? 'restaurant takes' : 'restaurants take'} EBT through the Restaurant Meals Program</h1>
+<p class="lead">As of ${PULLED}, USDA's list of SNAP retailers has ${plural(total, 'restaurant', 'restaurants')} in the Restaurant Meals Program, in ${plural(rows.length, 'state', 'states')}. Pick your state to see each restaurant with its address.</p>
+${rmpAbout(null)}
+${rows.length ? `<section><h2>By state</h2><ul class="cols places">${rows.map((r) => `<li><a href="${esc(typeUrl(rm, r.s))}"><span>${esc(r.s.name)}</span><b>${num(r.list.length)}</b></a></li>`).join('')}</ul></section>` : '<p>USDA\'s list has no Restaurant Meals Program restaurants right now.</p>'}
+${small.length ? confirmNote : ''}
+${small.map((r) => `<section class="list"><h2 id="st-${r.s.slug}">${esc(r.s.name)} <small>(${num(r.list.length)})</small></h2>${r.s.code in RMP_STATES ? '' : `<p class="note">USDA's Restaurant Meals Program page does not list ${esc(r.s.name)} among the states that run the program (checked ${RMP_CHECKED}). Ask your SNAP office before you count on it.</p>`}${storeListByCounty(r.list, r.s)}</section>`).join('\n')}
+${sourceLine}`;
+  return {
+    path: '/restaurant-meals-program/',
+    tools: true,
+    title: `Restaurant Meals Program: ${num(total)} restaurants that take EBT, by state`,
+    description: 'Restaurants that take SNAP EBT through the Restaurant Meals Program, by state: who can use it (elderly, disabled or homeless SNAP households), how the card works, and every restaurant in USDA\'s list.',
+    main,
+    after: faq([
+      ['Who can use EBT at a restaurant?', 'Only SNAP households in a state that runs the Restaurant Meals Program, where everyone is 60 or older, has a disability, or is homeless. The spouse of someone who qualifies can use it too.'],
+      ['Which states run the Restaurant Meals Program?', `Per USDA's page (checked ${RMP_CHECKED}): ${esc(rmpListed())}.`],
+      ['Which state has the most Restaurant Meals Program restaurants?', top ? `${esc(top.s.name)}, with ${num(top.list.length)} as of ${PULLED}.` : 'None are listed right now.'],
+      ['How do I know if my card works at a restaurant?', 'If you qualify, your state sets up your card for the program; otherwise it is declined at the restaurant. Ask the restaurant before you order.'],
+    ]),
+    schema: [breadcrumbSchema(crumbs), placeListSchema('States with Restaurant Meals Program restaurants', rows.map((r) => ({ name: r.s.name, url: typeUrl(rm, r.s) })))],
+  };
+}
+
 export function typePage(type, state, ctx) {
   const stores = state.stores.filter((s) => s.t === type.code).sort(byName);
   const n = stores.length;
   const url = `/${state.slug}/${type.slug}/`;
-  const crumbs = crumbsFor(state, [type.many, url]);
+  const rm = type.code === 'RM';
+  const crumbs = crumbsFor(state, [rm ? 'Restaurant Meals Program' : type.many, url]);
   const counties = state.counties
     .map((c) => ({ ...c, count: c.stores.filter((s) => s.t === type.code).length }))
     .filter((c) => c.count);
@@ -281,15 +357,22 @@ export function typePage(type, state, ctx) {
   const others = TYPES.filter((t) => t !== type && t.slug && state.typePages.has(t.code))
     .map((t) => ({ name: t.many, url: `/${state.slug}/${t.slug}/`, count: state.stores.filter((s) => s.t === t.code).length }));
   const main = `${breadcrumbs(crumbs)}
-<h1>${num(n)} ${esc(lower(n === 1 ? type.one : type.many))} ${n === 1 ? 'takes' : 'take'} EBT in ${esc(state.name)}</h1>
-<p class="lead">As of ${PULLED}, ${num(n)} ${esc(lower(n === 1 ? type.one : type.many))} in ${esc(state.name)} ${n === 1 ? 'is' : 'are'} authorized to accept SNAP EBT, in ${plural(counties.length, 'county', 'counties')}. ${esc(TYPE_INTRO[type.code] || '')}</p>
+${rm ? `<h1>${num(n)} ${n === 1 ? 'restaurant takes' : 'restaurants take'} EBT in ${esc(state.name)} through the Restaurant Meals Program</h1>
+<p class="lead">As of ${PULLED}, ${plural(n, 'restaurant', 'restaurants')} in ${esc(state.name)} ${n === 1 ? 'is' : 'are'} authorized to accept SNAP EBT for prepared meals, in ${plural(counties.length, 'county', 'counties')}. Only some SNAP households can use them: see who below.</p>`
+    : `<h1>${num(n)} ${esc(lower(n === 1 ? type.one : type.many))} ${n === 1 ? 'takes' : 'take'} EBT in ${esc(state.name)}</h1>
+<p class="lead">As of ${PULLED}, ${num(n)} ${esc(lower(n === 1 ? type.one : type.many))} in ${esc(state.name)} ${n === 1 ? 'is' : 'are'} authorized to accept SNAP EBT, in ${plural(counties.length, 'county', 'counties')}. ${esc(TYPE_INTRO[type.code] || '')}</p>`}
 ${typeNote(type, state, ctx)}
-${type.code === 'RM' ? '<p>Who qualifies and which restaurants take part is decided by each state. See <a href="https://www.fns.usda.gov/snap/retailer/restaurant-meals-program" rel="noopener">USDA\'s Restaurant Meals Program page</a> and ask your state SNAP office.</p>' : ''}
+${rm ? rmpAbout(state, n) : ''}
 ${confirmNote}
 ${list}
 ${placeLinks(`Other store types in ${state.name}`, others)}
+${rm ? '<p><a href="/restaurant-meals-program/">Restaurant Meals Program in every state</a></p>' : ''}
 ${sourceLine}
-${faq([
+${faq(rm ? [
+    [`How many restaurants take EBT in ${state.name}?`, `${num(n)} in the Restaurant Meals Program, as of ${PULLED}. The county with the most is ${esc([...counties].sort((a, b) => b.count - a.count)[0]?.label || 'not listed')}.`],
+    [`Who can use EBT at restaurants in ${state.name}?`, 'SNAP households where everyone is 60 or older, has a disability, or is homeless, and their spouses. Your state sets up your card for the program if you qualify.'],
+    ['Can I use my EBT card at any restaurant?', 'No. Only restaurants in the program, listed here, can take EBT for meals, and only for people who qualify. Ask the restaurant before you order.'],
+  ] : [
     [`How many ${lower(type.many)} take EBT in ${state.name}?`, `${num(n)}, as of ${PULLED}. The county with the most is ${esc([...counties].sort((a, b) => b.count - a.count)[0]?.label || 'not listed')}.`],
     [`Can I use my EBT card for everything at ${lower(type.many)}?`, 'No. SNAP covers food to eat at home, such as produce, meat, dairy, bread, snacks and seeds or plants that grow food. It does not cover alcohol, tobacco, vitamins, hot prepared food (outside the Restaurant Meals Program) or non-food items.'],
     ['How do I know a store still takes EBT?', 'Call the store before you go. This list is updated from public USDA data whenever USDA updates its list, but a store can stop accepting SNAP at any time.'],
@@ -297,46 +380,74 @@ ${faq([
   return {
     path: url,
     tools: true,
-    bar: { kind: 'type', n },
-    title: `${type.many} that take EBT in ${state.name} (${num(n)})`,
-    description: `${num(n)} ${lower(type.many)} in ${state.name} accept SNAP EBT. ${n <= TYPE_LIST_MAX ? 'Full list with addresses and directions' : 'Counts by county'}, updated when USDA updates its list.`,
+    bar: { kind: rm ? 'rmp' : 'type', n },
+    title: rm ? `Restaurant Meals Program in ${state.name}: ${num(n)} restaurants that take EBT` : `${type.many} that take EBT in ${state.name} (${num(n)})`,
+    description: rm
+      ? `${num(n)} restaurants in ${state.name} take SNAP EBT through the Restaurant Meals Program. Who can use it, how the card works, and each restaurant by county, updated when USDA updates its list.`
+      : `${num(n)} ${lower(type.many)} in ${state.name} accept SNAP EBT. ${n <= TYPE_LIST_MAX ? 'Full list with addresses and directions' : 'Counts by county'}, updated when USDA updates its list.`,
     main,
     schema: [breadcrumbSchema(crumbs), n <= TYPE_LIST_MAX ? storeListSchema(`${type.many} that take EBT in ${state.name}`, stores) : placeListSchema(`${type.many} by county in ${state.name}`, counties)],
   };
 }
 
 // ---------------------------------------------------------------- incentives
+// Grouped by the program in USDA's data (Incentive_Program: GusNIP, Waiver). Grantee_Name is the group that holds
+// the grant: shown as its own line, and as the program's name only when the name itself names a program
+// ("Double Up Food Bucks"); "Indiana Department of Health" is an organization, not a program.
+const PROGRAM_WORDS = /\b(double up|food bucks|bucks|bonus|match|fresh rx|produce rx|prescription)\b/i;
 function programName(s) {
   const base = INCENTIVES[s.inc] || s.inc;
-  return s.g ? `${base}: ${s.g}` : base;
+  return s.g && PROGRAM_WORDS.test(s.g) ? `${s.g} (${s.inc})` : base;
+}
+const programKey = (s) => `${programName(s)}\u0000${s.g || ''}`;
+
+/** "farmers markets and stores", "farmers markets" or "stores", from what the list holds. */
+function incNoun(list) {
+  const fm = list.filter((s) => s.t === 'FM').length;
+  if (fm && fm < list.length) return 'farmers markets and stores';
+  if (fm) return list.length === 1 ? 'farmers market' : 'farmers markets';
+  return list.length === 1 ? 'store' : 'stores';
+}
+
+/** One program group: heading, grant holder line, stores by county (first time a county shows: id inc-<slug>). */
+function programGroups(stores, state, ids, level = 'h2') {
+  return [...groupBy(stores, programKey)].map(([, list]) => {
+    const g = list[0].g;
+    const by = programName(list[0]);
+    return `<${level}>${esc(by)} <small>(${num(list.length)})</small></${level}>${g && !PROGRAM_WORDS.test(g) ? `<p class="note">Grant holder in USDA's data: ${esc(g)}.</p>` : ''}${storeListByCounty(list, state, ids)}`;
+  }).join('\n');
 }
 
 export function incentivePage(state, ctx) {
   const stores = state.stores.filter((s) => s.inc).sort(byName);
+  const n = stores.length;
   const url = `/${state.slug}/snap-incentives/`;
   const crumbs = crumbsFor(state, ['SNAP incentives', url]);
-  const groups = new Map();
-  for (const s of stores) {
-    const k = programName(s);
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(s);
-  }
+  const noun = incNoun(stores);
+  const ids = new Set();
+  const counties = [...groupBy(stores, (s) => s.countySlug)].map(([slug, list]) => ({ label: state.countyBySlug.get(slug).label, url: `#inc-${slug}`, count: list.length }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  const list = programGroups(stores, state, ids);
   const main = `${breadcrumbs(crumbs)}
-<h1>${num(stores.length)} ${stores.length === 1 ? 'store offers' : 'stores offer'} SNAP incentives in ${esc(state.name)}</h1>
+<h1>${num(n)} ${esc(noun)} in ${esc(state.name)} ${n === 1 ? 'offers' : 'offer'} SNAP incentives</h1>
 <p class="lead">These retailers take part in a nutrition incentive program as of ${PULLED}. Incentive programs usually give extra money or discounts on fruits and vegetables when you pay with SNAP. Ask at the register or market booth how it works there.</p>
+${typeCountsHtml(typeCounts(stores))}
 ${confirmNote}
-<section class="list">${[...groups].map(([k, list]) => `<h2>${esc(k)} <small>(${num(list.length)})</small></h2>${storeListByCounty(list, state)}`).join('\n')}</section>
+${placeLinks(`SNAP incentive ${n === 1 ? 'store' : 'stores'} by county`, counties)}
+<section class="list">${list}</section>
+<p><a href="${esc(state.url)}">All stores that take EBT in ${esc(state.name)}</a> · <a href="/snap-incentives/">SNAP incentives in every state</a></p>
 ${sourceLine}
 ${faq([
     ['What is a SNAP incentive program?', 'A program that stretches SNAP dollars, usually for fruits and vegetables. Many are paid for by the federal Gus Schumacher Nutrition Incentive Program (GusNIP) and run by local groups.'],
+    [`Which county in ${state.name} has the most?`, `${esc(counties[0].label)}, with ${plural(counties[0].count, 'store', 'stores')} as of ${PULLED}.`],
     ['Do I need to sign up?', 'Usually not. You pay with your EBT card and the store or market applies the incentive. Rules differ by program, so ask on site.'],
   ])}`;
   return {
     path: url,
     tools: true,
-    bar: { kind: 'incentive', n: stores.length },
-    title: `SNAP incentive stores in ${state.name} (${num(stores.length)})`,
-    description: `${num(stores.length)} stores in ${state.name} offer SNAP nutrition incentives such as extra money for fruits and vegetables. Addresses and directions, updated when USDA updates its list.`,
+    bar: { kind: 'incentive', n },
+    title: `SNAP incentives in ${state.name}: ${num(n)} ${noun} (${[...new Set(stores.map((s) => s.inc))].join(', ')})`,
+    description: `${num(n)} ${noun} in ${state.name} offer SNAP nutrition incentives such as extra money for fruits and vegetables, by county and program. Addresses and directions, updated when USDA updates its list.`,
     main,
     schema: [breadcrumbSchema(crumbs), storeListSchema(`SNAP incentive stores in ${state.name}`, stores)],
   };
@@ -348,7 +459,8 @@ function groupBy(list, key) {
   return m;
 }
 
-function storeListByCounty(stores, state) {
+/** Stores grouped by county (h3 each). With `ids`, a county's first heading gets id inc-<slug>. */
+function storeListByCounty(stores, state, ids = null) {
   const by = new Map();
   for (const s of stores) {
     if (!by.has(s.countySlug)) by.set(s.countySlug, []);
@@ -356,7 +468,8 @@ function storeListByCounty(stores, state) {
   }
   return [...by].map(([slug, list]) => {
     const c = state.countyBySlug.get(slug);
-    return `<h3>${esc(c.label)} <small>(${num(list.length)})</small></h3>${storeList(list, c.json)}`;
+    const id = ids && !ids.has(slug) ? (ids.add(slug), ` id="inc-${esc(slug)}"`) : '';
+    return `<h3${id}>${esc(c.label)} <small>(${num(list.length)})</small></h3>${storeList(list, c.json)}`;
   }).join('');
 }
 
@@ -375,7 +488,7 @@ ${withAny.length
     ? `<section><h2>By state</h2><ul class="cols places">${withAny.map((r) => `<li><a href="${esc(incUrl(r.s))}"><span>${esc(r.s.name)}</span><b>${num(r.n)}</b></a></li>`).join('')}</ul></section>`
     : '<p>No stores in the states covered so far list an incentive program.</p>'}
 ${small.length ? confirmNote : ''}
-${small.map((r) => { const list = r.s.stores.filter((x) => x.inc).sort(byName); return `<section class="list"><h2 id="st-${r.s.slug}">${esc(r.s.name)} <small>(${num(r.n)})</small></h2>${[...groupBy(list, programName)].map(([k, l]) => `<h3>${esc(k)}</h3>${storeListByCounty(l, r.s)}`).join('')}</section>`; }).join('\n')}
+${small.map((r) => { const list = r.s.stores.filter((x) => x.inc).sort(byName); return `<section class="list"><h2 id="st-${r.s.slug}">${esc(r.s.name)} <small>(${num(r.n)} ${esc(incNoun(list))})</small></h2>${programGroups(list, r.s, null, 'h3')}</section>`; }).join('\n')}
 ${sourceLine}`;
   return {
     path: '/snap-incentives/',
@@ -589,7 +702,14 @@ export function chainPage(chain, ctx) {
   const counts = typeCounts(chain.stores);
   const rm = (counts.get('RM') || 0) / n >= 0.5;
   const crumbs = [['Home', '/'], ['Chains', '/chains/'], [chain.name, chain.url]];
-  const byState = ctx.states.map((s) => ({ ...s, label: s.name, count: chain.stores.filter((x) => x.st === s.code).length })).filter((s) => s.count);
+  // A state row links to the chain-in-state page when there is one; when the state is most of the chain (its
+  // page would repeat this one) to the county list below; else to the state page.
+  const byState = ctx.states.map((s) => {
+    const cs = chain.byState?.[s.code];
+    const url = cs?.why === 'chainStateNational' ? `#in-${s.slug}` : chainStateLink(chain, s) || s.url;
+    return { ...s, url, label: s.name, count: chain.stores.filter((x) => x.st === s.code).length };
+  }).filter((s) => s.count);
+  const mostly = ctx.states.filter((s) => chain.byState?.[s.code]?.why === 'chainStateNational');
   const byCity = new Map();
   for (const s of chain.stores) {
     const st = ctx.stateBy.get(s.st);
@@ -608,6 +728,7 @@ export function chainPage(chain, ctx) {
 ${typeCountsHtml(counts)}
 ${confirmNote}
 <section><h2>${esc(chain.name)} locations that take EBT, by state</h2><ul class="cols places">${byState.map((s) => `<li><a href="${esc(s.url)}"><span>${esc(s.name)}</span><b>${num(s.count)}</b></a></li>`).join('')}</ul></section>
+${mostly.map((st) => `<section><h2 id="in-${st.slug}">${esc(chain.name)} in ${esc(st.name)} by county</h2><p class="note">${pctText(chain.byState[st.code].share)} of ${esc(chain.name)}'s locations in USDA's list are in ${esc(st.name)}. Each county page lists every store there.</p><ul class="cols places">${countyCounts(chain.byState[st.code].stores, st).map((c) => `<li><a href="${esc(c.url)}"><span>${esc(c.label)}</span><b>${num(c.count)}</b></a></li>`).join('')}</ul></section>`).join('\n')}
 ${placeLinks(`Cities with the most ${chain.name} locations that take EBT`, cities)}
 ${sourceLine}
 ${faq([
@@ -628,6 +749,121 @@ ${faq([
       : `${num(n)} ${chain.name} locations accept SNAP EBT in USDA's retailer list, in ${byState.length} states. Counts by state and city, updated when USDA updates its list.`,
     main,
     schema: [breadcrumbSchema(crumbs), placeListSchema(`${chain.name} locations that take EBT, by state`, byState)],
+  };
+}
+
+/** A share as text: one decimal under 10% ("2.4%"), whole numbers above. */
+const pctText = (x) => { const v = x * 100; return `${v < 10 ? Math.round(v * 10) / 10 : Math.round(v)}%`; };
+
+/** Counties of `stores` in one state, most first: { label, slug, url, json, count, stores }. */
+function countyCounts(stores, state) {
+  const by = new Map();
+  for (const s of stores) (by.get(s.countySlug) || by.set(s.countySlug, []).get(s.countySlug)).push(s);
+  return [...by].map(([slug, list]) => { const c = state.countyBySlug.get(slug); return { label: c.label, slug, url: c.url, json: c.json, count: list.length, stores: list }; })
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+// ---------------------------------------------------------------- chain in a state (/alabama/dollar-general/)
+// Owner design "Chain in state · Dollar General in Nebraska" (2026-12-22): a light hero with a huge count beside
+// the H1, the lead line, a gold "authorized one by one" note, a dark tile map of the other states; "By county"
+// (counts linking to county pages) beside "Near you right now" (assets/js/chainnear.js: the closest locations of
+// this chain from the visitor's location, kept on the phone); the full list as plain HTML; "Good to know".
+
+/** Where a state row of a chain points: its chain-in-state page, the chain page's county list, or the state page. */
+export function chainStateLink(chain, st) {
+  const cs = chain.byState?.[st.code];
+  if (!cs) return '';
+  return cs.hasPage ? cs.url : cs.why === 'chainStateNational' ? `${chain.url}#in-${st.slug}` : st.url;
+}
+
+/** Dark tile map card: this state (gold), states with the chain (linked), none listed (dim). */
+function chainTileMap(chain, state, ctx) {
+  const byCode = new Map(ctx.states.map((s) => [s.code, s]));
+  const have = ctx.states.filter((s) => chain.byState?.[s.code]).length;
+  const tiles = TILE_MAP.filter(([c]) => byCode.has(c)).map(([c, r, col]) => {
+    const st = byCode.get(c), cs = chain.byState?.[c];
+    const pos = `style="grid-area:${r + 1}/${col + 1}"`;
+    if (st === state) return `<span class="tl here" ${pos} title="${esc(st.name)}: you are here">${c}</span>`;
+    if (!cs) return `<span class="tl none" ${pos} title="${esc(st.name)}: none listed">${c}</span>`;
+    return `<a class="tl has" ${pos} href="${esc(chainStateLink(chain, st))}" title="${esc(`${st.name}: ${num(cs.stores.length)} ${chain.name}`)}">${c}</a>`;
+  }).join('');
+  return `<div class="cs-map" aria-label="${esc(chain.name)} in other states">
+<p class="cs-map-h"><span>${esc(chain.name)} · other states</span><span>${plural(have, 'state', 'states')}</span></p>
+<div class="tilemap">${tiles}</div>
+<p class="cs-legend"><span class="k here">You are here</span><span class="k has">Has ${esc(chain.name)}</span><span class="k none">None listed</span></p>
+</div>`;
+}
+
+export function chainStatePage(chain, state, ctx) {
+  const cs = chain.byState[state.code];
+  const stores = [...cs.stores].sort(byName);
+  const n = stores.length;
+  const counts = typeCounts(stores);
+  const unit = chain.rm ? ['restaurant', 'restaurants'] : ['store', 'stores'];
+  const units = n === 1 ? unit[0] : unit[1];
+  const crumbs = [['Home', '/'], ['Chains', '/chains/'], [chain.name, chain.url], [state.name, cs.url]];
+  const counties = countyCounts(stores, state);
+  const big = n > PAGE_LIST_MAX;
+  const stN = state.stores.length;
+  const cityBy = new Map();
+  for (const s of stores) {
+    const city = state.cityByKey.get(cityKey(s.ci));
+    if (city) cityBy.set(city, (cityBy.get(city) || 0) + 1);
+  }
+  const cities = [...cityBy].sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name)).slice(0, 12).map(([c, k]) => ({ name: c.name, url: c.url, count: k }));
+  const hero = {
+    cls: 'cs',
+    crumbs,
+    h1: `${num(n)} <span class="h1w">${esc(`${chain.name} ${units} ${n === 1 ? 'takes' : 'take'} EBT in ${state.name}`)}</span>`,
+    sub: `${num(n)} of ${esc(state.name)}'s ${num(stN)} SNAP retailers ${n === 1 ? 'is a' : 'are'} ${esc(chain.name)} ${n === 1 ? 'location' : 'locations'}, in USDA's list as of ${PULLED}. Pick your county to see the ones near you.`,
+    extra: `<p class="confirm">${icon.phone}<span><strong>${chain.rm ? 'Restaurants' : 'Stores'} are authorized one by one.</strong> This is a count of locations in USDA's list, not a promise about every ${unit[0]}. Call yours to confirm.</span></p>`,
+    tiles: chainTileMap(chain, state, ctx),
+  };
+  // Near you: the county files (with this chain's record ids) the panel reads, nearest first in the browser.
+  const near = counties.map((c) => { const k = state.countyBySlug.get(c.slug); return [c.json, k.lat == null ? null : Math.round(k.lat * 1000) / 1000, k.lon == null ? null : Math.round(k.lon * 1000) / 1000, c.stores.map((s) => s.id)]; });
+  const nearPanel = `<section class="side cnear smap-here" id="chain-near" data-near hidden aria-labelledby="cnear-h">
+<h2 id="cnear-h">Near you right now</h2>
+<p class="note cnear-msg" aria-live="polite">The ${esc(chain.name)} ${unit[1]} in ${esc(state.name)} closest to you. Your location stays on your phone.</p>
+<ol class="cnear-list"></ol>
+<div class="cnear-acts"><button type="button" class="btn-gold cnear-loc">${icon.nav}<span>Use my location</span></button><a class="cnear-q" href="#q" data-focus-search>${icon.search}<span>ZIP code or city</span></a></div>
+<script type="application/json" id="cnear-data">${JSON.stringify({ chain: chain.name, state: state.name, unit: unit[1], c: near }).replace(/</g, '\\u003c')}</script>
+<script type="module" src="/assets/js/chainnear.js?v=__ASSETV__"></script>
+</section>`;
+  const byCounty = `<section class="cs-counties"><h2>By county</h2><p class="note">${esc(state.code === 'LA' ? 'Parishes' : 'Counties')} with at least one ${esc(chain.name)} that takes EBT. Tap one for addresses and directions.</p>
+<ul class="cols">${[...counties].sort((a, b) => a.label.localeCompare(b.label)).map((c) => `<li><a href="${esc(c.url)}"><span>${esc(c.label)}</span><b>${num(c.count)}</b></a></li>`).join('')}</ul></section>`;
+  const list = big
+    ? `<p class="note">${num(n)} locations are too many for one light page: each county page above lists every store there, with addresses and directions.</p>`
+    : `<section class="list"><h2>All ${num(n)} ${esc(chain.name)} ${units} in ${esc(state.name)}</h2>
+${counties.map((c) => groupHead(c.label, c.count, ` <a class="more" href="${esc(c.url)}">All stores in ${esc(c.label)}</a>`).replace('<h3 ', `<h3 id="${esc(c.slug)}" `) + storeList(c.stores, c.json)).join('\n')}
+</section>`;
+  const main = `${byCounty}
+${chainStateNote(chain, state, ctx)}
+${[...counts.values()].filter(Boolean).length > 1 && !big ? filters(counts) : ''}
+${list}
+${placeLinks(`Cities in ${state.name} with the most ${chain.name} ${unit[1]}`, cities)}
+<p><a href="${esc(chain.url)}">Does ${esc(chain.name)} take EBT? All ${num(chain.stores.length)} locations</a> · <a href="${esc(state.url)}">All ${num(stN)} stores that take EBT in ${esc(state.name)}</a></p>
+${sourceLine}`;
+  const others = ctx.states.filter((s) => s !== state && chain.byState[s.code]);
+  const nearStates = nearest(state, others, 6).map((s) => ({ name: s.name, url: chainStateLink(chain, s), count: chain.byState[s.code].stores.length }));
+  const otherChains = chainsIn(state, ctx).filter((c) => c.url !== cs.url).slice(0, 8);
+  const aside = nearPanel + sideList(`${chain.name} in nearby states`, nearStates) + sideList(`Other chains in ${state.name}`, otherChains) + appCard;
+  const gtk = faq([
+    [`Does every ${chain.name} in ${state.name} take EBT?`, chain.rm
+      ? `No. Restaurants can only take EBT through the Restaurant Meals Program, for SNAP households where everyone is 60 or older, has a disability, or is homeless (and their spouses). ${num(n)} ${esc(state.name)} locations are in USDA's list of authorized SNAP retailers.`
+      : `Not necessarily. ${num(n)} ${esc(state.name)} locations are in USDA's list of authorized SNAP retailers. Stores are authorized one by one, so check your county's list or call the store.`],
+    [`What can I buy with EBT at ${chain.name}?`, chain.rm
+      ? 'Prepared meals, if you qualify for the Restaurant Meals Program. Ask your SNAP office whether you qualify.'
+      : 'SNAP-eligible food to eat at home: fruits and vegetables, meat, fish, dairy, bread, cereal, snacks and non-alcoholic drinks. Not alcohol, tobacco, vitamins, medicine, hot foods or non-food items such as paper goods, cleaning supplies or pet food.'],
+    [`Which county in ${state.name} has the most?`, `${esc(counties[0].label)}, with ${plural(counties[0].count, unit[0], unit[1])} as of ${PULLED}.`],
+  ]).replace('<h2>Questions</h2>', `<div class="gtk-head"><h2>Good to know</h2><p>Using SNAP at ${esc(chain.name)} in ${esc(state.name)}.</p><p class="note">EBTNearby is not affiliated with ${esc(chain.name)}. Names belong to their owners.</p></div>`).replace('class="faq"', 'class="faq" data-gtk');
+  return {
+    path: cs.url, hero, aside, after: gtk,
+    bar: { kind: 'chainState', n, chainShare: cs.share, dup: !!dupOf(stores, fullLists(state)) },
+    tools: true,
+    title: `${chain.name} that takes EBT in ${state.name}: ${num(n)} ${units}`,
+    description: `${num(n)} ${chain.name} ${units} in ${state.name} accept SNAP EBT in USDA's retailer list, by county${big ? '' : ' with addresses and directions'}. Updated when USDA updates its list.`,
+    main,
+    schema: [breadcrumbSchema(crumbs), big ? placeListSchema(`${chain.name} in ${state.name} by county`, counties) : storeListSchema(`${chain.name} ${unit[1]} that take EBT in ${state.name}`, stores)],
   };
 }
 

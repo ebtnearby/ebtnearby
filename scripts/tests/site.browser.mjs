@@ -114,6 +114,27 @@ const bar = (page) => page.evaluate(() => { const b = document.getElementById('s
   ok(await page.locator('#consent').count() === 0, 'phone US: no banner once a choice is saved');
   await c.close();
 }
+// 4. Chain-in-state page: "Near you right now" lists this chain's closest locations; no position or store id is sent
+{
+  const { page, ev, errors, c, hits } = await ctx('America/Denver');
+  await c.setGeolocation({ latitude: 41.67, longitude: -103.34 });
+  await page.goto(BASE + '/nebraska/dollar-general/', { waitUntil: 'networkidle' });
+  await page.click('#consent button[data-choice="granted"]'); await wait(300);
+  ok(await page.locator('#chain-near').isVisible(), 'chain page: Near you panel shown with JS');
+  await page.click('.cnear-loc');
+  await page.waitForSelector('.cnear-list li', { timeout: 10000 });
+  const items = await page.$$eval('.cnear-list li', (l) => l.map((x) => x.textContent));
+  ok(items.length === 5 && items.every((t) => /dollar general/i.test(t)), `chain page: 5 closest Dollar General (${items.length})`);
+  const r = ev('near_me_result').pop();
+  ok(r && r['ep.outcome'] === 'found' && ev('near_me_click').some((p) => p['ep.via'] === 'chain_panel'), 'chain page: near_me_click and near_me_result sent');
+  await page.locator('.cnear-list .sn').first().click(); await wait(800);
+  ok(await page.locator('#store-pop[open]').count() === 1, 'chain page: a near store opens the pop-up');
+  const po = ev('store_popup_open').pop();
+  ok(po && po['ep.near_me'] === 'yes' && !po['ep.record_id'], `chain page: near store sends type only (${JSON.stringify(po)})`);
+  ok(!hits.some((u) => /41\.67|103\.34/.test(u.toString())), 'chain page: position never sent');
+  ok(!errors.length, `chain page: no page errors ${errors}`);
+  await c.close();
+}
 await browser.close();
 server.kill();
 console.log(`${n} checks, ${fails.length} failed`); for (const f of fails) console.log(' FAIL', f);

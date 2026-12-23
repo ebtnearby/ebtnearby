@@ -240,6 +240,9 @@ export function suggest(g, data = {}, ctx = {}, max = 8) {
   const chain = matchChain(g.segs, data.ch || []);
   if (chain) {
     const shaped = g.segs.flat().some((w) => ['does', 'take', 'takes', 'accept', 'accepts'].includes(w));
+    // The chain in the guessed state ("/alabama/dollar-general/", "/al/dolar-general/"), when that page is built.
+    const inState = ix?.h?.[chain.slug];
+    if (inState) add(97 - chain.d * 6, `${base}${inState}/`, `${chain.name} stores that take EBT in ${S[1]}`, 'chain_state', chain.d ? 'Closest chain name' : `${chain.name} in ${S[1]}`);
     add((shaped ? 96 : 90) - chain.d * 6, `/does-${chain.slug}-take-ebt/`, `Does ${chain.name} take EBT?`, 'chain', chain.d ? 'Closest chain name' : 'Chain page');
     explained = true;
   }
@@ -266,7 +269,9 @@ export function suggest(g, data = {}, ctx = {}, max = 8) {
   for (const code of g.kinds) {
     const t = types.find((x) => x[1] === code);
     if (!t) continue;
-    if (st && k[t[0]]) add(placeHit ? 88 : 92, k[t[0]], `${t[2]} that take EBT in ${S[1]}`, 'type', k[t[0]].includes('#') ? `Listed on the ${S[1]} page` : 'Store type page');
+    const rmp = code === 'RM' && fixed.find(([p]) => p === '/restaurant-meals-program/');
+    if (st && k[t[0]]) add(placeHit ? 88 : 92, k[t[0]], `${t[2]} that take EBT in ${S[1]}`, 'type', k[t[0]].startsWith('/restaurant-meals-program/') ? 'Listed on the national page' : k[t[0]].includes('#') ? `Listed on the ${S[1]} page` : 'Store type page');
+    else if (!st && rmp) add(89, rmp[0], rmp[1], 'type', 'National page');
     else if (!st) add(72, '/#states', `${t[2]}: pick your state on the home page`, 'type', 'Browse by kind of store');
     explained = true;
   }

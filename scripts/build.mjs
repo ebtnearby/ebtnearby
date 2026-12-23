@@ -32,7 +32,7 @@ import { cityKey } from './lib/model.mjs';
 import { loadCensus } from './lib/census.mjs';
 import { loadFoodAccess } from './lib/foodaccess.mjs';
 import { embedPage } from './lib/embed.mjs';
-import { CHANGES_MIN, CITY_PAGE_MIN, checkBar, newCut, pickIncentivePage, pickTypePages } from './lib/quality.mjs';
+import { CHANGES_MIN, CITY_PAGE_MIN, checkBar, newCut, pickChainStates, pickIncentivePage, pickTypePages } from './lib/quality.mjs';
 import { noteStats } from './lib/notes.mjs';
 import { notFoundPage, writeNotFound } from './lib/notfound.mjs';
 import {
@@ -140,20 +140,37 @@ pruneChanges(STATE_DIR, TODAY);
 const recent = recentChanges(STATE_DIR, TODAY);
 
 // ------------------------------------------------------------------ 4. model + file budget
-const staticFiles = 23 + 130; // + /my-stores/, chain pages and the chains index (about 110 today) // assets, robots, sitemap, _headers, places.json, key file and root pages
+const staticFiles = 23 + 131; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file and root pages
+// Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page, and a chain-in-state page per state where it
+// clears the bar (quality.mjs pickChainStates).
+function findChains(states, cut) {
+  const chainMap = new Map();
+  for (const st of states) for (const s of st.stores) {
+    const c = chainOf(s.n);
+    if (c) (chainMap.get(c) || chainMap.set(c, []).get(c)).push(s);
+  }
+  const list = [...chainMap].filter(([, l]) => l.length >= CHAIN_MIN)
+    .map(([name, l]) => ({ name, slug: slugify(name), stores: l, url: `/does-${slugify(name)}-take-ebt/`, rm: l.filter((s) => s.t === 'RM').length / l.length >= 0.5 }))
+    .sort((a, b) => b.stores.length - a.stores.length);
+  for (const c of list) c.byState = pickChainStates(c, states, cut);
+  return list;
+}
 function plan(cityMin) {
   const states = CODES.map((c) => buildState(c, cleaned.get(c), cityMin));
   for (const s of states) {
     s.typePages = pickTypePages(s, TYPES, s.cut);
     s.incPage = pickIncentivePage(s, s.cut);
   }
+  const chainCut = newCut();
+  const chains = findChains(states, chainCut);
+  const chainStates = chains.reduce((n, c) => n + Object.values(c.byState).filter((x) => x.hasPage).length, 0);
   const zips = new Set(states.flatMap((s) => s.stores.map((x) => x.z.slice(0, 2)).filter(Boolean)));
   // Per state: state page, type pages, incentive page, new + stopped pages (at most), feed, county JSON + pages,
   // city pages, ZIP pages.
-  const files = staticFiles + 6 + zips.size + states.reduce((n, s) =>
+  const files = staticFiles + 6 + zips.size + chainStates + states.reduce((n, s) =>
     n + 1 + s.typePages.size + (s.incPage ? 1 : 0) + 2 + 1 + s.counties.length + s.counties.filter((c) => c.hasPage).length
     + s.cities.filter((c) => c.hasPage).length + s.cities.reduce((k, c) => k + c.zips.length, 0), 0);
-  return { states, files };
+  return { states, files, chains, chainCut };
 }
 let cityMin = CITY_PAGE_MIN, built;
 for (;;) {
@@ -162,7 +179,7 @@ for (;;) {
   cityMin++;
   log(`file budget: ${built.files} files planned, raising the city page minimum to ${cityMin} stores`);
 }
-const { states } = built;
+const { states, chains } = built;
 log(`plan: ${built.files} files, city pages need ${cityMin}+ stores`);
 
 // Recent changes per state, county names resolved for display.
@@ -172,22 +189,13 @@ const changes = new Map(CODES.map((c) => [c, {
 }]));
 // Quality bar: what each threshold cut (quality.mjs). A state's new / stopped list below CHANGES_MIN is a
 // section of the national page instead of its own page.
-const cut = newCut();
+const cut = { ...built.chainCut };
 for (const st of states) {
   for (const k of Object.keys(cut)) cut[k] += st.cut[k] || 0;
   const ch = changes.get(st.code);
   st.changePages = { added: ch.added.length >= CHANGES_MIN, removed: ch.removed.length >= CHANGES_MIN };
   cut.changesThin += (ch.added.length && !st.changePages.added) + (ch.removed.length && !st.changePages.removed);
 }
-// Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page.
-const chainMap = new Map();
-for (const st of states) for (const s of st.stores) {
-  const c = chainOf(s.n);
-  if (c) (chainMap.get(c) || chainMap.set(c, []).get(c)).push(s);
-}
-const chains = [...chainMap].filter(([, list]) => list.length >= CHAIN_MIN)
-  .map(([name, list]) => ({ name, stores: list, url: `/does-${slugify(name)}-take-ebt/` }))
-  .sort((a, b) => b.stores.length - a.stores.length);
 for (const st of states) st.cityByKey = new Map(st.cities.map((c) => [c.key, c]));
 const census = await loadCensus(STATE_DIR, TODAY, log);
 const foodAccess = await loadFoodAccess(STATE_DIR, TODAY, { offline: flag('offline'), log });
@@ -195,7 +203,7 @@ const ctx = { census, foodAccess, changes, recentFrom: recent.from, firstPull: n
 
 // ------------------------------------------------------------------ 5. render pages
 const pages = [];
-pages.push(P.homePage(states, ctx), P.aboutPage(), P.incentivesNational(states, ctx));
+pages.push(P.homePage(states, ctx), P.aboutPage(), P.incentivesNational(states, ctx), P.rmpNational(states, ctx));
 pages.push(P.changesNational('added', states, ctx), P.changesNational('removed', states, ctx));
 pages.push(P.chainsIndex(chains), P.myStoresPage(), P.cardSafetyPage(), P.partnersPage());
 for (const c of chains) pages.push(P.chainPage(c, ctx));
@@ -207,6 +215,7 @@ for (const st of states) {
   for (const c of st.cities) for (const z of c.zips) pages.push(P.zipPage(z, c, st));
   for (const t of TYPES) if (t.slug && st.typePages.has(t.code)) pages.push(P.typePage(t, st, sctx));
   if (st.incPage) pages.push(P.incentivePage(st, sctx));
+  for (const c of chains) if (c.byState[st.code]?.hasPage) pages.push(P.chainStatePage(c, st, sctx));
   if (st.changePages.added) pages.push(P.changesPage('added', st, changes.get(st.code).added, sctx));
   if (st.changePages.removed) pages.push(P.changesPage('removed', st, changes.get(st.code).removed, sctx));
 }
@@ -231,6 +240,8 @@ const write = (rel, body) => {
 // Assets, with a version stamp for cache busting.
 const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/js/ga.js', 'assets/favicon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
 // Maps: loaded only when a visitor opens a map (site.js imports map.js, which loads Leaflet). Tile settings from config.
+// Chain-in-state pages only: the "Near you right now" panel (pages.mjs chainStatePage stamps __ASSETV__).
+assetFiles.push('assets/js/chainnear.js');
 assetFiles.push('assets/js/map.js', 'assets/css/map.css', 'assets/vendor/leaflet/leaflet.js', 'assets/vendor/leaflet/leaflet.css', 'assets/vendor/leaflet/LICENSE');
 const assetV = crypto.createHash('sha1').update(assetFiles.map((f) => fs.readFileSync(path.join(ROOT, f))).join('') + JSON.stringify(MAP)).digest('hex').slice(0, 10);
 // The version shown as the header watermark and in the footer: build day plus the asset hash, so a stale copy is easy to spot.
@@ -258,7 +269,7 @@ const ga4 = process.env.GA4_ID || '';
 if (ga4 && !/^G-[A-Z0-9]{4,20}$/.test(ga4)) throw new Error('GA4_ID must look like G-XXXXXXX');
 for (const p of pages) {
   const hash = crypto.createHash('sha1').update(`${p.title}\n${p.description}\n${JSON.stringify(p.hero || {})}\n${p.main}\n${p.aside || ''}\n${p.after || ''}`).digest('hex').slice(0, 16);
-  const html = layout({ ...p, assetV, beacon, ga4, appVersion: APP_VERSION }).replaceAll(PULLED, PULLED_TEXT);
+  const html = layout({ ...p, assetV, beacon, ga4, appVersion: APP_VERSION }).replaceAll(PULLED, PULLED_TEXT).replaceAll('__ASSETV__', assetV);
   checkPage(p.path, html, { ga4 });
   write(p.path.endsWith('/') ? `${p.path}index.html` : p.path, html);
   if (p.noindex) continue;
@@ -293,7 +304,7 @@ write('data/places.json', JSON.stringify(places));
 write('data/counties.json', JSON.stringify(places.c.filter((c) => c[4] != null).map(([label, st, url, , lat, lon, json]) => [lat, lon, json, label, st, url])));
 for (const [shard, m] of zipIndex) write(`data/zip/${shard}.json`, JSON.stringify(m));
 
-log(writeNotFound(write, pages, states, ROOT));
+log(writeNotFound(write, pages, states, ROOT, chains));
 
 // Embed box for partner sites (noindex, may be framed): /embed/?zip=30303
 { const html = embedPage(assetV, ga4); checkPage('/embed/', html, { ga4, embed: true }); write('embed/index.html', html); }
