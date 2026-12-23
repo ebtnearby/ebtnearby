@@ -407,24 +407,28 @@ dialog form { padding: 4px 16px 16px; }
 .sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 .sec-head h2, .chains-intro h2, .know .faq h2 { font-size: clamp(1.6rem, 3.4vw, 2.3rem); letter-spacing: -.035em; font-weight: 800; margin: 0 0 18px; }
 .steps-note { color: var(--ink-2); font-size: .9rem; margin: 0; }
-/* Kind cards (owner mockups "Kind of store cards", desktop + phone, 2026-12-23): icon, big count, label. */
-.kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-.kind { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 20px 18px 18px; min-height: 146px; border-radius: 18px; border: 1.5px solid #1d2a24; background: #faf6ec; color: #1d2a24; cursor: pointer; }
-.kind svg { color: var(--g-600); order: 0; margin-bottom: auto; }
-.kind small { order: 1; margin-top: 14px; font-size: clamp(1.6rem, 2.6vw, 2.15rem); font-weight: 800; line-height: 1; letter-spacing: -.035em; }
-.kind b { order: 2; margin-top: 5px; font-size: 1.02rem; line-height: 1.2; letter-spacing: -.01em; }
-.kind:hover { background: #fff; }
+/* Kind cards (owner mockups "Kind of store cards", desktop + phone, 2026-12-23): big count and label, content height. */
+.kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.kind { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 12px 16px 11px; border-radius: 14px; border: 1.5px solid #1d2a24; background: #fffdf8; color: #1d2a24; cursor: pointer; }
+/* The icon is a faint watermark on the right (owner 2026-12-23), behind the count and label. */
+.kind svg { position: absolute; right: -8px; top: 50%; width: 68px; height: 68px; transform: translateY(-50%) rotate(-8deg); stroke-width: 1.6; color: #1d2a24; opacity: .09; pointer-events: none; }
+.kind small, .kind b { position: relative; }
+.kind small { order: 1; }
+.kind b { order: 2; }
+.kind small { font-size: clamp(1.35rem, 2vw, 1.6rem); font-weight: 800; line-height: 1; letter-spacing: -.035em; }
+.kind b { margin-top: 3px; font-size: .98rem; line-height: 1.2; letter-spacing: -.01em; max-width: 100%; hyphens: auto; overflow-wrap: break-word; }
+.kind:hover { background: #fff; box-shadow: 0 2px 10px rgba(18, 51, 39, .1); }
 .kind:focus-visible { outline-color: var(--tint); outline-offset: 3px; }
 .kind[aria-pressed="true"] { background: #1d2a24; color: #faf6ec; }
-.kind[aria-pressed="true"] svg { color: var(--gold); }
+.kind[aria-pressed="true"] svg { color: var(--gold); opacity: .2; }
 @media (prefers-color-scheme: dark) {
   .kind { border-color: rgba(255, 255, 255, .3); background: var(--card); color: var(--ink); }
-  .kind svg { color: var(--tint); }
+  .kind svg { color: var(--tint); opacity: .14; }
   .kind:hover { background: #1d2b26; }
   .kind[aria-pressed="true"] { background: var(--g-600); border-color: var(--g-600); color: #fff; }
 }
 
-.mapbox { margin-top: 20px; background: #173a2c var(--grain-strong); background-size: 160px 160px; color: #fff; border-radius: 24px; padding: 24px; display: grid; grid-template-columns: 260px 1fr; gap: 28px; }
+.mapbox { margin-top: 10px; background: #173a2c var(--grain-strong); background-size: 160px 160px; color: #fff; border-radius: 24px; padding: 24px; display: grid; grid-template-columns: 260px 1fr; gap: 28px; }
 .kicker { font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin: 0 0 6px; }
 .map-h { font-size: 1.7rem; line-height: 1.1; letter-spacing: -.03em; margin: 0 0 12px; }
 .map-note { font-size: .92rem; opacity: .8; }
@@ -479,10 +483,11 @@ dialog form { padding: 4px 16px 16px; }
   .stats { display: none; }
   .page:has(.kinds-sec) { padding-top: 22px; }
   .steps-note { display: none; }
-  .kinds { grid-template-columns: 1fr 1fr; gap: 9px; }
-  .kind { min-height: 140px; padding: 16px 16px 15px; border-radius: 16px; }
-  .kind small { font-size: 1.7rem; margin-top: 12px; }
-  .kind b { font-size: .98rem; }
+  .kinds { grid-template-columns: 1fr 1fr; gap: 7px; }
+  .kind { padding: 9px 12px 8px; border-radius: 12px; }
+  .kind svg { width: 52px; height: 52px; right: -8px; }
+  .kind small { font-size: 1.25rem; }
+  .kind b { font-size: .9rem; margin-top: 2px; }
   .mapbox { padding: 16px; gap: 12px; border-radius: 20px; }
   .map-h { font-size: 1.25rem; margin: 0; }
   .tilemap { gap: 3px; }
@@ -499,6 +504,23 @@ dialog form { padding: 4px 16px 16px; }
 }
 .map-foot.sm { display: none; }
 @media (max-width: 640px) { .map-foot.sm { display: flex; } .map-side .lg, .chainrows.lg, .toplist.lg { display: none; } }
+/* Phones: heading, the 8 kind cards and the whole map card fit on one screen together (owner 2026-12-23,
+   390x844), so a pick shows the map change without scrolling. Right padding keeps "All states" clear of the
+   round scroll buttons. */
+@media (max-width: 640px) {
+  .kinds-sec .sec-head h2 { font-size: 1.45rem; margin-bottom: 8px; }
+  .kinds { gap: 6px; }
+  .kind { padding: 7px 10px 6px; }
+  .kind svg { width: 46px; height: 46px; }
+  .kind small { font-size: 1.2rem; }
+  .kind b { font-size: .84rem; margin-top: 1px; }
+  .mapbox { margin-top: 8px; padding: 12px 12px 10px; gap: 10px; }
+  .kicker { margin-bottom: 2px; }
+  .map-h { font-size: 1.05rem; }
+  .map-foot { flex-wrap: wrap; padding-right: 56px; }
+}
+@media (max-width: 359px) { .kind { padding-left: 9px; padding-right: 9px; } }
+@media (max-width: 640px) and (max-height: 700px) { .kinds { gap: 5px; } .kind { padding-top: 5px; padding-bottom: 4px; } .kinds-sec .sec-head h2 { margin-bottom: 6px; } .mapbox { gap: 8px; padding-top: 10px; } }
 @media (max-width: 640px) { .searchhero .field { flex: none; height: 52px; } .btn-near { height: 52px; } }
 
 /* ---------------------------------------------------------------- maps: the buttons shown before a map is opened.

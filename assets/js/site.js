@@ -417,9 +417,23 @@
       const foot = box.querySelector('.map-foot');
       if (foot) { foot.querySelector('b').textContent = num(top[0][1]); foot.firstChild.textContent = `Most: ${data[top[0][0]].n} `; }
     };
+    // After a pick, bring the tile map fully into view when it is cut off at the bottom (phones, short screens),
+    // without pushing the picked card off the top. Smooth unless reduced motion.
+    const showMap = () => {
+      const m = box.querySelector('.tilemap').getBoundingClientRect();
+      const cover = [...document.querySelectorAll('.tabbar, .sbar')].reduce((h, el) => (getComputedStyle(el).display !== 'none' ? Math.max(h, el.offsetHeight) : h), 0);
+      const limit = innerHeight - cover - 8;
+      const head = box.parentElement.querySelector('h2').getBoundingClientRect(), end = box.getBoundingClientRect().bottom;
+      // The whole block (heading, cards, map card) fits: line the heading up with the top if any of it is cut off.
+      // Otherwise bring the tiles into view without pushing the picked card off the top.
+      const by = end - head.top <= limit - 4
+        ? (head.top < -1 || end > limit ? head.top - 4 : 0)
+        : Math.max(0, Math.min(m.bottom - limit, document.querySelector('.kind[aria-pressed="true"]').getBoundingClientRect().top - 8));
+      if (by) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    };
     document.addEventListener('click', (e) => {
       const b = e.target.closest('.kind');
-      if (b) { pick(b.dataset.kind); track('kind_pick', { kind: b.dataset.kind || 'all' }); }
+      if (b) { pick(b.dataset.kind); track('kind_pick', { kind: b.dataset.kind || 'all' }); showMap(); }
       if (e.target.closest('[data-open-states]')) { const d = document.querySelector('.allstates'); d.open = true; e.preventDefault(); d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     });
   }

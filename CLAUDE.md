@@ -624,14 +624,22 @@ Print: plain list, data date at the bottom. No emojis in visible text.
 "Near me"), stat cards (most common type, biggest chain, most stores), "Browse by kind of store, then by state":
 8 kind buttons switch a state **tile map** (`TILE_MAP` in pages.mjs; links go to the state type page when there is
 one) using inline JSON `#kind-data`; without JS the map links to state pages. The buttons are **kind cards** (owner
-mockups "Kind of store cards", desktop + phone, 2026-12-23): 4 across (2 across under 641px), cream `#faf6ec` with a
-thin `#1d2a24` outline, a green line icon (`KIND_ICON`, our own drawings), the national count big and bold, then
-the label (phone heading "Pick a kind of store" and short labels via `.lg`/`.sm`). The selected card
-(`aria-pressed="true"`, Everything by default) is filled `#1d2a24` with a gold icon and cream text; dark mode uses
-`--card` and a `--g-600` fill. DOM order is label then count (accessible name "Supermarkets 19,673 nationwide",
-"nationwide" in `.vh`), CSS `order` shows the count first. Fixed sizes (146px, 140px on phones), so picking moves
-nothing. Contrast measured 2026-12-23: text 13.8 (plain and selected, light), 14.7 plain / 7.3 selected (dark);
-icons 6.8 / 9.1 light, 7.8 / 4.5 dark. Puerto Rico is left off (not in the
+mockups "Kind of store cards", desktop + phone, then owner notes 2026-12-23): 4 across (2 across under 641px), warm
+white `#fffdf8` with a thin `#1d2a24` outline, the national count big and bold over the label, and the kind's line
+icon (`KIND_ICON`, our own drawings) as a large faint watermark on the right (aria-hidden, opacity .09; gold .2 on
+the selected card; `--tint` .14 in dark). Height is the content only (72px at 1440, 51px at 390, 47px on phones
+700px tall or less). The selected card (`aria-pressed="true"`, Everything by default) is filled `#1d2a24` with cream
+text; dark mode uses `--card` and a `--g-600` fill. DOM order is label then count (accessible name "Supermarkets
+19,673 nationwide", "nationwide" in `.vh`), CSS `order` shows the count first. Phone heading "Pick a kind of
+store", short labels via `.lg`/`.sm`. **Cards are the map's filter:** the map card follows 8-10px below them and
+its kicker reads "2. Tap a state". On phones the heading, the 8 cards and the whole map card fit one 390x844 screen
+(block 623px of 781 above the tab bar; 585 of 604 at 375x667). After a pick, `showMap` in site.js lines the heading
+up with the top when the whole block fits and part of it is off screen, else scrolls just enough to show the tiles
+without pushing the picked card off the top (smooth unless reduced motion; the tab bar and the computer search bar
+count as covered). `.map-foot` keeps 56px right padding so "All states" is never under the round scroll buttons.
+Text contrast measured on the real pixels over the watermark (text made transparent, every pixel under each text
+box, 320 to 1440, normal and extra large text, light and dark): 5.3:1 or better (selected card, dark, over the
+gold watermark); plain cards 11.2 or better. Puerto Rico is left off (not in the
 data). Then top 20 chains, a flat FAQ "Good to know" and the "Take it with you" app card.
 **State tile map extras** (owner 2026-12-22, "the then tap a state section background should get a texture and we
 should get a tool tip ... also make the state wave from left to right smooth and slowly"):
