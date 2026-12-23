@@ -3,10 +3,12 @@
 // the same GA4 hits gtag.js would to GA4's collect endpoint. Loaded with `defer` before site.js, only when GA4 is
 // on; the measurement id and the page context come from its own script tag (data-tid, data-page).
 // Rules (CLAUDE.md "Analytics and consent"):
-// - Consent: a saved choice (localStorage `ebtn-consent`) wins. Without one, a visitor whose time zone is in the
-//   EEA, UK or Switzerland is asked first: nothing is sent and no cookie is set before Accept (events wait in
-//   memory; Accept sends them, Decline drops them). Everyone else is counted unless they decline ("Cookie
-//   settings" in the footer). Decline deletes the GA cookies. Bots and test browsers are never counted.
+// - Consent (owner 2026-12-22): the banner shows on every first visit everywhere, until a choice is saved
+//   (localStorage `ebtn-consent`; a saved choice wins). A visitor whose time zone is in the EEA, UK or Switzerland
+//   gets nothing sent and no cookie set before Accept (events wait in memory; Accept sends them, Decline drops
+//   them). Everyone else is counted from the start unless they tap Decline (on the banner or later under "Cookie
+//   settings" in the footer). Decline stops sending and deletes the GA cookies. Bots and test browsers are never
+//   counted and never see the banner.
 // - Never sent: the visitor's location, anything that could be a card number, PIN, balance or case number
 //   (every string goes through mask()), the page address's query string (only utm_* and source are kept).
 // - No ads features, no Google signals: nothing here calls an ads endpoint or sets an ads cookie.
@@ -140,7 +142,10 @@
     if (old) { old.querySelector('button').focus(); return; }
     const box = document.createElement('section');
     box.id = 'consent'; box.className = 'consent'; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Cookie choice');
-    box.innerHTML = '<p>We use Google Analytics cookies to count visits and see which pages help people find stores. We never send your location or your card details. <a href="/about/#privacy">How we use data</a></p>'
+    // Says plainly which cookies: GA4's two first-party cookies; everything else stays on the device.
+    const first = consent === 'ask' ? 'Nothing is counted until you tap Accept.' : 'Tap Decline to stop it.';
+    box.innerHTML = `<p>We count visits with two Google Analytics cookies, <b>_ga</b> and <b>_ga_${TID.slice(2)}</b> (kept up to 2 years). ${first} `
+      + 'Saved stores, filters and offline pages stay on this device and are never sent. <a href="/about/#privacy">How we use data</a></p>'
       + '<div class="consent-btns"><button type="button" data-choice="denied">Decline</button><button type="button" class="on" data-choice="granted">Accept</button></div>';
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-choice]');
@@ -162,14 +167,14 @@
   const clip = (v, k = 80) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, k);
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const AREAS = [['#consent', 'consent'], ['#store-pop', 'popup'], ['#sheet', 'sheet'], ['.tabbar', 'tabbar'], ['#near-top', 'near_top'],
-    ['.scroll-btns', 'scroll_buttons'], ['.site-head', 'header'], ['.site-foot', 'footer'], ['.crumbs', 'breadcrumbs'], ['#search', 'search'],
-    ['.hero', 'hero'], ['.faq', 'faq'], ['.sidebar', 'sidebar'], ['.filters', 'filters'], ['.stores', 'list'], ['.tools', 'tools'], ['main', 'main'], ['.after', 'after']];
+    ['.scroll-btns', 'scroll_buttons'], ['#sbar', 'sticky_search'], ['.site-head', 'header'], ['.site-foot', 'footer'], ['.crumbs', 'breadcrumbs'], ['#search', 'search'],
+    ['.hero', 'hero'], ['.faq', 'faq'], ['.sidebar', 'sidebar'], ['.filters', 'filters'], ['.smap', 'map'], ['.stores', 'list'], ['.tools', 'tools'], ['main', 'main'], ['.after', 'after']];
   const SHEETS = { Search: 'search', 'Near you': 'near_me', Menu: 'menu', 'Get the app': 'app' };
   const sheetName = () => { const t = document.getElementById('sheet-title')?.textContent || ''; return SHEETS[t] || (/^ZIP /.test(t) ? 'zip' : 'other'); };
   /** Where on the page an element is: header, hero, list, sidebar, footer, tabbar, sheet, popup... */
   const areaOf = (el) => (AREAS.find(([s]) => el.closest(s)) || [, 'other'])[1];
-  /** Near-me results reveal roughly where the visitor is: their store details are never sent. */
-  const nearArea = (el) => !!el.closest('#near-top') || (!!el.closest('#sheet') && sheetName() === 'near_me');
+  /** Near-me results (sheet, banner, the map's "Stores near me" list) reveal roughly where the visitor is: their store details are never sent. */
+  const nearArea = (el) => !!el.closest('#near-top, .smap-here[data-near]') || (!!el.closest('#sheet') && sheetName() === 'near_me');
   window.ebtnArea = areaOf;
   window.ebtnNear = nearArea;
 
@@ -269,5 +274,6 @@
   flushOffline();
   for (const [en, p] of window.ebtnQ || []) track(en, p);
   window.ebtnQ = { push: ([en, p]) => track(en, p) };
-  if (consent === 'ask') banner('banner');
+  // First visit (no saved choice): the banner, everywhere (owner 2026-12-22). In the EEA, UK and CH it also gates sending.
+  if (consent === 'ask' || (consent === 'granted' && saved() !== 'granted')) banner('banner');
 })();

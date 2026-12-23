@@ -2,7 +2,7 @@
   "name": "ebtnearby",
   "private": true,
   "type": "module",
-  "description": "Static site: where you can use EBT/SNAP. Weekly Node build, no dependencies.",
+  "description": "Static site: where you can use EBT/SNAP. Node build when USDA data changes, no dependencies.",
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "node scripts/build.mjs",

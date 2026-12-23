@@ -349,4 +349,4 @@ log(`pages by kind: ${JSON.stringify(kinds)}`);
 log(`place notes: ${ns.paragraphs} distinct paragraphs, ${ns.shapes} shapes over ${ns.pages} pages`);
 log(`indexable: ${pages.filter((p) => !p.noindex).length} pages in the sitemap, ${pages.filter((p) => p.noindex).length} noindex`);
 log(`built ${pages.length} pages, ${fileCount} files in dist/; ${changed.length} new or changed URLs; `
-  + `${added.length} stores added, ${removed.length} removed this week`);
+  + `${added.length} stores added, ${removed.length} removed since the last run`);

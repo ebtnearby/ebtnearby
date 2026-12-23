@@ -458,18 +458,17 @@ Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
 
 ### Analytics events (every `track()`/`send()` call; add a row with each new one)
 `node --test scripts/tests/analytics.test.mjs` fails when code sends an event this table does not list, or the
-table lists one no code sends. Every event also carries `page_type`. Other modules send through `window.track` (same function
-as `window.ebtnTrack`); their rows say "through `window.track`" and the test checks them only one way until the
-module is merged.
+table lists one no code sends. Every event also carries `page_type`. Every module sends through `window.track` (set by ga.js; the same function
+as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; without GA4 it is undefined and nothing is sent.
 | Event | Sent by | Parameters |
 |---|---|---|
 | `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chains`, `my_stores`, `card_safety`, `partners`, `about`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
 | `scroll`, `user_engagement` | `ga.js` | `percent_scrolled` 25, 50, 75, 90 (pages at least 1.25 screens tall); engaged time in `_et` when the page is hidden |
-| `ui_click` | `ga.js`, every link, button, summary and option | `click_kind` (`link`, `button`, `summary`), `click_area` (`header`, `hero`, `search`, `breadcrumbs`, `filters`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area), `click_id`, `position` (place in its list, or tab number) |
+| `ui_click` | `ga.js`, every link, button, summary and option | `click_kind` (`link`, `button`, `summary`), `click_area` (`header`, `hero`, `search`, `sticky_search`, `breadcrumbs`, `filters`, `map`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area), `click_id`, `position` (place in its list, or tab number) |
 | `faq_open`, `section_open` | `ga.js`, a `<details>` opened | `question`, `position`; other sections: `section`, `click_area` |
 | `print`, `theme_change`, `js_error`, `confirm_note_view`, `offline_view` | `ga.js` | print: `list_count`; theme: `theme`; error: `error_message`, `error_source` (file:line; also promise rejections; at most 5 a page); confirm note: the "Call the store to confirm" box came on screen (once a page); offline: `pages` opened with no signal since the last hit (sent once back online) |
 | `consent_choice` | `ga.js`, after Accept (a Decline is never sent) | `choice` (`granted`), `via` (`banner`, `settings`) |
-| `store_popup_open`, `store_popup_close` | `site.js`, the store pop-up | `store_type`, `record_id`, `state` (or `near_me` instead of the last two), `found`, `click_area`; close: `seconds` |
+| `store_popup_open`, `store_popup_close` | `site.js`, the store pop-up | `store_type`, `record_id`, `state` (or `near_me` instead of the last two), `found`, `via` (`list`, `map_pin`), `click_area` (`map` for a pin); close: `seconds` |
 | `store_save`, `store_unsave` | `site.js`, bookmark on a card or Save in the pop-up | `via` (`card`, `popup`), `store_type`, `record_id`, `state` (or `near_me`), `saved_count` |
 | `directions_click` | `site.js`, Directions on a card or Get directions in the pop-up | `via`, `click_area`, `store_type`, `record_id`, `state` (or `near_me`) |
 | `report_open`, `report_store` | `site.js`, Report a problem in the pop-up | `record_id`, `state`; report: `reason` (`closed`, `no_ebt`, `wrong_address`, `wrong_type`) |
@@ -479,10 +478,10 @@ module is merged.
 | `sheet_open`, `sheet_close`, `menu_open` | `site.js`, the bottom sheet and the phone menu | `sheet` (`search`, `near_me`, `zip`, `menu`, `app`); close: `how` (`done`, `scrim`, `escape`, `drag`, `forget`) |
 | `share`, `page_jump` | `site.js`, Share button; scroll buttons | `method` (`web_share`, `clipboard`, `prompt`), `outcome` (`shared`, `cancelled`, `copied`, `shown`); `dir` (`top`, `bottom`), `from_pct` |
 | `get_app_click`, `app_install_prompt`, `app_installed`, `sw_install` | `site.js`, Get app (tab bar, sidebar, menu), the install prompt, the service worker | `via` (area), `method` (`prompt`, `ios_steps`, `steps`); `outcome` (`accepted`, `dismissed`); none; `kind` (`first`, `update`) |
-| `my_stores_view` | `site.js`, `/my-stores/` after the weekly check | `saved`, `gone` (no longer in USDA's list) |
-| `search_bar_open`, `search_bar_use` | desktop sticky search bar (branch desktop-search), through `window.track` | open: `via` (`sticky`), `how` (`click`, `slash`); use: `via` (`sticky`), `kind` (`submit`, `pick`, `near`, `type`), `type` |
-| `not_found_view`, `not_found_click` | 404 page module (branch smart-404), through `window.track` | its own parameters (masked like every text parameter) |
-| `map_open`, `map_pin_click` | light map (branch maps), through `window.track` | its own parameters; never the visitor's position |
+| `my_stores_view` | `site.js`, `/my-stores/` after checking each saved store against the latest county JSON | `saved`, `gone` (no longer in USDA's list) |
+| `search_bar_open`, `search_bar_use` | `site.js` (last block), the sticky search bar from 641px, only while the form is docked | open: `via` (`sticky`), `how` (`click`, `slash`); use: `via` (`sticky`), `kind` (`submit`, `pick`, `near`, `type`), `type` (type code or `all`, kind `type` only). Never the query text (the `search` event already carries it, masked) |
+| `not_found_view`, `not_found_click` | `notfound.js`, the 404 page | view: `missing_path` (no query or hash; emails and 6+ digit runs masked), `guess_st`, `guess_kind` (first guess's kind or `none`), `suggestions`; click: `position`, `link_kind`, `link_path`, `missing_path` |
+| `map_open`, `map_pin_click` | `map.js` (through site.js `mapApi.track`) | open: `where` (`county`, `city`, `zip`, `store`), `stores` (points on the map); pin: `type` (store type code). Never the visitor's position; stores in the map's "Stores near me" list are near-me (ga.js `nearArea`) |
 | `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `results` (-1 when the list failed), `zip_given`, `parent_host`; click: `link` (`see_all`, `logo`), `parent_host` |
 
 ### Secrets and variables

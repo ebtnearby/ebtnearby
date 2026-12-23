@@ -202,6 +202,7 @@ export async function openPlaceMap(box, api) {
         const b = L.latLngBounds(g.map((p) => p.ll));
         const same = b.getNorthEast().equals(b.getSouthWest());
         if (map.getZoom() >= FLAT || same) {
+          delete here.dataset.near;
           here.innerHTML = listHere(api, g, `${g.length} stores at this spot`);
           here.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         } else map.fitBounds(b, { padding: [40, 40], maxZoom: Math.min(map.getZoom() + 4, FLAT) });
@@ -224,6 +225,7 @@ export async function openPlaceMap(box, api) {
   panel.querySelector('.smap-near')?.addEventListener('click', async (e) => {
     const b = e.currentTarget;
     b.disabled = true;
+    here.dataset.near = '1'; // ga.js: stores listed here are near the visitor, so their details are never sent
     here.innerHTML = '<p class="hint">Asking for your location. It stays on this device.</p>';
     try {
       const me = await askLoc(api.locKey);

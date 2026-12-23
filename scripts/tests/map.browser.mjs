@@ -17,7 +17,7 @@ const port = 8800 + Math.floor(Math.random() * 150);
 const server = spawn(process.execPath, [path.join(ROOT, 'scripts/serve.mjs'), String(port)], { stdio: 'ignore' });
 const base = `http://localhost:${port}`;
 const COUNTY = process.env.MAP_COUNTY || '/georgia/fulton-county/';
-const SMALL = process.env.MAP_SMALL || '/georgia/taliaferro-county/';
+const SMALL = process.env.MAP_SMALL || '/georgia/schley-county/' // a small county that has a page (quality bar: 5+ stores);
 const isMap = (u) => /leaflet|\/assets\/js\/map\.js|\/assets\/css\/map\.css|tile\.openstreetmap/.test(u);
 let ok = 0;
 const pass = (what) => { ok++; console.log(`ok ${ok} - ${what}`); };
@@ -28,6 +28,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, geolocation: { latitude: 33.749, longitude: -84.388 }, permissions: ['geolocation'] });
   let tiles = 0;
   await ctx.route(/tile\.openstreetmap\.org/, (route) => { tiles++; route.fulfill({ status: 200, contentType: 'image/png', body: PNG }); });
+  await ctx.route(/google-analytics\.com|cloudflareinsights/, (route) => route.abort()); // never send test hits
   const page = await ctx.newPage();
   const seen = [];
   page.on('request', (r) => seen.push(r.url()));
@@ -74,6 +75,7 @@ try {
 
   const phone = await browser.newContext({ viewport: { width: 375, height: 760 }, isMobile: true, hasTouch: true });
   await phone.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+  await phone.route(/google-analytics\.com|cloudflareinsights/, (route) => route.abort());
   const p2 = await phone.newPage();
   const seen2 = [];
   p2.on('request', (r) => seen2.push(r.url()));

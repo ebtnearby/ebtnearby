@@ -77,10 +77,11 @@ test('event parameters: numbers, masked text, no coordinates, search kind added'
   assert.equal(params('search', { search_term: 'Macon' })['ep.query_kind'], 'place');
 });
 
-test('US visitor: counted at once, page address without its query, no Google ads signals', () => {
+test('US visitor: sees the cookie banner (owner 2026-12-22) but is counted at once; page address without its query; no ads signals', () => {
   const b = browser();
   assert.equal(b.track.consent(), 'granted');
-  assert.equal(b.banner(), 0, 'no banner outside the EEA, UK and Switzerland');
+  assert.equal(b.banner(), 1, 'the banner shows on every first visit, US included');
+  assert.equal(browser({ saved: 'granted' }).banner(), 0, 'no banner once a choice is saved');
   assert.equal(b.hits.length, 1);
   const h = b.hits[0];
   assert.equal(h.get('en'), 'page_view');
@@ -189,11 +190,9 @@ test('every analytics event in code is in the CLAUDE.md table, and every row is 
   const first = lines.findIndex((l) => l.startsWith('|'));
   const rows = lines.slice(first, lines.findIndex((l, i) => i > first && !l.startsWith('|'))).slice(2);
   const inDoc = new Set();
-  const elsewhere = new Set(); // rows for modules of other branches ("through `window.track`"): checked one way
-  for (const row of rows) for (const [, name] of row.split('|')[1].matchAll(/`([a-z][a-z0-9_]*)`/g)) (row.split('|')[2].includes('through `window.track`') ? elsewhere : inDoc).add(name);
-  for (const n of elsewhere) inDoc.add(n);
+  for (const row of rows) for (const [, name] of row.split('|')[1].matchAll(/`([a-z][a-z0-9_]*)`/g)) inDoc.add(name);
   const missing = [...inCode].filter(([n]) => !inDoc.has(n)).map(([n, w]) => `${n} (${[...w].join(', ')})`);
   assert.deepEqual(missing, [], 'sent but not in CLAUDE.md "Analytics events"');
-  assert.deepEqual([...inDoc].filter((n) => !inCode.has(n) && !elsewhere.has(n)), [], 'in the table but no code sends it');
+  assert.deepEqual([...inDoc].filter((n) => !inCode.has(n)), [], 'in the table but no code sends it');
   assert.ok(inCode.size >= 30, `only ${inCode.size} events found: the scan is broken`);
 });

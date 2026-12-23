@@ -149,7 +149,7 @@ test('sticky search bar shell on every page that has the search', { skip: !has &
     const shell = s.match(/<div id="sbar" class="sbar" hidden><div class="wrap sbar-in"><\/div><\/div>/);
     assert.ok(shell, `${r} sticky bar shell`);
     assert.ok(s.indexOf(shell[0]) > s.indexOf('</footer>'), `${r} bar after the footer`);
-    checkPage(r, s);
+    checkPage(r, s, { ga4: (s.match(/data-tid="(G-[A-Z0-9]+)"/) || [])[1] || '' }); // the GA4 id this dist was built with
     const k = r === '/' ? 'home' : /^\/does-/.test(r) ? 'chain' : /-county\/$/.test(r) ? 'county' : /^\/[a-z-]+\/$/.test(r) ? 'state' : /^\/[a-z-]+\/[a-z0-9-]+\/$/.test(r) ? 'city' : 'other';
     kinds[k]++;
   }
