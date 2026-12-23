@@ -4,7 +4,9 @@
 // Uses the installed Chrome (channel "chrome"). Every tile request is answered with a 1x1 PNG, so no real tile
 // server is hit. Checks: no map file loads with the page; the county map opens with dots and a visible
 // OpenStreetMap attribution; a dot (mouse and keyboard) opens the store pop-up with its own map; "Stores near me"
-// lists the closest stores from a fake location; on a phone the pop-up map loads only on tap.
+// lists the closest stores from a fake location; on a phone the pop-up map loads only on tap; Stores near me on the
+// Fulton County map from another county, another state and with an old saved location (390 and 1440), and the
+// search sheet's Near me with an old saved location ("Update my location").
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -94,6 +96,105 @@ try {
   await p2.click('.smap-move');
   assert.equal(await p2.locator('.smap-map.leaflet-touch-drag').count(), 1, 'Move the map turns drag on');
   pass('phone: one finger scrolls the page until Move the map is tapped');
+
+  // Stores near me from wherever the visitor is (owner 2026-12-23: "the store near me on the map dont work when i
+  // am in another county or place"): the Fulton County map, the visitor in another county, another state, or with
+  // an old saved location somewhere else. getCurrentPosition calls are counted on the page.
+  const PLACES = { savannah: [32.08, -81.09, /Savannah, GA 314/], omaha: [41.2565, -95.9345, /Omaha, NE 681/], la: [34.05, -118.24, /Los Angeles, CA 900/] };
+  const ATL = { lat: 33.749, lon: -84.388 };
+  async function nearCtx(vp, where, { saved = null, grant = true, open = true } = {}) {
+    const [lat, lon] = PLACES[where];
+    const c = await browser.newContext({ viewport: vp, isMobile: vp.width < 641, hasTouch: vp.width < 641, geolocation: { latitude: lat, longitude: lon }, ...(grant ? { permissions: ['geolocation'] } : {}) });
+    await c.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+    await c.route(/google-analytics\.com|cloudflareinsights/, (route) => route.abort());
+    await c.addInitScript((v) => {
+      window.__geo = 0;
+      const orig = Geolocation.prototype.getCurrentPosition;
+      Geolocation.prototype.getCurrentPosition = function (...a) { window.__geo++; return orig.apply(this, a); };
+      if (v && !sessionStorage.getItem('near-init')) { sessionStorage.setItem('near-init', '1'); localStorage.setItem('ebtn-loc', JSON.stringify({ ...v, at: Date.now() - 864e5, place: 'Fulton County, GA' })); }
+    }, saved);
+    const pg = await c.newPage();
+    const errors = []; pg.on('pageerror', (e) => errors.push(e.message));
+    await pg.goto(base + COUNTY, { waitUntil: 'networkidle' });
+    if (open) { await pg.click('.smap-open'); await pg.waitForSelector('.smap-near', { timeout: 15000 }); }
+    return { c, pg, errors };
+  }
+  const hereHas = (pg, re) => pg.waitForFunction((src) => new RegExp(src).test(document.querySelector('.smap-here')?.innerText || ''), re.source, { timeout: 15000 });
+  const centre = (pg) => pg.evaluate(() => { const m = document.querySelector('.smap')._map; const c = m.getCenter(); return { lat: c.lat, lon: c.lng }; });
+  const far = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180)) * 69;
+  for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    for (const where of ['savannah', 'omaha', 'la']) {
+      const { c, pg, errors } = await nearCtx(vp, where);
+      const [lat, lon, re] = PLACES[where];
+      await pg.click('.smap-near');
+      await hereHas(pg, re);
+      const items = await pg.locator('.smap-here .stores li').count();
+      assert.equal(items, 5, `${where}: 5 closest stores listed`);
+      assert.match(await pg.locator('.smap-here').innerText(), /closest stores to you/);
+      assert.ok(far(await centre(pg), { lat, lon }) < 3, `${where}: map recentred on the visitor`);
+      assert.equal(await pg.locator('.smap-map .mp-me').count(), 1, `${where}: You are here`);
+      assert.ok(await pg.locator('.smap-here a[href$="-county/"], .smap-here a[href*="/"]').count() > 0, `${where}: link to the visitor's county`);
+      const v = await pg.evaluate(() => JSON.parse(localStorage.getItem('ebtn-loc')));
+      assert.ok(v && v.lat === Math.round(lat * 1000) / 1000 && v.lon === Math.round(lon * 1000) / 1000, `${where}: saved, rounded: ${JSON.stringify(v)}`);
+      assert.deepEqual(errors, []);
+      pass(`${vp.width}: Fulton map, visitor in ${where}: ${items} stores around them, map recentred, saved rounded`);
+      await c.close();
+    }
+    // An old saved point (Atlanta) while the visitor is in Omaha, location allowed: the saved point answers first,
+    // then a fresh position (no prompt) moves the list and the saved location to Omaha.
+    {
+      const { c, pg, errors } = await nearCtx(vp, 'omaha', { saved: ATL });
+      await pg.click('.smap-near');
+      await hereHas(pg, PLACES.omaha[2]);
+      const v = await pg.evaluate(() => JSON.parse(localStorage.getItem('ebtn-loc')));
+      assert.ok(v.lat === 41.257 && v.lon === -95.934, `saved location updated: ${JSON.stringify(v)}`);
+      assert.ok(far(await centre(pg), { lat: 41.2565, lon: -95.9345 }) < 3, 'map recentred on Omaha');
+      assert.equal(await pg.evaluate(() => window.__geo), 1);
+      // The search sheet's Near me on the next page uses Omaha too.
+      await pg.goto(base + '/', { waitUntil: 'networkidle' });
+      await pg.click('#near-go');
+      await pg.waitForSelector('#sheet-body .stores', { timeout: 15000 });
+      assert.match(await pg.locator('#sheet-body').innerText(), PLACES.omaha[2]);
+      assert.deepEqual(errors, []);
+      pass(`${vp.width}: saved Atlanta, visitor in Omaha: a fresh position wins (map, saved location, search sheet)`);
+      await c.close();
+    }
+    // Location not allowed yet (the browser would prompt): the first tap uses the saved point without asking; a
+    // second tap asks the browser again.
+    {
+      const { c, pg } = await nearCtx(vp, 'omaha', { saved: ATL, grant: false });
+      await pg.click('.smap-near');
+      await hereHas(pg, /Atlanta, GA/);
+      await pg.waitForTimeout(600);
+      assert.equal(await pg.evaluate(() => window.__geo), 0, 'first tap: no prompt');
+      await pg.waitForSelector('.smap-near:not([disabled])');
+      await pg.click('.smap-near');
+      await pg.waitForFunction(() => window.__geo === 1, null, { timeout: 5000 });
+      pass(`${vp.width}: location not allowed yet: saved point first with no prompt, a second tap asks again`);
+      await c.close();
+    }
+    // The search sheet: saved Atlanta, visitor in Savannah, location allowed: Near me shows Savannah; the sheet
+    // offers "Update my location" when it answered from a saved point that was not checked.
+    {
+      const { c, pg } = await nearCtx(vp, 'savannah', { saved: ATL, open: false });
+      await pg.click('#near-go');
+      await pg.waitForFunction(() => /Savannah, GA/.test(document.getElementById('sheet-body')?.innerText || ''), null, { timeout: 15000 });
+      pass(`${vp.width}: search sheet Near me: a stale saved point is replaced by a fresh one`);
+      await c.close();
+    }
+    {
+      const { c, pg } = await nearCtx(vp, 'savannah', { saved: ATL, grant: false, open: false });
+      await pg.click('#near-go');
+      await pg.waitForSelector('#sheet-body [data-act="update"]', { timeout: 15000 });
+      assert.equal(await pg.evaluate(() => window.__geo), 0);
+      await c.grantPermissions(['geolocation']);
+      await pg.click('#sheet-body [data-act="update"]');
+      await pg.waitForFunction(() => /Savannah, GA/.test(document.getElementById('sheet-body')?.innerText || ''), null, { timeout: 15000 });
+      assert.equal(await pg.evaluate(() => JSON.parse(localStorage.getItem('ebtn-loc')).lat), 32.08);
+      pass(`${vp.width}: "Update my location" asks again and saves the new point`);
+      await c.close();
+    }
+  }
   console.log(`\n${ok} checks passed`);
 } finally {
   await browser.close();

@@ -336,7 +336,8 @@
   let mapMod = null;
   const loadMap = () => (mapMod ||= import(`/assets/js/map.js?v=${ASSET_V}`).catch((e) => { mapMod = null; throw e; }));
   // GA4: map_open { where: county|city|zip|store, stores }, map_pin_click { type }, through track() above. Never a location.
-  const mapApi = { openStore, getJSON, countyStores, itemHTML, miles, esc, num, TYPES, RANK, track, loc: () => ebtnLoc.get(), setLoc: (lat, lon) => ebtnLoc.set(lat, lon) };
+  const mapApi = { openStore, getJSON, countyStores, itemHTML, miles, esc, num, TYPES, RANK, track, loc: () => ebtnLoc.get(), setLoc: (lat, lon) => ebtnLoc.set(lat, lon),
+    nearby: (me) => nearbyStores(me), refreshLoc: (have, force) => refreshLoc(have, force) };
   window.ebtnApi = mapApi; // also for the distance / changes / text size block at the end of this file
   for (const box of document.querySelectorAll('.smap')) {
     box.hidden = false;
@@ -607,6 +608,7 @@
     if (b.dataset.act === 'near') locate('sheet_row');
     if (b.dataset.act === 'zip') { searched = true; zipSearch(norm(q.value), 'row'); }
     if (b.dataset.act === 'forget') forget('sheet');
+    if (b.dataset.act === 'update') locate('update');
   });
 
   async function zipSearch(zip, via) {
@@ -650,9 +652,12 @@
       `<span class="chip" data-json="${esc(x.json)}" data-id="${x.s.id}"><b>${esc(TYPES[x.s.t])}</b> <button type="button" class="sn">${esc(x.s.n)}</button> <span class="mi">${fmtMi(x.d)}</span></span>`).join('') + '</div>';
     top.hidden = !chips.length;
   }
+  let nearSeq = 0;
   async function showNear(me, { quiet = false } = {}) {
+    const seq = quiet ? nearSeq : ++nearSeq;
     if (!quiet) { openSheet('Near you'); sbody.innerHTML = '<p class="hint">Finding stores near you…</p>'; }
     const { counties, found } = await nearbyStores(me);
+    if (!quiet && seq !== nearSeq) return; // a newer point (a fresh position) is being drawn
     banner(found);
     // County level only: never the position, never a store.
     const c0 = counties[0], cached = !!me.cached;
@@ -665,12 +670,47 @@
     sbody.innerHTML = `<p class="count">${list.length} closest stores that take EBT</p><p class="dist-note">Distance is a straight line, not driving distance.</p>`
       + list.map((x) => `<ul class="stores" data-json="${esc(x.json)}">${itemHTML(x.s, x.st)}</ul>`).join('')
       + `<p><a href="${esc(counties[0].url)}">All stores in ${esc(counties[0].label)}, ${esc(counties[0].st)}</a></p>`
-      + '<ul class="group rows"><li><button type="button" class="row danger" data-act="forget"><span class="grow">Forget my location</span></button></li></ul>';
+      + '<ul class="group rows">'
+      + (me.cached ? '<li><button type="button" class="row" data-act="update"><span class="grow">Not where you are? Update my location<small>Asks your phone again</small></span></button></li>' : '')
+      + '<li><button type="button" class="row danger" data-act="forget"><span class="grow">Forget my location</span></button></li></ul>';
   }
+  // Can the browser give a position without showing a prompt? (Permissions API; unknown counts as no.)
+  async function geoGranted() {
+    try { return (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch { return false; }
+  }
+  // An explicit Near me with a saved point: the saved point answers at once, then a fresh position is asked for
+  // when the browser gives it without a prompt, or when force (the visitor asked again). Resolves the new saved
+  // point (rounded by ebtnLoc.set) when the visitor is more than MOVED miles from the saved one, else null.
+  // own: the caller draws the results itself (the ebtn:loc listener below skips them). Never rejects.
+  const MOVED = 0.5;
+  async function refreshLoc(have, force, own = false) {
+    if (!('geolocation' in navigator) || (!force && !(await geoGranted()))) return null;
+    const pos = await new Promise((res) => navigator.geolocation.getCurrentPosition(res, () => res(null), { maximumAge: 60000, timeout: 15000 }));
+    if (!pos || miles(have, { lat: pos.coords.latitude, lon: pos.coords.longitude }) <= MOVED) return null;
+    if (own) asking = true;
+    const me = ebtnLoc.set(pos.coords.latitude, pos.coords.longitude);
+    if (own) { asking = false; shown = me; }
+    return me;
+  }
+  let taps = 0; // Near me taps on this page: a second one always asks the browser again
+
   function locate(via) {
-    const have = savedLoc();
-    track('near_me_click', { via: typeof via === 'string' ? via : 'button', cached: !!have });
-    if (have) { showNear({ ...have, cached: true }); return; }
+    via = typeof via === 'string' ? via : 'button';
+    const have = via === 'update' ? null : savedLoc(); // "Update my location": always a fresh position
+    track('near_me_click', { via, cached: !!have });
+    const again = taps++ > 0;
+    if (have) {
+      showNear({ ...have, cached: true });
+      // The chip opens the saved point's results as they are; a Near me tap also checks where the visitor is now.
+      if (via !== 'chip') {
+        refreshLoc(have, again, true).then((me) => {
+          if (!me) return;
+          const open = !sheet.hidden && sheetName() === 'near_me';
+          showNear(me, { quiet: !open }).catch(() => {});
+        });
+      }
+      return;
+    }
     openSheet('Near you');
     sbody.innerHTML = '<p class="hint">Asking your phone for your location… It stays on this device.</p>';
     navigator.geolocation.getCurrentPosition((pos) => {

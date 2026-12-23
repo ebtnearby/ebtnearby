@@ -175,9 +175,12 @@ export async function openPlaceMap(box, api) {
   try { only = JSON.parse(localStorage.getItem('ebtn-type')) || ''; } catch { /* none */ }
   const layer = L.layerGroup().addTo(map);
   let meMark = null;
+  // Stores around the visitor from the county files nearest them (Stores near me), drawn with this map's own.
+  const extra = [], seen = new Set(pts.map((p) => `${p.json}#${p.s.id}`));
   function draw() {
     layer.clearLayers();
-    const shown = only ? pts.filter((p) => p.s.t === only) : pts;
+    const both = extra.length ? pts.concat(extra) : pts;
+    const shown = only ? both.filter((p) => p.s.t === only) : both;
     for (const li of panel.querySelectorAll('.smap-legend li')) li.classList.toggle('dim', !!only && li.dataset.t !== only);
     for (const g of groupsFor(map, shown)) {
       if (g.length === 1) {
@@ -216,23 +219,42 @@ export async function openPlaceMap(box, api) {
     e.currentTarget.setAttribute('aria-pressed', String(on));
     e.currentTarget.textContent = on ? 'Done moving' : 'Move the map';
   });
+  // Stores near me works from wherever the visitor is: the county files nearest them are read (site.js
+  // nearbyStores, the same as the search sheet), their stores join the map, and it recentres on the 5 closest.
+  async function showHere(me) {
+    if (meMark) meMark.remove();
+    meMark = L.marker([me.lat, me.lon], { icon: meIcon(L), title: 'You are here', keyboard: false, zIndexOffset: 1000 }).addTo(map);
+    let around = null, found = [];
+    try { ({ counties: [around] = [], found } = await api.nearby(me)); } catch { /* offline: this map's stores only */ }
+    for (const f of found) {
+      const k = `${f.json}#${f.s.id}`;
+      if (f.s.p || seen.has(k)) continue;
+      seen.add(k);
+      extra.push({ s: f.s, json: f.json, st: f.st, ll: L.latLng(f.s.lat, f.s.lon) });
+    }
+    if (extra.length) draw();
+    const near = pts.concat(extra).map((p) => ({ ...p, d: api.miles(me, p.s) })).sort((a, c) => a.d - c.d).slice(0, 5);
+    if (!near.length || near[0].d > 30) {
+      here.innerHTML = '<p class="hint">No stores on this site are within 30 miles of you. Try a ZIP code or city in the search box.</p>';
+      map.setView([me.lat, me.lon], 11);
+      return;
+    }
+    map.fitBounds(L.latLngBounds([[me.lat, me.lon], ...near.map((p) => p.ll)]), { padding: [30, 30], maxZoom: 16 });
+    const away = around && around.d <= 150 && !files.includes(around.json);
+    here.innerHTML = listHere(api, near, `${near.length} closest ${near.length === 1 ? 'store' : 'stores'} to you`)
+      + (away ? `<p><a href="${api.esc(around.url)}">All stores in ${api.esc(around.label)}, ${api.esc(around.st)}</a></p>` : '');
+  }
+  let taps = 0; // a second tap on this page always asks the browser again
   panel.querySelector('.smap-near')?.addEventListener('click', async (e) => {
     const b = e.currentTarget;
     b.disabled = true;
     here.dataset.near = '1'; // ga.js: stores listed here are near the visitor, so their details are never sent
-    here.innerHTML = '<p class="hint">Asking for your location. It stays on this device.</p>';
+    const have = api.loc(), again = taps++ > 0;
+    here.innerHTML = have ? '<p class="hint">Finding stores near you…</p>' : '<p class="hint">Asking for your location. It stays on this device.</p>';
     try {
-      const me = await askLoc(api);
-      if (meMark) meMark.remove();
-      meMark = L.marker([me.lat, me.lon], { icon: meIcon(L), title: 'You are here', keyboard: false, zIndexOffset: 1000 }).addTo(map);
-      const near = pts.map((p) => ({ ...p, d: api.miles(me, p.s) })).sort((a, c) => a.d - c.d).slice(0, 5);
-      if (!near.length || near[0].d > 30) {
-        here.innerHTML = `<p class="hint">You are ${near.length ? `${Math.round(near[0].d)} miles` : 'far'} from the stores on this map. Use Stores near me in the search box to see the stores around you.</p>`;
-        map.setView([me.lat, me.lon], 11);
-      } else {
-        map.fitBounds(L.latLngBounds([[me.lat, me.lon], ...near.map((p) => p.ll)]), { padding: [30, 30], maxZoom: 16 });
-        here.innerHTML = listHere(api, near, `${near.length} closest stores on this map`);
-      }
+      await showHere(have || await askLoc(api));
+      // A saved point answers at once; then check where the visitor is now (no prompt unless asked again).
+      if (have) { const now = await api.refreshLoc(have, again); if (now) await showHere(now); }
     } catch {
       here.innerHTML = '<p class="hint">Location is off or was not allowed. The map and the list still show every store.</p>';
     }
