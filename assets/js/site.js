@@ -228,6 +228,27 @@
     });
   }
 
+  // ------------------------------------------------------------ scroll to top / bottom
+  // Only on pages longer than two screens. Up shows once you have scrolled down, down while there is more below.
+  const toTop = $('to-top'), toEnd = $('to-end');
+  if (toTop && toEnd) {
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const go = (top) => window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+    toTop.addEventListener('click', () => go(0));
+    toEnd.addEventListener('click', () => go(document.documentElement.scrollHeight));
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const y = window.scrollY, h = window.innerHeight, max = document.documentElement.scrollHeight - h;
+      const long = max > h;
+      toTop.hidden = !long || y < h * 0.6;
+      toEnd.hidden = !long || y > max - h * 0.6;
+    };
+    window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  }
+
   // ------------------------------------------------------------ share and print
   const tools = document.querySelector('.tools');
   if (tools) {

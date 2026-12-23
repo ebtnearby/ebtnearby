@@ -172,7 +172,10 @@ Every page: dark green header (gold pin logo, nav; hamburger on phones) with a d
 over the hero's bottom edge (`#q`, Use my location, Search; on phones the field + a gold location button);
 two columns (main + sidebar: Counties nearby rows, Towns nearby tiles, Get the app card); the FAQ as an
 accordion (`<details>`, first open) below; a dark green footer. Phones: iOS **tab bar** (Search, States, Chains,
-My stores); Get app moves into the hamburger menu sheet. Store cards: initials avatar colored by type (chain
+My stores, Get app; owner 2026-12-22): tabs are at least 68px, so under about 340px the bar scrolls sideways;
+Get app hides once installed and is also in the hamburger menu sheet. **Scroll buttons** (`#to-top`, `#to-end`,
+bottom right, above the tab bar on phones): only on pages longer than two screens; up shows after scrolling down,
+down while there is more below. Hidden in print. Store cards: initials avatar colored by type (chain
 initials via `chainOf`, e.g. DG), name, address, type pill, Directions + bookmark (saves to My stores).
 Pages return `hero`, `main`, `aside`, `after`; a page without `hero` gets one lifted from its leading
 breadcrumbs/H1/lead (`liftHero` in html.mjs). Body stays textured (grain + dotted paper), never flat (owner).
