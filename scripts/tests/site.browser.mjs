@@ -114,6 +114,26 @@ const bar = (page) => page.evaluate(() => { const b = document.getElementById('s
   ok(await page.locator('#consent').count() === 0, 'phone US: no banner once a choice is saved');
   await c.close();
 }
+
+// My stores: saved stores still listed get the full card (Directions, pop-up, Saved toggle); gone ones a Remove button
+{
+  const { page, errors, c } = await ctx('America/New_York');
+  await page.addInitScript(() => localStorage.setItem('ebtn-consent', 'denied'));
+  await page.goto(BASE + '/georgia/fulton-county/', { waitUntil: 'networkidle' });
+  const ids = await page.$$eval('ul.stores li[data-id]', (l) => l.slice(0, 2).map((x) => x.dataset.id));
+  for (const id of ids) { await page.click(`li[data-id="${id}"] .bm`); await wait(200); }
+  await page.evaluate(() => { const l = JSON.parse(localStorage.getItem('ebtn-saved')); l.push({ ...l[0], id: 1, n: 'Gone Store' }); localStorage.setItem('ebtn-saved', JSON.stringify(l)); });
+  await page.goto(BASE + '/my-stores/', { waitUntil: 'networkidle' }); await wait(500);
+  const rows = await page.$$eval('#my-stores li', (l) => l.map((x) => ({ dir: !!x.querySelector('a.dir'), bm: !!x.querySelector('.bm'), gone: x.classList.contains('gone') })));
+  ok(rows.length === 3 && rows.filter((r) => !r.gone).every((r) => r.dir && r.bm), 'My stores: listed stores have Directions and the Saved toggle');
+  ok(rows.filter((r) => r.gone).length === 1 && rows.find((r) => r.gone).bm && !rows.find((r) => r.gone).dir, 'My stores: a gone store has Remove, no Directions');
+  await page.click('#my-stores li:not(.gone) .sn'); await wait(400);
+  ok(await page.isVisible('#store-pop'), 'My stores: a store name opens the pop-up');
+  await page.keyboard.press('Escape'); await page.waitForSelector('#store-pop', { state: 'hidden' });
+  await page.click('#my-stores li.gone .bm'); await wait(200);
+  ok(await page.evaluate(() => JSON.parse(localStorage.getItem('ebtn-saved')).length) === 2 && !errors.length, 'My stores: Remove works, no page errors');
+  await c.close();
+}
 await browser.close();
 server.kill();
 console.log(`${n} checks, ${fails.length} failed`); for (const f of fails) console.log(' FAIL', f);

@@ -105,9 +105,18 @@
     for (const x of list) {
       const li = el.querySelector(`li[data-saved="${x.id}"]`);
       try {
-        const still = (await getJSON(x.json)).r.some((r) => r[0] === x.id);
-        li.querySelector('.seen').textContent = still ? 'Still in USDA\'s latest SNAP list' : 'No longer accepts SNAP: not in USDA\'s latest list';
-        if (!still) li.classList.add('gone');
+        // Still listed: the same card as every store list (Directions, pop-up, Saved toggle). Gone: a Remove button.
+        const data = await getJSON(x.json);
+        const s = (await countyStores(x.json)).find((r) => r.id === x.id);
+        if (s) {
+          li.outerHTML = itemHTML(s, data.st, 'Still in USDA\'s latest SNAP list').replace('<li ', `<li data-saved="${x.id}" data-json="${esc(x.json)}" `);
+        } else {
+          li.querySelector('.seen').textContent = 'No longer accepts SNAP: not in USDA\'s latest list';
+          li.classList.add('gone');
+          li.dataset.id = x.id;
+          li.dataset.json = x.json;
+          li.insertAdjacentHTML('beforeend', `<div class="sa"><button type="button" class="bm" aria-pressed="true" aria-label="Remove ${esc(x.n)} from My stores">${BOOKMARK}</button></div>`);
+        }
       } catch {
         li.querySelector('.seen').textContent = '';
       }
