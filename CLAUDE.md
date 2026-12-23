@@ -55,7 +55,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/clean.mjs` | Name junk, title case, place names, home-farm rule |
 | `scripts/lib/model.mjs` | State → counties → cities → ZIP areas; county labels; centroids; nearest |
 | `scripts/lib/snapshot.mjs` | Last week's state: snapshot, 5% guard, diff, changes files, page hashes |
-| `scripts/lib/html.mjs` | Layout (header, hero, search card, sidebar, footer, tab bar, sheet, pop-up), store cards, schema, FAQ |
+| `scripts/lib/html.mjs` | Layout (header, hero, search card, sidebar, footer, tab bar, sticky search bar shell `#sbar`, sheet, pop-up), store cards, schema, FAQ |
 | `scripts/lib/pages.mjs` | Every page type |
 | `scripts/lib/chains.mjs` | Chain alias table for "Does ___ take EBT?" pages |
 | `scripts/lib/census.mjs` | SNAP household share (ACS S2201); `normPlace`, `findCounty` (county matching) |
@@ -64,7 +64,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/safety.mjs` | Hard-rule checks on every page |
 | `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html) |
-| `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
+| `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`; `site.test.mjs` also checks the sticky bar shell on every page) |
+| `assets/js/site.js` (last block) | Sticky search bar for computers and tablets (see Client) |
 | `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/` | The only client files |
 | `.github/workflows/weekly.yml`, `tests.yml` | Weekly build and deploy; tests on every push |
 
@@ -152,6 +153,26 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   whose Search tab jumps to it). Focus opens a bottom **sheet** (grabber, Done,
   drag down to close, grouped rows with chevrons): Stores near me, My stores, suggestions from `/data/places.json`,
   ZIP results from `/data/zip/<2 digits>.json` + county JSON.
+- **Sticky search bar** (computers and tablets, 641px and up; owner 2026-12-22: "we need some sticky footer search for
+  the computer"): a slim bar pinned to the bottom of the screen, the last block of `site.js` plus the "sticky search
+  bar" block at the end of `site.css`. `layout()` writes only an empty shell after the tab bar,
+  `<div id="sbar" class="sbar" hidden><div class="wrap sbar-in"></div></div>`. When the search card (or the home hero
+  search) scrolls out of view, JS **moves the same `form#search`** into the bar, and moves it back when the card's
+  spot is in view again. Nothing is cloned, so the site still has exactly one form and one input `#q` and
+  `safety.mjs` is unchanged; every listener (sheet, suggestions, ZIP search, near me) keeps working. A placeholder
+  (`.sbar-slot`) keeps the card's height, so nothing shifts; a field in use (focused, or the sheet open) is never
+  moved. While the bar is on, `body.sbar-on` lifts the scroll buttons above it and opens the sheet right above it
+  (the bar sits over the scrim, so you see what you type). On list pages a **Show** button mirrors the page's
+  `.filters` chips as an upward menu (it clicks the real chip, so the remembered type works the same). **"/"**
+  focuses the search (not while typing or with a pop-up open; `aria-keyshortcuts="/"`); a "Press / to search" hint
+  shows from 1100px. Hidden: on phones (the tab bar stays), in print, and while `body.consent-open` is set (the
+  cookie banner must add that class while it is open). Without JS the shell stays `hidden`. `body.js .site-foot`
+  gets extra bottom padding from 641px, so the footer's last line and the last Get directions button are never
+  under the bar. Colors only from the CSS variables (light and dark). Analytics hooks (no query text, ever):
+  `search_bar_open` `{via:'sticky', how:'click'|'slash'}` and `search_bar_use`
+  `{via:'sticky', kind:'submit'|'pick'|'near'|'type', type?}`, sent through `window.track` when it exists, else
+  `gtag`, else nothing. A left rail was considered for very wide screens and not needed: the bar's content stays in
+  the 1120px column at every width.
 - **Near me:** location asked only on tap, rounded to 3 decimals (about 100 m), kept in `sessionStorage` for the
   visit. Nearest 4 counties from `/data/counties.json`, then their store JSON; 20 closest in the sheet and the
   **closest store of each type** (within 30 miles) in the banner under the header (`#near-top`).
@@ -239,4 +260,5 @@ and make sure `site.test.mjs` still passes (one H1; list pages need the count H1
 - `site.test.mjs` reads every `/data/**/*.json` store file; new index files (`places.json`, `counties.json`,
   `zip/`) must be excluded there.
 - `safety.mjs` allows exactly one input (`#q`). A new input anywhere fails the build: that is on purpose.
+  The sticky search bar respects this by moving the one form, never by adding a second one.
 - The guard compares only states both weeks have, so adding a state never trips it.

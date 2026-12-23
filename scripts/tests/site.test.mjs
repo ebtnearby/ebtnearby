@@ -72,3 +72,24 @@ test('every internal link resolves', { skip: !has && 'no dist/' }, () => {
   }
   assert.deepEqual([...missing].slice(0, 10), []);
 });
+
+// Sticky search bar (computers and tablets, 2026-12-22): every page with the search form also has the empty bar
+// shell that site.js moves that same form into. Exactly one form#search and one input on each, and the shell
+// carries no form or field of its own (safety.mjs still passes unchanged).
+test('sticky search bar shell on every page that has the search', { skip: !has && 'no dist/' }, async () => {
+  const { checkPage } = await import('../lib/safety.mjs');
+  const kinds = { home: 0, state: 0, county: 0, city: 0, chain: 0, other: 0 };
+  for (const f of html) {
+    const s = read(f), r = rel(f);
+    if (r.startsWith('/embed/')) continue; // self-contained partner box, no site.js
+    assert.equal((s.match(/<form\b[^>]*id="search"/g) || []).length, 1, `${r} one search form`);
+    assert.equal((s.match(/<input\b/g) || []).length, 1, `${r} one input`);
+    const shell = s.match(/<div id="sbar" class="sbar" hidden><div class="wrap sbar-in"><\/div><\/div>/);
+    assert.ok(shell, `${r} sticky bar shell`);
+    assert.ok(s.indexOf(shell[0]) > s.indexOf('</footer>'), `${r} bar after the footer`);
+    checkPage(r, s);
+    const k = r === '/' ? 'home' : /^\/does-/.test(r) ? 'chain' : /-county\/$/.test(r) ? 'county' : /^\/[a-z-]+\/$/.test(r) ? 'state' : /^\/[a-z-]+\/[a-z0-9-]+\/$/.test(r) ? 'city' : 'other';
+    kinds[k]++;
+  }
+  for (const [k, n] of Object.entries(kinds)) assert.ok(n > 0, `no ${k} page checked`);
+});

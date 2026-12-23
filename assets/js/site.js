@@ -486,3 +486,121 @@
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();
+
+// ============================================================ sticky search bar (computers and tablets, 2026-12-22)
+// Owner: "we need some sticky footer search for the computer". From 641px up, once the page's own search card (or the
+// home hero search) has scrolled out of view, the SAME form#search moves into a slim bar pinned to the bottom of the
+// screen, and moves back when the card is in view again. Nothing is cloned: the site keeps exactly one form and one
+// input #q (safety.mjs), and every listener above (sheet, suggestions, ZIP, near me) keeps working because it is the
+// same element. A placeholder keeps the card's height, so nothing shifts. A field in use is never moved.
+// Hidden on phones (the tab bar stays), while body.consent-open (cookie banner) and in print (CSS). "/" focuses the
+// search. On list pages a "Show" button mirrors the page's type filter chips.
+(() => {
+  'use strict';
+  const bar = document.getElementById('sbar'), form = document.getElementById('search'), q = document.getElementById('q');
+  const sheet = document.getElementById('sheet'), body = document.body;
+  if (!bar || !form || !q || !('IntersectionObserver' in window)) return;
+  const wide = matchMedia('(min-width: 641px)');
+  const inner = bar.querySelector('.sbar-in');
+  // GA4 (wire at merge with branch ga4-consent: use its track()). Harmless without it: nothing is sent.
+  //   search_bar_open { via: 'sticky', how: 'click' | 'slash' }
+  //   search_bar_use  { via: 'sticky', kind: 'submit' | 'pick' | 'near' | 'type', type? }   never the query text
+  const track = (name, params) => {
+    try { if (typeof window.track === 'function') window.track(name, params); else if (typeof window.gtag === 'function') window.gtag('event', name, params); } catch { /* never break the page */ }
+  };
+
+  const slot = document.createElement('div');
+  slot.className = 'sbar-slot';
+  form.before(slot); slot.append(form);
+  const dock = document.createElement('div');
+  dock.className = 'sbar-dock';
+  inner.append(dock);
+  const docked = () => form.parentElement === dock;
+
+  // ---- type picker: the page's own filter chips, as a menu that opens upward
+  const chips = document.querySelector('.filters');
+  if (chips) {
+    const box = document.createElement('div');
+    box.className = 'sbar-type';
+    box.innerHTML = '<button type="button" class="sbar-type-btn" aria-haspopup="true" aria-expanded="false"><span>Show</span> <b></b></button><div class="sbar-menu" role="group" aria-label="Store types" hidden></div>';
+    inner.append(box);
+    const btn = box.firstChild, menu = box.lastChild;
+    const label = () => {
+      const on = chips.querySelector('button[aria-pressed="true"]') || chips.querySelector('button[data-t=""]');
+      btn.querySelector('b').textContent = on ? on.firstChild.textContent.trim() : 'All';
+    };
+    const close = (refocus) => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (refocus) btn.focus(); };
+    const open = () => {
+      menu.innerHTML = [...chips.querySelectorAll('button[data-t]')].map((b) =>
+        `<button type="button" data-t="${b.dataset.t}" aria-pressed="${b.getAttribute('aria-pressed') === 'true'}">${b.innerHTML}</button>`).join('');
+      menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      (menu.querySelector('[aria-pressed="true"]') || menu.firstChild).focus();
+    };
+    btn.addEventListener('click', () => (menu.hidden ? open() : close()));
+    menu.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-t]');
+      if (!b) return;
+      chips.querySelector(`button[data-t="${b.dataset.t}"]`)?.click();
+      label(); close(true);
+      track('search_bar_use', { via: 'sticky', kind: 'type', type: b.dataset.t || 'all' });
+    });
+    menu.addEventListener('keydown', (e) => {
+      const items = [...menu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.stopPropagation(); close(true); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+    });
+    document.addEventListener('click', (e) => { if (!menu.hidden && !box.contains(e.target)) close(); });
+    chips.addEventListener('click', () => setTimeout(label));
+    label();
+  }
+  inner.insertAdjacentHTML('beforeend', '<span class="sbar-key" aria-hidden="true">Press <kbd>/</kbd> to search</span>');
+  q.setAttribute('aria-keyshortcuts', '/');
+
+  // ---- show / hide
+  let out = false; // the card's spot is out of view
+  const busy = () => form.contains(document.activeElement) || (sheet && !sheet.hidden);
+  function dockIn() {
+    if (docked()) return;
+    slot.style.height = `${form.offsetHeight}px`;
+    slot.style.marginTop = getComputedStyle(form).marginTop;
+    dock.append(form);
+    body.classList.add('sbar-on');
+  }
+  function dockOut() {
+    if (!docked()) return;
+    slot.append(form);
+    slot.style.height = ''; slot.style.marginTop = '';
+    body.classList.remove('sbar-on');
+  }
+  function sync() {
+    const want = out && wide.matches && !body.classList.contains('consent-open');
+    if (!busy()) (want ? dockIn : dockOut)();
+    bar.classList.toggle('show', docked());
+  }
+  bar.hidden = false;
+  new IntersectionObserver(([e]) => { out = !e.isIntersecting; sync(); }).observe(slot);
+  wide.addEventListener('change', sync);
+  form.addEventListener('focusout', () => setTimeout(sync, 0));
+  if (sheet) new MutationObserver(() => { if (sheet.hidden) sync(); }).observe(sheet, { attributes: true, attributeFilter: ['hidden'] });
+  let consent = body.classList.contains('consent-open');
+  new MutationObserver(() => {
+    const c = body.classList.contains('consent-open');
+    if (c !== consent) { consent = c; sync(); }
+  }).observe(body, { attributes: true, attributeFilter: ['class'] });
+
+  // ---- "/" to search (not while typing somewhere or with a pop-up open)
+  let how = 'click';
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !wide.matches) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    how = 'slash';
+    q.focus();
+  });
+
+  // ---- analytics hooks (see track above)
+  q.addEventListener('focus', () => { if (docked()) track('search_bar_open', { via: 'sticky', how }); how = 'click'; });
+  form.addEventListener('submit', () => { if (docked()) track('search_bar_use', { via: 'sticky', kind: 'submit' }); });
+  document.getElementById('near-go')?.addEventListener('click', () => { if (docked()) track('search_bar_use', { via: 'sticky', kind: 'near' }); });
+  sheet?.addEventListener('click', (e) => { if (docked() && e.target.closest('a.row[role="option"], [data-act="zip"]')) track('search_bar_use', { via: 'sticky', kind: 'pick' }); });
+})();
