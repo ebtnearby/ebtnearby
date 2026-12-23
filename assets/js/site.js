@@ -352,6 +352,7 @@
     const was = sheet.hidden ? '' : sheetName();
     stitle.textContent = title;
     if (sheetName() !== was) track('sheet_open', { sheet: sheetName() });
+    document.body.classList.toggle('sheet-open', sheetName() === 'search');
     if (sheet.hidden) {
       sheet.hidden = false; scrim.hidden = false;
       requestAnimationFrame(() => { sheet.classList.add('open'); scrim.classList.add('open'); });
@@ -363,6 +364,7 @@
       if (sheetName() === 'search' && q.value.trim() && !searched) track('search_abandon', { search_term: q.value, suggestions: picks.length });
     }
     sheet.classList.remove('open'); scrim.classList.remove('open');
+    document.body.classList.remove('sheet-open');
     sheet.style.transform = '';
     setTimeout(() => { if (!sheet.classList.contains('open')) { sheet.hidden = true; scrim.hidden = true; } }, 320);
     q.blur();

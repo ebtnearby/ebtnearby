@@ -564,6 +564,33 @@ body.consent-open { padding-bottom: 180px; }
 @media (prefers-color-scheme: dark) { .consent { box-shadow: 0 10px 30px rgba(0, 0, 0, .5); } }
 @media print { .consent { display: none !important; } body.consent-open { padding-bottom: 0; } }
 
+/* Header pin: a small drop on load, then a gentle bounce every few seconds (owner 2026-12-22). Still with reduced motion. */
+.site-head .logo .mark svg { transform-origin: 50% 100%; animation: pin-drop .6s ease-out both, pin-bob 4s ease-in-out .8s infinite; }
+.site-head .logo:hover .mark svg, .site-head .logo:focus-visible .mark svg { animation: pin-bob 1s ease-in-out infinite; }
+@keyframes pin-drop { 0% { transform: translateY(-9px); opacity: 0; } 60% { transform: translateY(1px) scaleY(.92); opacity: 1; } 100% { transform: none; } }
+@keyframes pin-bob { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-4px); } 86% { transform: translateY(0) scaleY(.9); } 92% { transform: translateY(-1.5px); } }
+@media (prefers-reduced-motion: reduce) { .site-head .logo .mark svg { animation: none; } }
+
+/* Search magnifier looks around now and then; stops while the box is in use. Get app arrow nudges down now and then (owner 2026-12-22). Still with reduced motion. */
+.field > svg { transform-origin: 40% 40%; animation: q-look 6s ease-in-out 1.5s infinite; }
+.field:focus-within > svg { animation: none; }
+@keyframes q-look { 0%, 80%, 100% { transform: none; } 85% { transform: rotate(-14deg) translateX(-1px); } 92% { transform: rotate(10deg) translateX(1px); } }
+[data-get-app] > svg { animation: app-nudge 5s ease-in-out 2s infinite; }
+[data-get-app]:hover > svg, [data-get-app]:focus-visible > svg { animation: app-nudge 1.2s ease-in-out infinite; }
+@keyframes app-nudge { 0%, 76%, 100% { transform: none; } 82% { transform: translateY(3px); } 88% { transform: translateY(-1px); } 94% { transform: translateY(1px); } }
+@media (prefers-reduced-motion: reduce) { .field > svg, [data-get-app] > svg { animation: none; } }
+@media print { .site-head .logo .mark svg, .field > svg, [data-get-app] > svg { animation: none; } }
+
+/* Phone tab bar: the tab you are on is unmistakable (owner 2026-12-22): a filled pill behind its icon, a bar on top, bold label in the brand colour. Search lights up while the search sheet is open. */
+@media (max-width: 640px) {
+  .tabbar a, .tabbar .tab { position: relative; }
+  .tabbar a > svg, .tabbar .tab > svg { box-sizing: content-box; padding: 3px 16px; border-radius: 999px; transition: background-color .2s, color .2s; }
+  .tabbar a[aria-current="page"], body.sheet-open .tabbar [data-focus-search] { color: var(--tint); font-weight: 800; }
+  .tabbar a[aria-current="page"] > svg, body.sheet-open .tabbar [data-focus-search] > svg { background: var(--g-100); }
+  .tabbar a[aria-current="page"]::before { content: ""; position: absolute; top: -6px; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--tint); }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) { .tabbar a > svg, .tabbar .tab > svg { transition: none; } }
+
 /* ---------------------------------------------------------------- sister-site side tab (owner 2026-12-22, PricePrint)
    A 44px vertical tab on the right edge (scripts/lib/promo.mjs; site.js last block) floating over the text, always
    above the scroll buttons and any bottom bar: --promo-bot (tab bar on phones, #sbar when docked). Dim at rest,
@@ -594,5 +621,5 @@ body.consent-open { padding-bottom: 180px; }
 @keyframes promo-out { to { transform: translateX(var(--promo-w)); } }
 @media (prefers-color-scheme: dark) { .promo-panel { box-shadow: 0 10px 30px rgba(0, 0, 0, .5); } }
 @media (prefers-reduced-motion: reduce) { .promo.open, .promo.closing { animation: none; } .promo-tab { transition: none; } }
-body.consent-open .promo, body:has(#sheet:not([hidden])) .promo, body:has(#store-pop[open]) .promo { display: none !important; }
+body.consent-open .promo, body.sheet-open .promo, body:has(#sheet:not([hidden])) .promo, body:has(#store-pop[open]) .promo { display: none !important; }
 @media print { .promo { display: none !important; } }

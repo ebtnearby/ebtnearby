@@ -325,8 +325,8 @@ ${after ? `<div class="wrap after">${after}</div>` : ''}
 </footer>
 <nav class="tabbar" aria-label="App">
   <a href="#q" data-focus-search>${I.search}<span>Search</span></a>
-  ${tab('/#states', I.map, 'States', path === '/')}
-  ${tab('/chains/', I.store, 'Chains', path.startsWith('/chains/') || path.startsWith('/does-'))}
+  ${tab('/#states', I.map, 'States', path === '/' || ['state', 'county', 'city', 'zip', 'type', 'incentive'].includes(kind))}
+  ${tab('/chains/', I.store, 'Chains', path.startsWith('/chains/') || path.startsWith('/does-') || kind === 'chain')}
   ${tab('/my-stores/', I.bookmark.replace('width="16" height="16"', 'width="22" height="22"'), 'My stores', path === '/my-stores/')}
   <button type="button" class="tab" data-get-app>${I.download}<span>Get app</span></button>
 </nav>
