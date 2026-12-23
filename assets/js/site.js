@@ -310,6 +310,12 @@
     });
   }
 
+  // ------------------------------------------------------------ home: state tile tooltips (assets/js/statemap.js)
+  // Imported only on the home page, after load; the wave and the texture are CSS (end of site.css).
+  if (document.querySelector('.tilemap') && $('kind-data')) {
+    import(`/assets/js/statemap.js?v=${ASSET_V}`).then((m) => m.init()).catch(() => { /* the tiles still link to each state */ });
+  }
+
   // ------------------------------------------------------------ scroll to top / bottom
   // Only on pages longer than two screens. Up shows once you have scrolled down, down while there is more below.
   const toTop = $('to-top'), toEnd = $('to-end');

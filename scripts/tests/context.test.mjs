@@ -50,3 +50,16 @@ test('foodAccessLine is plain and names its source and year', () => {
   assert.equal(foodAccessLine(null, 'Fulton County', 'Georgia'), '');
   assert.equal(validFoodAccess({ counties: {} }), false);
 });
+
+test('state tile ranks: competition ranking, zero never ranked; one standout only when top 5', async () => {
+  const { rankBy, stateTips } = await import('../lib/pages.mjs');
+  assert.deepEqual([...rankBy([['a', 5], ['b', 9], ['c', 5], ['d', 0], ['e', 1]])], [['b', 1], ['a', 2], ['c', 2], ['e', 4]]);
+  const mk = (code, name, n, fm = 0) => ({ code, name, stores: Array.from({ length: n }, (_, i) => ({ t: i < fm ? 'FM' : 'GR' })) });
+  const states = [mk('AA', 'Aa', 60, 1), mk('BB', 'Bb', 50), mk('CC', 'Cc', 40), mk('DD', 'Dd', 30), mk('EE', 'Ee', 20), mk('FF', 'Ff', 10, 3), mk('GG', 'Gg', 5)];
+  const tips = stateTips(states, { foodAccess: { states: { aa: { sramPop: 600000 }, gg: { sramPop: 1000 } } } });
+  assert.equal(tips.get('AA').line, '#1 in the US for stores.');
+  assert.equal(tips.get('FF').line, '');
+  assert.equal(tips.get('FF').x.text, '#1 for farmers markets and farms: 3.');
+  assert.equal(tips.get('GG').x.text, '#1 for stores per person: 50.0 per 10,000 people.');
+  assert.equal(tips.get('BB').x, null);
+});

@@ -41,19 +41,23 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 1. `GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs --offline --states all` (needs `.cache/raw/`, see Local). The
    build runs `safety.mjs` and `checkBar()` on every page and fails on a broken rule. Read its `plan:`, `cut:`,
    `pages by kind:` and `built ... pages, ... files` lines; report changes to them.
-2. `node scripts/test.mjs`: every test passes (64 on 2026-12-22).
+2. `node scripts/test.mjs`: every test passes (67 on 2026-12-22).
 3. Build once more **with GA4 off** (`node scripts/build.mjs --offline --states all`, no `GA4_ID`) and run
    `node scripts/test.mjs` again: no page may load `ga.js` or talk to Google, and everything else must still work.
 4. Browser checks (Playwright is not in the repo; a scratch `playwright-core` with the installed Chrome works):
    `PLAYWRIGHT=<path>/playwright-core node scripts/tests/map.browser.mjs` and
-   `node scripts/tests/site.browser.mjs` (same variable; needs the GA4-on build). Both answer tiles and GA hits
-   locally. In any other browser check, route `google-analytics.com` and `tile.openstreetmap.org` yourself.
+   `node scripts/tests/site.browser.mjs` (same variable; needs the GA4-on build), and for the home tile map
+   `node scripts/tests/statemap.browser.mjs [screenshot dir]`. They answer tiles and GA hits locally. With a
+   playwright-core outside a project, point `PLAYWRIGHT` at its `index.mjs`. In any other
+   browser check, route `google-analytics.com` and `tile.openstreetmap.org` yourself.
 5. Look at the pages you touched at **375 px and 1440 px, light and dark** (`node scripts/serve.mjs <port>`):
    no sideways scroll, nothing under the tab bar (phones) or the sticky search bar (computers), banner not over
    the search.
-6. **Page weight**, first visit, gzip -9 of the HTML plus every script and stylesheet it loads (2026-12-22, GA4
-   on): home 42.0 KB, Fulton County 38.7 KB, Atlanta 42.3 KB, 404 47.1 KB (HTML 5.4 + its own JS 9.5). Of that,
-   site.css 10.3, site.js 14.2, ga.js 7.0. A change that adds more than 1 KB gz to every page says so and why.
+6. **Page weight**, first visit, gzip -9 of the HTML plus every script and stylesheet it loads (2026-12-22 after
+   the state tile map, GA4 on): home 49.9 KB (plus statemap.js 3.0, imported after load), Fulton County 44.8 KB,
+   Atlanta 48.5 KB, 404 53.4 KB (with notfound.js, notfound-guess.js, notfound.css). Of that, site.css 13.3,
+   site.js 16.4, ga.js 7.1. The state map added 0.9 KB to every page (texture and wave CSS, the import hook) and
+   1.8 KB to the home HTML. A change that adds more than 1 KB gz to every page says so and why.
    Maps (Leaflet, map.js and map.css, about 52 KB gz) and the tiles never count: they load only on tap.
 7. No dashes: `grep -rlE '—|–|&mdash;|&ndash;' dist --include=*.html` prints nothing.
 8. Update this file and TODO.md in the same commit.
@@ -140,9 +144,10 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>` |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
-| `scripts/tests/map.browser.mjs`, `site.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
+| `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `statemap.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
 | `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; second to last block: the sticky search bar; last block: the sister-site side tab) |
 | `assets/js/ga.js` | GA4 sender, cookie banner, site-wide events (only when `GA4_ID` is set) |
+| `assets/js/statemap.js` | Home only: the state tile map tips (imported by site.js when `.tilemap` is on the page; its own CSS) |
 | `assets/js/map.js`, `assets/css/map.css`, `assets/vendor/leaflet/` | Maps, imported by site.js only on tap; self-hosted Leaflet 1.9.4 (BSD-2, `LICENSE` beside it) |
 | `assets/js/notfound.js`, `notfound-guess.js`, `assets/css/notfound.css` | 404 only: reads the missing address, "Did you mean" links (guess logic is pure, tested in Node) |
 | `.github/workflows/update.yml`, `tests.yml` | Update when USDA data changes (check every 6 h, build, deploy, save state); tests on every push |
@@ -417,6 +422,34 @@ Print: plain list, data date at the bottom. No emojis in visible text.
 8 kind buttons switch a state **tile map** (`TILE_MAP` in pages.mjs; links go to the state type page when there is
 one) using inline JSON `#kind-data`; without JS the map links to state pages. Puerto Rico is left off (not in the
 data). Then top 20 chains, a flat FAQ "Good to know" and the "Take it with you" app card.
+**State tile map extras** (owner 2026-12-22, "the then tap a state section background should get a texture and we
+should get a tool tip ... also make the state wave from left to right smooth and slowly"):
+- *Texture:* `.mapbox` layers `--map-lines` (a stretched SVG of faint contour lines), `--grain-strong` and
+  `--map-dots` (18 px dot grid); the dark scheme gets fainter lines and dots. Measured worst case (all three at their
+  peak under the text): white 7.6 (dark 8.2), gold 4.7 (5.0), the 80% note 5.6 (5.9); keep the opacities at or
+  below .055 lines / .045 dots or the small gold numbers drop under 4.5.
+- *Tooltip numbers* are built in `stateTips()` (pages.mjs) and written into the page: each tile has `data-n` (stores),
+  `data-r` (national rank, competition ranking: ties share a rank, zero is never ranked), `--c` (its column) and
+  `aria-describedby="tip-XX"`, pointing at a hidden `<div class="tl-tips" hidden>` span: "Texas: 19,925 stores. #2
+  in the US for stores." The rank line only for the top 5 (`TIP_TOP`); plus at most one standout, the best top 5
+  rank among stores per person (2020 Census population from the food access file's `states[].sramPop`; 50 states
+  and DC), farmers markets and farms, stores with a nutrition incentive, Restaurant Meals Program restaurants. A #1
+  gets the gold `.one` pill. About 7 KB raw, 1.8 KB gz on home only. The `title` stays for no-JS visitors.
+- *Tip* (`assets/js/statemap.js`, imported by site.js only when the page has the tile map; its CSS is injected from
+  it, theme variables only): mouse hover or keyboard focus shows the tip; Escape, leaving the map or a tap outside
+  hides it. **Touch:** the first tap shows the tip with a 44 px "Open Texas" link and does not navigate; a second
+  tap on the same tile (or the link) opens the state. Chosen over showing the number inline because the 12-column
+  tiles are about 25 px wide at 375 px. Keyboard Enter always opens at once. Picking a kind rewrites the count and
+  rank line ("2,530 supermarkets. #1 in the US for supermarkets.") in the hidden span too, so screen readers hear
+  the same, and hides the standout when it is that kind. It removes the native `title` so there is never a double tip.
+- *Wave* (CSS only, end of site.css): each tile lifts 3.5 px and glows faintly gold (`::after`, opacity .15, behind
+  the label) in turn by column (`animation-delay: var(--c) * .14s`), one sweep every 9 s. Transform and opacity
+  only. Paused while the pointer is over the map, a tile has focus, a tip is open (`.tip-on`) or the map is off
+  screen (`.off`, IntersectionObserver); none with reduced motion or in print.
+- *Checks:* `site.test.mjs` (every tile has its numbers, tooltip target and column; ranks agree with the counts,
+  one #1, rank lines only in the top 5), `context.test.mjs` (`rankBy`, `stateTips`), and
+  `scripts/tests/statemap.browser.mjs` (hover, focus, touch, event once per state, wave running and paused, reduced
+  motion and print, no sideways scroll, contrast; optional screenshot dir).
 Header strip: "Not affiliated with USDA or any state agency. Independent guide · we never ask for your card
 number or PIN." (the disclaimer sentence must stay exact: safety.mjs and the tests match it).
 
@@ -543,6 +576,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `store_save`, `store_unsave` | `site.js`, bookmark on a card or Save in the pop-up | `via` (`card`, `popup`), `store_type`, `record_id`, `state` (or `near_me`), `saved_count` |
 | `directions_click` | `site.js`, Directions on a card or Get directions in the pop-up | `via`, `click_area`, `store_type`, `record_id`, `state` (or `near_me`) |
 | `report_open`, `report_store` | `site.js`, Report a problem in the pop-up | `record_id`, `state`; report: `reason` (`closed`, `no_ebt`, `wrong_address`, `wrong_type`) |
+| `state_tile_hover` | `statemap.js`, home tile map: the tip shown for 400 ms (hover or keyboard focus) or a first tap; once per state per page view | `state` (code) |
 | `filter_select`, `kind_pick` | `site.js`, type chips on lists; the home kind buttons | `store_type` (code or `all`), `shown` (cards left); `kind` |
 | `search`, `search_select`, `search_abandon` | `site.js`, the search card and sheet | search (submit, ZIP row): `search_term` (masked), `query_kind` (`zip`, `number`, `place`, `place_number`), `query_length`, `results`, `counties` (ZIP), `outcome` (`zip`, `place`, `no_results`), `via` (`submit`, `row`); select: `search_term`, `position`, `place_type` (`City`, `County`, `State`), `link_path`, `via` (`tap`, `keyboard`); abandon (sheet closed with text and no search): `search_term`, `suggestions` |
 | `near_me_click`, `near_me_result`, `near_me_forget` | `site.js`, Use my location / Near me | click: `via` (`button`, `sheet_row`), `cached`; result: `outcome` (`found`, `none`, `denied`, `unavailable`, `timeout`, `error`, `load_failed`), `results` (max 20), `banner_types`, `nearest_state`, `nearest_county` (slug), `cached`. Never a position or a distance |

@@ -7,6 +7,7 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   merged and wired together, visitor wording "updated when USDA updates its list", banner on every first visit.
   Waiting for the owner's review and go before it is pushed to `main`. The feature branches are superseded by it.
 - `priceprint-tab` (2026-12-22): the PricePrint side tab, built on top of `integrate`. Waiting for review.
+- `state-map` (2026-12-22): home state tile map texture, tooltips and wave, on top of `integrate`. Waiting for review.
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
@@ -51,6 +52,11 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [x] **PricePrint side tab** (owner 2026-12-22, "we need a pull to add priceprint for people to use"), done
       2026-12-22 on branch `priceprint-tab` (on top of `integrate`): "Grocery prices" tab on the right edge of every page
       but `/embed/`, drawer with the UTM link. See CLAUDE.md "Sister-site side tab".
+- [x] **State tile map: texture, tooltips, wave** (owner 2026-12-22), done 2026-12-22 on branch `state-map`: textured
+      panel (contour lines, dot grid, grain; AA contrast measured), a tip per state with its store count, its rank
+      when top 5 and one top 5 standout (stores per person, farmers markets, incentive stores or RMP), first tap
+      shows it on phones, `state_tile_hover` once per state; a slow left-to-right wave that pauses on hover, focus
+      and off screen, none with reduced motion or in print. See CLAUDE.md "State tile map extras".
 - [x] **Food access line** per county (feature PDF 5.2), done 2026-12-22: repo `ebtnearby/ebtnearby-data`
       publishes `food-access.json` (ERS Food Access Research Atlas, LRAM 2019 + SRAM 2025, rolled up to counties);
       county pages show the 2019 supermarket figure. See CLAUDE.md "Context data repository".
