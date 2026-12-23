@@ -579,7 +579,15 @@ Print: plain list, data date at the bottom. No emojis in visible text.
 **Home** (owner mockup "v2 Home", 2026-12-22): the search sits inside the hero (`hero.home`: pill field + gold
 "Near me"), stat cards (most common type, biggest chain, most stores), "Browse by kind of store, then by state":
 8 kind buttons switch a state **tile map** (`TILE_MAP` in pages.mjs; links go to the state type page when there is
-one) using inline JSON `#kind-data`; without JS the map links to state pages. Puerto Rico is left off (not in the
+one) using inline JSON `#kind-data`; without JS the map links to state pages. The buttons are **kind cards** (owner
+mockups "Kind of store cards", desktop + phone, 2026-12-23): 4 across (2 across under 641px), cream `#faf6ec` with a
+thin `#1d2a24` outline, a green line icon (`KIND_ICON`, our own drawings), the national count big and bold, then
+the label (phone heading "Pick a kind of store" and short labels via `.lg`/`.sm`). The selected card
+(`aria-pressed="true"`, Everything by default) is filled `#1d2a24` with a gold icon and cream text; dark mode uses
+`--card` and a `--g-600` fill. DOM order is label then count (accessible name "Supermarkets 19,673 nationwide",
+"nationwide" in `.vh`), CSS `order` shows the count first. Fixed sizes (146px, 140px on phones), so picking moves
+nothing. Contrast measured 2026-12-23: text 13.8 (plain and selected, light), 14.7 plain / 7.3 selected (dark);
+icons 6.8 / 9.1 light, 7.8 / 4.5 dark. Puerto Rico is left off (not in the
 data). Then top 20 chains, a flat FAQ "Good to know" and the "Take it with you" app card.
 **State tile map extras** (owner 2026-12-22, "the then tap a state section background should get a texture and we
 should get a tool tip ... also make the state wave from left to right smooth and slowly"):

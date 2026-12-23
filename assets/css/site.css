@@ -407,16 +407,22 @@ dialog form { padding: 4px 16px 16px; }
 .sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 .sec-head h2, .chains-intro h2, .know .faq h2 { font-size: clamp(1.6rem, 3.4vw, 2.3rem); letter-spacing: -.035em; font-weight: 800; margin: 0 0 18px; }
 .steps-note { color: var(--ink-2); font-size: .9rem; margin: 0; }
-.kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.kind { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 16px; min-height: 96px; border-radius: 14px; border: 1.5px solid #1d2a24; background: transparent; color: var(--ink); cursor: pointer; }
-.kind svg { color: var(--g-600); margin-bottom: 8px; }
-.kind b { font-size: 1.02rem; line-height: 1.2; }
-.kind small { color: var(--ink-2); font-size: .82rem; }
-.kind:hover { background: var(--card); }
-.kind[aria-pressed="true"] { background: #1d2a24; color: #fff; }
+/* Kind cards (owner mockups "Kind of store cards", desktop + phone, 2026-12-23): icon, big count, label. */
+.kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.kind { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 20px 18px 18px; min-height: 146px; border-radius: 18px; border: 1.5px solid #1d2a24; background: #faf6ec; color: #1d2a24; cursor: pointer; }
+.kind svg { color: var(--g-600); order: 0; margin-bottom: auto; }
+.kind small { order: 1; margin-top: 14px; font-size: clamp(1.6rem, 2.6vw, 2.15rem); font-weight: 800; line-height: 1; letter-spacing: -.035em; }
+.kind b { order: 2; margin-top: 5px; font-size: 1.02rem; line-height: 1.2; letter-spacing: -.01em; }
+.kind:hover { background: #fff; }
+.kind:focus-visible { outline-color: var(--tint); outline-offset: 3px; }
+.kind[aria-pressed="true"] { background: #1d2a24; color: #faf6ec; }
 .kind[aria-pressed="true"] svg { color: var(--gold); }
-.kind[aria-pressed="true"] small { color: rgba(255, 255, 255, .7); }
-@media (prefers-color-scheme: dark) { .kind { border-color: var(--sep); } .kind[aria-pressed="true"] { background: var(--g-600); } }
+@media (prefers-color-scheme: dark) {
+  .kind { border-color: rgba(255, 255, 255, .3); background: var(--card); color: var(--ink); }
+  .kind svg { color: var(--tint); }
+  .kind:hover { background: #1d2b26; }
+  .kind[aria-pressed="true"] { background: var(--g-600); border-color: var(--g-600); color: #fff; }
+}
 
 .mapbox { margin-top: 20px; background: #173a2c var(--grain-strong); background-size: 160px 160px; color: #fff; border-radius: 24px; padding: 24px; display: grid; grid-template-columns: 260px 1fr; gap: 28px; }
 .kicker { font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin: 0 0 6px; }
@@ -473,10 +479,10 @@ dialog form { padding: 4px 16px 16px; }
   .stats { display: none; }
   .page:has(.kinds-sec) { padding-top: 22px; }
   .steps-note { display: none; }
-  .kinds { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .kind { min-height: 0; padding: 12px; }
-  .kind svg { margin-bottom: 4px; }
-  .kind b { font-size: .95rem; }
+  .kinds { grid-template-columns: 1fr 1fr; gap: 9px; }
+  .kind { min-height: 140px; padding: 16px 16px 15px; border-radius: 16px; }
+  .kind small { font-size: 1.7rem; margin-top: 12px; }
+  .kind b { font-size: .98rem; }
   .mapbox { padding: 16px; gap: 12px; border-radius: 20px; }
   .map-h { font-size: 1.25rem; margin: 0; }
   .tilemap { gap: 3px; }

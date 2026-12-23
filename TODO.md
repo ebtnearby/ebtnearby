@@ -186,6 +186,8 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - Redesign from the owner mockups (County page desktop + phone): green hero with gold count, search card, store
   cards with avatar + bookmark, sidebar, FAQ accordion, dark footer, iOS tab bar on phones, menu sheet with Get app.
 - Home page from the owner mockup "v2 Home": hero search, stat cards, kind picker + state tile map, chains, FAQ.
+- Kind cards (2026-12-23, branch `kind-cards`, owner mockups "Kind of store cards"): the home kind picker as 8
+  cards with icon, big count and label; phone heading "Pick a kind of store". Waiting for review.
 - Node pipeline: pull (1 s pause, backoff), skip when the feed is unchanged, 5% guard, diff, honest
   lastmod, IndexNow, state as a GitHub Release.
 - Change-driven updates (2026-12-22, owner: "update only data that had changed"): `update.yml` (was
