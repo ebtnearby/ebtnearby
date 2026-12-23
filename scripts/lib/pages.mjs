@@ -674,7 +674,7 @@ export function homePage(states, ctx) {
 <div class="kinds" role="group" aria-label="Kind of store">${KINDS.map(([k, label, short]) => `<button type="button" class="kind" data-kind="${k}" aria-pressed="${k === ''}">${kindIcon(k)}<b><span class="lg">${esc(label)}</span><span class="sm">${esc(short)}</span></b><small>${num(k ? counts.get(k) || 0 : total)}<span class="vh"> nationwide</span></small></button>`).join('')}</div>
 <div class="mapbox" id="states">
   <div class="map-side">
-    <p class="kicker"><span class="lg">Now showing</span><span class="sm">Then tap a state</span></p>
+    <p class="kicker">2. Tap a state</p>
     <h2 class="map-h"><span class="kind-name">All stores that take EBT</span> <span class="hl">in every state</span></h2>
     <p class="lg map-note">Point at a state for its numbers and rank. Click it to open its list.</p>
     <ol class="toplist lg">${topList}</ol>
