@@ -13,6 +13,7 @@ import {
 } from './html.mjs';
 import { mapPanel } from './html.mjs';
 import { DATE_NOTE, changeOpts } from './recent.mjs';
+import { depositUrl, hasDeposit } from './deposit.mjs';
 
 /** Hero of a store-list page: "<gold>N stores</gold> take EBT in Place", the date line and type tiles. */
 function listHero(crumbs, n, place, counts, state) {
@@ -111,6 +112,7 @@ ${confirmNote}
   ${li(changesUrl('added', state, ch.added.length), `${num(ch.added.length)} new in the last ${RECENT_DAYS} days`)}
   ${li(changesUrl('removed', state, ch.removed.length), `${num(ch.removed.length)} stopped taking SNAP in the last ${RECENT_DAYS} days`)}
   ${li(`/${state.slug}/feed.xml`, 'RSS feed of new and closed stores')}
+  ${hasDeposit(state.code) ? li(depositUrl(state), `When does EBT reload in ${esc(state.name)}? Deposit dates`) : ''}
 </ul>
 ${placeLinks('Stores that take EBT by county', counties)}
 ${placeLinks(`Chains that take EBT in ${state.name}`, chainsIn(state, ctx))}

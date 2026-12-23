@@ -57,6 +57,10 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    playwright-core outside a project, point `PLAYWRIGHT` at its `index.mjs`. In any other browser check, route
    `google-analytics.com` and `tile.openstreetmap.org` yourself. Each check starts `serve.mjs`, which also serves
    `dist-files/` on 8766 with CORS, so the data really comes from another origin (as in production); keep 8766 free.
+   `PLAYWRIGHT=<path>/playwright-core node scripts/tests/map.browser.mjs`,
+   `node scripts/tests/site.browser.mjs` and `node scripts/tests/deposit.browser.mjs` (same variable; need the
+   GA4-on build; the deposit check also measures contrast on the real pixels). Both answer tiles and GA hits
+   locally. In any other browser check, route `google-analytics.com` and `tile.openstreetmap.org` yourself.
 5. Look at the pages you touched at **375 px and 1440 px, light and dark** (`node scripts/serve.mjs <port>`):
    no sideways scroll, nothing under the tab bar (phones) or the sticky search bar (computers), banner not over
    the search.
@@ -94,6 +98,9 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
   shows on every first visit everywhere, US included** (DOTDecoded's way); EEA/UK/CH send nothing before Accept,
   everyone else is counted unless they decline. **Searches keep going to GA4, masked** (digit runs other than a
   5-digit ZIP, emails, phones).
+- 2026-12-22 **EBT deposit dates pages** (owner design "Deposit dates · Nebraska"): `/<state>/deposit-dates/` and
+  the hub `/ebt-deposit-dates/`, facts only from each state agency's own page, rechecked every 6 months. This
+  replaces "EBT deposit schedules" in the earlier out-of-scope list. See "Deposit dates".
 - Still open: see TODO.md "Owner decisions".
 
 ## Rules that are never broken (owner spec, 2026-12-22)
@@ -125,6 +132,9 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 - **Out of scope:** "Can I buy ___ with EBT?" pages, a Spanish version, and anything whose details change often:
   EBT deposit schedules, online SNAP retailers, SUN Bucks / Summer EBT. Do not add them.
 - Never commit data or generated pages (`dist/`, `dist-files/`, `.cache/`). Never put a token in code; GitHub secrets only.
+  online SNAP retailers, SUN Bucks / Summer EBT. Do not add them. (Deposit schedules were on this list until the
+  owner's design of 2026-12-22; they are built under the strict rules of "Deposit dates".)
+- Never commit data or generated pages (`dist/`, `.cache/`). Never put a token in code; GitHub secrets only.
 
 ## Stack and why
 - **Node.js build, no Python** (owner: "no python pure static"; same as DOTDecoded). Node 22+, `.mjs`, built-in
@@ -163,6 +173,10 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `assets/js/embed.js` | Partner widget, written to `/embed.js`: inserts the embed box in an iframe sized to its content, plus "Powered by EBTNearby" (see "Partner widget") |
 | `scripts/lib/og.mjs`, `scripts/lib/png.mjs` | Share cards: one 1200x630 PNG per page under `/og/`, drawn in worker threads in plain Node (see "Share cards"); minimal PNG encoder/decoder |
 | `scripts/og-assets.mjs`, `scripts/og/` | Dev only (needs Playwright): renders the cards' bases and glyph atlas with Chrome into `scripts/og/` (committed, with Bricolage Grotesque and its OFL licence). The build only reads them |
+| `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` |
+| `scripts/lib/deposit-data.mjs` | EBT deposit schedules per state (official sources, `checked` dates) and `SKIPPED` (states with no page, and why) |
+| `scripts/lib/deposit.mjs` | The deposit dates pages: `depositModel` (expands and checks a state's table), `depositPage`, `depositIndex`, neighbors |
+| `assets/js/deposit.js` | Deposit pages only (module): the "Find my day" picker, the month calendar; its date math is exported and shared with the build and tests |
 | `scripts/lib/promo.mjs` | Sister-site side tab: `PROMO_SITES` (PricePrint today), `PROMO_UTM`, `promoTab()` (tab + drawer template) |
 | `scripts/lib/notfound.mjs` | The smart 404 page and its indexes (`/nf/`), made from the final page list |
 | `scripts/lib/analytics.mjs` | Build side of analytics: `withKinds` (page_type per page function), `pageContext`, `gaHead`, `cookieLink`, the embed's `embedSender` |
@@ -276,6 +290,7 @@ the next real change, since nothing is saved without a deploy); one state change
 | `/<state>/new-snap-retailers/`, `/<state>/stopped-accepting-snap/`, national | Last 30 days; a state page only with 5+ stores, smaller states are a section `#st-<state>` of the national page; the national page is noindex when empty |
 | `/<state>/feed.xml` | RSS: new and closed stores |
 | `/does-<chain>-take-ebt/`, `/chains/` | Chain pages (106 chains with 50+ locations) |
+| `/<state>/deposit-dates/`, `/ebt-deposit-dates/` | When EBT reloads: the state's official schedule, a "Find my day" picker, the month calendar (32 states, 2026-12-22); the hub lists every state with a page. See "Deposit dates" |
 | `/ebt-card-safety/`, `/partners/`, `/about/`, `/my-stores/` (noindex), `/404.html`, `/embed/` (noindex) | |
 | `https://data.ebtnearby.com/og/<page path>.png` (`og/home.png`, `og/georgia/fulton-county.png`) | Share card of each page, on the data site (not pages; not in the sitemap) |
 | `https://data.ebtnearby.com/<set>/data/...`, `/<set>/nf/...` | Store JSON and 404 indexes, on the data site; pages and JSON still name them `/data/...`, `/nf/...` |
@@ -290,6 +305,7 @@ the next real change, since nothing is saved without a deploy); one state change
   counts). 2026-12-22 (integrated build): 7,889 pages, 11,281 files, 552 MB; with `more-pages`: 8,718 pages, 12,111 files, 661 MB.
   Share cards (one per page, about 157 MB at 8,718 pages, about 18 KB each) live on the data site (`dist-files/og/`);
   with `DATA_BASE=/` they are in `dist/og/` and counted apart: they must never make the planner cut city pages.
+  counts). 2026-12-22 (integrated build): 7,889 pages, 11,281 files, 552 MB; with deposit dates 7,922 pages, 11,315 files.
 - Lists are ordered **real groceries first**: Supermarket, Grocery, Super store, Farmers market, Specialty,
   Restaurant Meals Program, Convenience, Other; then by name.
 - Nearby: counties near a county, towns near a county/city/ZIP, ZIP codes near a ZIP (centroids of stores).
@@ -340,6 +356,45 @@ the build prints what each cut (`cut:` line) and the pages by kind; report those
   (top 10) or states; city share of its county or how many counties it spans; farmers markets and incentive stores
   (linked). A missing figure drops its sentence; no invented facts. The build prints distinct paragraphs and
   shapes (2026-12-22: 7,766 paragraphs, 231 shapes).
+
+## Deposit dates (since 2026-12-22, owner design "Deposit dates · Nebraska")
+- **Pages:** `/<state>/deposit-dates/` (H1 "When does EBT reload in <State>?") for each state in `DEPOSIT`
+  (`scripts/lib/deposit-data.mjs`), and the hub `/ebt-deposit-dates/` (every state with a page, its window and
+  what decides the day; the others named with "check your notice"). Hero: breadcrumbs, H1, a lead with the window,
+  the time and the rule, a gold lock note, and the green "Find my day" card (`hero.tiles`). Main: "The full
+  schedule" table with the source line, "<Month YYYY> at a glance" calendar, "Good to know" (benefits did not
+  show up; weekends and holidays; where to spend it, with the state page and its store count; balance: no). Aside:
+  "Other states" (neighbors with a page, `NEAR` in deposit.mjs) and "All states" (the hub). Linked from each state
+  page's jump list and the footer ("EBT deposit dates"). Indexable, self canonical, in the sitemap; BreadcrumbList
+  + FAQPage schema. page_type `deposit_dates` and `deposit_index`.
+- **Facts (hard rule):** only from the state agency's own page (state DHHS/DSS/HHS site, its policy manual, rule
+  or an official PDF), fetched on the day in `checked`, named in `source` (and `also`). Never a blog, a benefits
+  app's site (Propel, Providers), a news site or memory. A state without such a page gets **no page**: it stays in
+  `SKIPPED` with the reason (21 on 2026-12-22: tables only on county pages in CA, CO, NJ, OH; 403, no answer or a bot check in AZ, MA,
+  MN, NH, NY, DE; the rule but no full table in FL, ID, NV, ME, LA; MD sources disagree; PA depends on county and a
+  business-day calendar; WA prints the date on each notice; WV only a 2002 sheet; GU and VI no official schedule). Phone numbers and site
+  names only when printed on an official page (the design's Nebraska SNAP line and ACCESSNebraska were not, so
+  they are not shown). Weekend and holiday wording only when the official page says it (`weekend`); otherwise the
+  page says the source does not say and to check with the number on the back of the card. Notes that change
+  someone's date (IL and TX older cases, SC cases before 2012, HI direct deposit, NC no SSN) are shown under the
+  table, and IL/TX add "If your case is older, your date may differ" to the picker's answer.
+- **Recheck every 6 months (next by 2027-06-22)**, and when a state announces a change (CT changed on
+  2026-03-01): fetch each `source` again, update the table and `checked`. A state whose page disappears or stops
+  stating the schedule moves to `SKIPPED`. Weaker sources to recheck first: OK (2011 news release, confirmed by a
+  2023 one), VT (2023 news item), VA (VDSS schedule hosted on ConnectEBT), MT (undated card mailer).
+- **Picker and privacy:** buttons only (digits, two rows of digits, letters, months then A to K / L to Z; one
+  day states show the answer with no buttons), `aria-pressed`, the answer in an `aria-live` region, hidden until
+  `deposit.js` runs (without JS the card points to the table; table and calendar are static HTML). Nothing is
+  stored, nothing goes in the address, no input field (safety.mjs's one-input rule holds). The card has
+  `data-private`: ga.js sends no `ui_click` for anything inside it, and `deposit_pick` carries only `key_kind`
+  (never the digit, the day or how far away it is, which with the date would give the digit away).
+- **Calendar:** drawn at build time for the build month (`calendarHtml`, shared with the browser); deposit.js
+  redraws it for the visitor's current month and marks "Your day" after a pick. Dates are calendar days; next
+  deposit math (`nextDeposit`) skips a month too short for the day (no state uses a day past the 28th).
+- **Add or change a state:** fetch its official page, add the entry (schema at the top of deposit-data.mjs;
+  `depositModel` throws on a missing or doubled key), remove it from `SKIPPED`, build, run
+  `scripts/tests/deposit.test.mjs` and `deposit.browser.mjs`.
+- **Weight:** deposit.js 2.9 KB gz, loaded only on these pages; site.css grew 1.3 KB gz (13.0 to 14.4 KB) for every page.
 
 ## Chain pages (`chains.mjs`)
 Alias table of regexes on the lower-cased name, first match wins (put specific before general, e.g. Giant Eagle
@@ -791,6 +846,9 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chain_state`, `rmp` (national RMP page), `chains`, `my_stores`, `card_safety`, `partners`, `about`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain and chain-in-state pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
 | `scroll`, `user_engagement` | `ga.js` | `percent_scrolled` 25, 50, 75, 90 (pages at least 1.25 screens tall); engaged time in `_et` when the page is hidden |
 | `ui_click` | `ga.js`, every link, button, summary and option | `click_kind` (`link`, `button`, `summary`), `click_area` (`map_app` for the map app chooser, `loc_chip` for the saved location chip, `header`, `hero`, `search`, `sticky_search`, `breadcrumbs`, `filters`, `map`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `side_tab`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area; a control's `data-ga-text` first, so the location chip sends "Location chip", never its place), `click_id`, `position` (place in its list, or tab number) |
+| `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chains`, `my_stores`, `card_safety`, `partners`, `about`, `deposit_dates`, `deposit_index`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
+| `scroll`, `user_engagement` | `ga.js` | `percent_scrolled` 25, 50, 75, 90 (pages at least 1.25 screens tall); engaged time in `_et` when the page is hidden |
+| `ui_click` | `ga.js`, every link, button, summary and option (not inside `[data-private]`: the deposit-day picker) | `click_kind` (`link`, `button`, `summary`), `click_area` (`header`, `hero`, `search`, `sticky_search`, `breadcrumbs`, `filters`, `map`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `side_tab`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area), `click_id`, `position` (place in its list, or tab number) |
 | `faq_open`, `section_open` | `ga.js`, a `<details>` opened | `question`, `position`; other sections: `section`, `click_area` |
 | `print`, `theme_change`, `js_error`, `confirm_note_view`, `offline_view` | `ga.js` | print: `list_count`; theme: `theme`; error: `error_message`, `error_source` (file:line; also promise rejections; at most 5 a page); confirm note: the "Call the store to confirm" box came on screen (once a page); offline: `pages` opened with no signal since the last hit (sent once back online) |
 | `consent_choice` | `ga.js`, after Accept (a Decline is never sent) | `choice` (`granted`), `via` (`banner`, `settings`) |
@@ -942,6 +1000,8 @@ of 34 MB). The per-state `feed.xml` files (one each, small) stay with the pages.
   `data.ebtnearby.com/d*` (sets never change once published) with Edge TTL 1 month and Browser TTL 1 day is safe;
   leave `/og/` (the `?v=` changes) and `/release.txt` (the workflow polls it, with a `?t=` buster) at the default.
   `_headers` is ignored by GitHub Pages on both sites.
+| `deposit_pick` | `deposit.js`, a pick in "Find my day" on `/<state>/deposit-dates/` that gives a day | `key_kind` (`digit`, `digits2`, `letter`, `month-half`). Never the digit, letter, month, the day or the days until it |
+| `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `results` (-1 when the list failed), `zip_given`, `parent_host`; click: `link` (`see_all`, `logo`), `parent_host` |
 
 ## Context data repository (owner 2026-12-22): `ebtnearby/ebtnearby-data`
 Slow-changing context data is pulled and rolled up to counties in the public repo **ebtnearby/ebtnearby-data**

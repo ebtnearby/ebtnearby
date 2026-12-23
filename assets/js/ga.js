@@ -183,7 +183,7 @@
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest && e.target.closest('a, button, summary, [role="option"]');
-    if (!el || el.closest('#consent')) return;
+    if (!el || el.closest('#consent, [data-private]')) return; // [data-private]: the deposit-day picker, whose buttons are a digit or letter of an SSN or case number
     const area = areaOf(el), near = nearArea(el);
     const p = { click_kind: el.tagName === 'A' ? 'link' : el.tagName.toLowerCase(), click_area: area, click_id: el.id || undefined };
     if (area === 'sheet') p.sheet = sheetName();

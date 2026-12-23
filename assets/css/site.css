@@ -892,3 +892,81 @@ html[data-text] .stores li { overflow-wrap: anywhere; }
 .fmx b, .fmd strong { font-weight: 700; color: var(--ink); }
 .fmd { font-size: .84rem; color: var(--ink-2); }
 p.fmd { margin: 10px 0; }
+
+/* EBT deposit dates (/<state>/deposit-dates/, owner design "Deposit dates · Nebraska", 2026-12-22): a gold lock
+   note under the lead, the "Find my day" card in the hero (buttons appear only with JS, deposit.js), the schedule
+   table and the month calendar side by side, then "Good to know". Theme tokens; the card keeps its own dark green
+   in both themes (white text 12:1, gold pressed buttons with --gold-ink). */
+/* Small grey text: --ink-2 is 4.3:1 on the dotted page in light mode, so these pages darken it (5.6:1 or better). */
+:root { --dep-mid: #47534e; }
+@media (prefers-color-scheme: dark) { :root { --dep-mid: var(--ink-2); } }
+.dtab th, .dep-sched .source, .dc-legend, .dep-faq.flat details p, .dep-others .note, .dcal th, .dp-note, .dep-hub small, .dep-mid { color: var(--dep-mid); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dp-lock { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 0; background: var(--gold); color: var(--gold-ink); border-radius: 12px; padding: 12px 14px; font-size: .95rem; max-width: 36em; }
+.dp-lock svg { margin-top: 2px; }
+.dp-card { flex: none; width: 390px; background: var(--g-900) var(--grain-strong); background-size: 160px 160px; color: #fff; border-radius: 22px; padding: 20px; border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 10px 30px rgba(0, 0, 0, .22); align-self: center; }
+.dp-kick { font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 6px; color: var(--gold); }
+.dp-ask { margin: 0 0 10px; font-size: .95rem; color: rgba(255, 255, 255, .9); }
+.dp-row + .dp-row { margin-top: 12px; }
+.dp-btns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.dp-letters .dp-btns { grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.dp-months .dp-btns { grid-template-columns: repeat(4, 1fr); }
+.dp-halves .dp-btns { grid-template-columns: 1fr 1fr; }
+.dp-btns button { min-height: 46px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .75); background: transparent; color: #fff; font-weight: 800; font-size: 1.05rem; cursor: pointer; padding: 0 4px; }
+.dp-letters .dp-btns button { min-height: 44px; font-size: .98rem; }
+.dp-btns button:hover { background: rgba(255, 255, 255, .12); }
+.dp-btns button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.dp-out { margin-top: 14px; background: rgba(0, 0, 0, .28); border-radius: 14px; padding: 14px 16px; font-size: .95rem; }
+.dp-out p { margin: 0; }
+.dp-out p + p { margin-top: 6px; }
+.dp-out b { color: var(--gold); }
+.dp-check { color: rgba(255, 255, 255, .85); font-size: .88rem; }
+.dep-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 32px; align-items: start; }
+.dep-grid h2, .dep-faq h2 { font-size: clamp(1.4rem, 3vw, 1.75rem); letter-spacing: -.03em; margin: 0 0 14px; }
+.dtab { width: 100%; border-collapse: collapse; border-top: 1.5px solid var(--ink); }
+.dtab th { text-align: left; font-size: .8rem; font-weight: 700; padding: 10px 0; border-bottom: 1px solid var(--sep); }
+.dtab th:last-child, .dtab td:last-child { text-align: right; }
+.dtab td { padding: 12px 0; border-bottom: 1px solid var(--sep); }
+.dtab td:last-child { font-weight: 800; font-size: 1.25rem; white-space: nowrap; padding-left: 12px; }
+.dp-note { font-size: .92rem; margin: 12px 0 0; }
+.dep-sched .source { margin-top: 16px; }
+.dcal-box { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px; box-shadow: var(--shadow); }
+.dcal { width: 100%; border-collapse: separate; border-spacing: 5px; table-layout: fixed; }
+.dcal th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; padding: 2px 0 4px; }
+.dcal abbr { text-decoration: none; }
+.dcal td { vertical-align: top; height: 58px; border-radius: 8px; background: var(--fill); padding: 5px 6px; font-size: .85rem; }
+.dcal td.dc-x { background: none; }
+.dc-d { display: block; font-weight: 700; }
+.dc-l { display: block; font-size: .68rem; line-height: 1.15; margin-top: 6px; overflow-wrap: anywhere; }
+.dcal td.dc-dep { background: var(--gold); color: var(--gold-ink); }
+.dcal td.dc-mine { background: var(--g-600); color: #fff; box-shadow: inset 0 0 0 2px var(--gold); }
+.dc-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: .88rem; margin: 12px 0 0; }
+.dc-k { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
+.dc-k-dep { background: var(--gold); }
+.dc-k-mine { background: var(--g-600); margin-left: 10px; }
+.dep-faq { margin-top: 40px; }
+.dep-faq .acc details p a { font-weight: 600; }
+.dep-others .prows { grid-template-columns: 1fr; }
+.dep-others .note { margin: -4px 0 12px; }
+.dep-others .pill-dark { margin-top: 6px; min-height: 44px; line-height: 24px; }
+.dep-hub { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.dep-hub li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; box-shadow: var(--shadow); }
+.dep-hub a { display: flex; justify-content: space-between; gap: 8px; color: var(--ink); font-weight: 700; min-height: 26px; }
+.dep-hub a b { color: var(--tint); white-space: nowrap; }
+.dep-hub small { display: block; font-size: .84rem; margin-top: 2px; }
+@media (prefers-color-scheme: dark) {
+  .dtab { border-top-color: var(--ink-2); }
+  .dcal td.dc-mine { background: var(--tint); color: var(--tint-ink); }
+  .dc-k-mine { background: var(--tint); }
+  .dep-others .pill-dark { background: var(--g-600); }
+}
+@media (max-width: 960px) { .dp-card { width: 100%; max-width: 520px; align-self: stretch; } }
+@media (max-width: 760px) { .dep-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .dp-lock { font-size: .9rem; }
+  .dp-card { padding: 16px; border-radius: 18px; }
+  .dcal { border-spacing: 3px; }
+  .dcal td { height: 46px; padding: 4px; font-size: .8rem; }
+  .dc-l { display: none; }
+}
+@media print { .dp-card, .dp-lock, .dep-others { display: none !important; } }

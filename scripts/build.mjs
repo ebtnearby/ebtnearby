@@ -26,6 +26,7 @@ import { PULLED, layout } from './lib/html.mjs';
 import { buildState } from './lib/model.mjs';
 import * as PAGES from './lib/pages.mjs';
 import { withKinds } from './lib/analytics.mjs';
+import * as DEPOSIT_PAGES from './lib/deposit.mjs';
 import { checkPage } from './lib/safety.mjs';
 import { CHAIN_MIN, chainOf } from './lib/chains.mjs';
 import { cityKey } from './lib/model.mjs';
@@ -50,6 +51,7 @@ const opt = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i
 const flag = (n) => argv.includes(`--${n}`);
 const log = (...a) => console.log(...a);
 const P = withKinds(PAGES); // each page carries its page_type for analytics
+const D = withKinds(DEPOSIT_PAGES); // deposit dates pages (page_type deposit_dates, deposit_index)
 
 const want = (opt('states') || process.env.EBT_STATES || 'GA').toUpperCase();
 const CODES = want === 'ALL' ? STATES.map((s) => s.code) : want.split(',').map((s) => s.trim()).filter(Boolean);
@@ -144,7 +146,7 @@ pruneChanges(STATE_DIR, TODAY);
 const recent = recentChanges(STATE_DIR, TODAY);
 
 // ------------------------------------------------------------------ 4. model + file budget
-const staticFiles = 24 + 131; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
+const staticFiles = 24 + 131 + 2; // + the deposit hub page and assets/js/deposit.js; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
 // Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page, and a chain-in-state page per state where it
 // clears the bar (quality.mjs pickChainStates).
 function findChains(states, cut) {
@@ -172,7 +174,7 @@ function plan(cityMin) {
   // Per state: state page, type pages, incentive page, new + stopped pages (at most), feed, county JSON + pages,
   // city pages, ZIP pages.
   const files = staticFiles + 6 + zips.size + chainStates + states.reduce((n, s) =>
-    n + 1 + s.typePages.size + (s.incPage ? 1 : 0) + 2 + 1 + s.counties.length + s.counties.filter((c) => c.hasPage).length
+    n + 1 + (D.hasDeposit(s.code) ? 1 : 0) + s.typePages.size + (s.incPage ? 1 : 0) + 2 + 1 + s.counties.length + s.counties.filter((c) => c.hasPage).length
     + s.cities.filter((c) => c.hasPage).length + s.cities.reduce((k, c) => k + c.zips.length, 0), 0);
   return { states, files, chains, chainCut };
 }
@@ -213,10 +215,14 @@ const pages = [];
 pages.push(P.homePage(states, ctx), P.aboutPage(), P.incentivesNational(states, ctx), P.rmpNational(states, ctx));
 pages.push(P.changesNational('added', states, ctx), P.changesNational('removed', states, ctx));
 pages.push(P.chainsIndex(chains), P.myStoresPage(), P.cardSafetyPage(), P.partnersPage());
+// EBT deposit dates (lib/deposit.mjs, data from official state pages only): a hub and one page per state with data.
+const depositStates = new Set(states.filter((s) => D.hasDeposit(s.code)).map((s) => s.code));
+pages.push(D.depositIndex(states));
 for (const c of chains) pages.push(P.chainPage(c, ctx));
 for (const st of states) {
   const sctx = { ...ctx, firstPull: noHistory.has(st.code) };
   pages.push(P.statePage(st, sctx));
+  if (depositStates.has(st.code)) pages.push(D.depositPage(st, depositStates, TODAY));
   for (const c of st.counties) if (c.hasPage) pages.push(P.countyPage(c, st, sctx));
   for (const c of st.cities) if (c.hasPage) pages.push(P.cityPage(c, st, sctx));
   for (const c of st.cities) for (const z of c.zips) pages.push(P.zipPage(z, c, st));
@@ -252,7 +258,7 @@ const writeData = SPLIT ? writeIn(SET_NEW) : write;
 const writeAny = (rel, body) => (onDataSite(rel) ? writeData : write)(rel, body);
 
 // Assets, with a version stamp for cache busting.
-const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/js/ga.js', 'assets/favicon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
+const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/js/ga.js', 'assets/js/deposit.js', 'assets/favicon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
 // Maps: loaded only when a visitor opens a map (site.js imports map.js, which loads Leaflet). Tile settings from config.
 // Chain-in-state pages only: the "Near you right now" panel (pages.mjs chainStatePage stamps __ASSETV__).
 assetFiles.push('assets/js/chainnear.js');
