@@ -144,7 +144,7 @@ pruneChanges(STATE_DIR, TODAY);
 const recent = recentChanges(STATE_DIR, TODAY);
 
 // ------------------------------------------------------------------ 4. model + file budget
-const staticFiles = 24 + 131; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
+const staticFiles = 24 + 131 + 1; // + /food-deserts/; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
 // Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page, and a chain-in-state page per state where it
 // clears the bar (quality.mjs pickChainStates).
 function findChains(states, cut) {
@@ -213,6 +213,8 @@ const pages = [];
 pages.push(P.homePage(states, ctx), P.aboutPage(), P.incentivesNational(states, ctx), P.rmpNational(states, ctx));
 pages.push(P.changesNational('added', states, ctx), P.changesNational('removed', states, ctx));
 pages.push(P.chainsIndex(chains), P.myStoresPage(), P.cardSafetyPage(), P.partnersPage());
+const foodDeserts = P.foodDesertsPage(states, ctx); // null without the food access file
+if (foodDeserts) pages.push(foodDeserts);
 for (const c of chains) pages.push(P.chainPage(c, ctx));
 for (const st of states) {
   const sctx = { ...ctx, firstPull: noHistory.has(st.code) };

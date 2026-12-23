@@ -892,3 +892,22 @@ html[data-text] .stores li { overflow-wrap: anywhere; }
 .fmx b, .fmd strong { font-weight: 700; color: var(--ink); }
 .fmd { font-size: .84rem; color: var(--ink-2); }
 p.fmd { margin: 10px 0; }
+
+/* ---------------------------------------------------------------- food access section and /food-deserts/ table */
+.access { margin: 24px 0; }
+.access .plain li { margin: .6em 0; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 12px 0; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); }
+table.data { border-collapse: collapse; width: 100%; font-size: .92rem; }
+table.data caption { text-align: left; padding: 10px 12px 4px; color: var(--ink-2); font-size: .88rem; }
+table.data th, table.data td { padding: 8px 12px; text-align: left; border-top: 1px solid var(--sep); vertical-align: top; }
+table.data thead th { font-size: .85rem; color: var(--ink-2); font-weight: 600; border-top: 0; }
+table.data td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 599px) {
+  /* Phones: one card per state, each figure under its own label (no sideways scroll). */
+  table.data thead { display: none; }
+  table.data tr { display: block; padding: 6px 0; border-top: 1px solid var(--sep); }
+  table.data th, table.data td { display: flex; justify-content: space-between; gap: 12px; border-top: 0; padding: 3px 12px; white-space: normal; }
+  table.data td::before { content: attr(data-label); color: var(--ink-2); font-size: .85rem; }
+  table.data td > * , table.data td { text-align: right; }
+  table.data td::before { text-align: left; flex: 1; }
+}

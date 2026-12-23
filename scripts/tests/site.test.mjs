@@ -236,3 +236,20 @@ test('data site: pages read their own data set, nothing of it left in dist/', { 
   }
   assert.ok(read(path.join(DIST, 'embed/index.html')).includes("dataset.files"), 'embed box reads data-files');
 });
+
+test('food access: county and state sections name their source, link the explainer; /food-deserts/ lists the states', { skip: !has && 'no dist/' }, () => {
+  const sections = html.map((f) => [f, read(f).match(/<section class="access" id="food-access">([\s\S]*?)<\/section>/)]).filter(([, m]) => m);
+  const desert = path.join(DIST, 'food-deserts', 'index.html');
+  if (!sections.length) return assert.equal(fs.existsSync(desert), false, 'no explainer without the food access data');
+  for (const [f, m] of sections) {
+    const items = [...m[1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((x) => x[1]);
+    assert.ok(items.length, `${rel(f)}: empty food access section`);
+    for (const li of items) assert.match(li, /Source: USDA Food Access Research Atlas[^.]*, 20\d\d\.$/, `${rel(f)}: line without source and year`);
+    assert.ok(m[1].includes('href="/food-deserts/"'), `${rel(f)}: no link to the explainer`);
+    assert.doesNotMatch(m[1], /is a food desert/, `${rel(f)}: labels a place a food desert`);
+  }
+  const d = read(desert);
+  const states = [...d.matchAll(/<th scope="row"><a href="(\/[a-z-]+\/)#food-access">/g)].map((x) => x[1]);
+  assert.ok(states.length >= 51, `explainer table has ${states.length} states`);
+  for (const u of states) assert.ok(read(path.join(DIST, u, 'index.html')).includes('id="food-access"'), `${u} has no #food-access`);
+});
