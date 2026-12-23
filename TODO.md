@@ -6,6 +6,7 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - `integrate` (2026-12-22): smart-404 (with index-policy), change-driven, maps, desktop-search and ga4-consent
   merged and wired together, visitor wording "updated when USDA updates its list", banner on every first visit.
   Waiting for the owner's review and go before it is pushed to `main`. The feature branches are superseded by it.
+- `priceprint-tab` (2026-12-22): the PricePrint side tab, built on top of `integrate`. Waiting for review.
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
@@ -47,6 +48,9 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [ ] Embed box works inside another site's iframe (`/embed/?zip=30303`).
 
 ## Next (from the feature PDF, owner-approved scope)
+- [x] **PricePrint side tab** (owner 2026-12-22, "we need a pull to add priceprint for people to use"), done
+      2026-12-22 on branch `priceprint-tab` (on top of `integrate`): "Grocery prices" tab on the right edge of every page
+      but `/embed/`, drawer with the UTM link. See CLAUDE.md "Sister-site side tab".
 - [x] **Food access line** per county (feature PDF 5.2), done 2026-12-22: repo `ebtnearby/ebtnearby-data`
       publishes `food-access.json` (ERS Food Access Research Atlas, LRAM 2019 + SRAM 2025, rolled up to counties);
       county pages show the 2019 supermarket figure. See CLAUDE.md "Context data repository".

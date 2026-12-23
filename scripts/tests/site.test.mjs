@@ -155,3 +155,26 @@ test('sticky search bar shell on every page that has the search', { skip: !has &
   }
   for (const [k, n] of Object.entries(kinds)) assert.ok(n > 0, `no ${k} page checked`);
 });
+
+test('sister-site side tab: on every page but the embed, hidden until JS, link with the UTM', { skip: !has && 'no dist/' }, async () => {
+  const { PROMO_SITES, PROMO_UTM, promoUrl } = await import('../lib/promo.mjs');
+  assert.ok(PROMO_SITES.length > 0);
+  for (const s of PROMO_SITES) assert.doesNotMatch(`${s.name} ${s.text} ${s.cta}`, /[\u2013\u2014]/, `${s.id} dash`);
+  let n = 0;
+  for (const f of html) {
+    const s = read(f), r = rel(f);
+    if (r.startsWith('/embed/')) { assert.ok(!s.includes('id="promo"'), '/embed/ must not carry the side tab'); continue; }
+    assert.equal((s.match(/<div id="promo" class="promo" hidden>/g) || []).length, 1, `${r} side tab`);
+    assert.match(s, /<button type="button" class="promo-tab" aria-expanded="false" aria-controls="promo-panel">/, `${r} tab button`);
+    const tpl = s.match(/<template id="promo-tpl">([\s\S]*?)<\/template>/);
+    assert.ok(tpl, `${r} drawer template`);
+    for (const site of PROMO_SITES) {
+      const href = promoUrl(site).replace(/&/g, '&amp;');
+      assert.ok(tpl[1].includes(`href="${href}" target="_blank" rel="noopener" data-site="${site.id}"`), `${r} ${site.id} link`);
+      assert.ok(href.includes(PROMO_UTM.replace(/&/g, '&amp;')), `${r} UTM`);
+    }
+    assert.ok(s.indexOf('id="promo"') > s.indexOf('</footer>'), `${r} tab after the footer`);
+    n++;
+  }
+  assert.ok(n > 100, `only ${n} pages checked`);
+});

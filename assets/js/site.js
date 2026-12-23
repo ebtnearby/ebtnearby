@@ -725,3 +725,98 @@
   document.getElementById('near-go')?.addEventListener('click', () => { if (docked()) track('search_bar_use', { via: 'sticky', kind: 'near' }); });
   sheet?.addEventListener('click', (e) => { if (docked() && e.target.closest('a.row[role="option"], [data-act="zip"]')) track('search_bar_use', { via: 'sticky', kind: 'pick' }); });
 })();
+
+// ------------------------------------------------------------ sister-site side tab (owner 2026-12-22, PricePrint)
+// The tab and a <template> come from scripts/lib/promo.mjs; the drawer is built from the template on the first open.
+// Tap or click pins it open; mouse hover and keyboard focus open it too. Escape, Close, a tap outside or the pointer
+// leaving (when not pinned) tuck it back; focus returns to the tab. Dim at rest, full while the page scrolls. Peeks
+// out once per browser session (never with reduced motion). Hidden over an open map (.away). Events: promo_open,
+// promo_click (through window.track, so consent and masking apply).
+(() => {
+  'use strict';
+  const root = document.getElementById('promo'), tpl = document.getElementById('promo-tpl');
+  if (!root || !tpl) return;
+  const tab = root.querySelector('.promo-tab');
+  const track = (name, params) => { try { if (typeof window.track === 'function') window.track(name, params); } catch { /* never break the page */ } };
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let panel = null, pinned = false, touched = false, leave = 0, quiet = false, openedAt = 0;
+  const isOpen = () => root.classList.contains('open');
+  const site = () => panel?.querySelector('[data-site]')?.dataset.site || 'priceprint';
+
+  function open(via) {
+    clearTimeout(leave);
+    if (!panel) { root.append(tpl.content.cloneNode(true)); panel = document.getElementById('promo-panel'); }
+    if (isOpen() && !root.classList.contains('closing')) return;
+    root.classList.remove('closing');
+    panel.hidden = false;
+    root.classList.add('open');
+    tab.setAttribute('aria-expanded', 'true');
+    openedAt = Date.now();
+    if (via !== 'peek') track('promo_open', { site: site(), placement: 'sidetab', via });
+  }
+  function close(refocus) {
+    clearTimeout(leave);
+    pinned = false;
+    if (!isOpen()) return;
+    tab.setAttribute('aria-expanded', 'false');
+    const done = () => { root.classList.remove('open', 'closing'); if (!root.classList.contains('open')) panel.hidden = true; };
+    if (still.matches) done();
+    else { root.classList.add('closing'); root.addEventListener('animationend', done, { once: true }); setTimeout(() => { if (root.classList.contains('closing')) done(); }, 400); }
+    if (refocus) { quiet = true; tab.focus({ preventScroll: true }); quiet = false; }
+  }
+
+  root.addEventListener('click', (e) => {
+    touched = true;
+    const go = e.target.closest('.promo-go');
+    if (go) { track('promo_click', { site: go.dataset.site, placement: 'sidetab', seconds: Math.round((Date.now() - openedAt) / 1000) }); return; }
+    if (e.target.closest('.promo-x')) { close(true); return; }
+    if (!e.target.closest('.promo-tab')) return;
+    if (isOpen() && pinned) close(false);
+    else { open('tap'); pinned = true; }
+  });
+  root.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse' && !isOpen()) { touched = true; open('hover'); } });
+  root.addEventListener('pointerout', (e) => {
+    if (e.pointerType !== 'mouse' || pinned || root.contains(e.relatedTarget)) return;
+    clearTimeout(leave);
+    leave = setTimeout(() => { if (!pinned && !root.contains(document.activeElement)) close(false); }, 400);
+  });
+  root.addEventListener('focusin', () => { if (!quiet && !isOpen() && tab.matches(':focus-visible')) { touched = true; open('focus'); } });
+  root.addEventListener('focusout', (e) => { if (!pinned && e.relatedTarget && !root.contains(e.relatedTarget)) close(false); });
+  document.addEventListener('pointerdown', (e) => { if (isOpen() && !root.contains(e.target)) close(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) close(root.contains(document.activeElement)); });
+
+  // Full while the page moves, dim 1 s after it stops; hidden while an open map sits under the tab.
+  let rest = 0, raf = 0;
+  const overMap = () => {
+    raf = 0;
+    const r = tab.getBoundingClientRect();
+    const hit = [...document.querySelectorAll('.smap-map')].some((m) => {
+      const b = m.getBoundingClientRect();
+      return b.height > 0 && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom;
+    });
+    root.classList.toggle('away', hit && !isOpen());
+  };
+  const moved = () => {
+    root.classList.add('moving');
+    clearTimeout(rest);
+    rest = setTimeout(() => root.classList.remove('moving'), 1000);
+    if (!raf) raf = requestAnimationFrame(overMap);
+  };
+  addEventListener('scroll', moved, { passive: true });
+  addEventListener('resize', moved, { passive: true });
+  document.addEventListener('click', () => setTimeout(overMap, 600));
+
+  root.hidden = false;
+  overMap();
+
+  // One automatic peek per browser session, so the tab is noticed once and then stays out of the way.
+  let peeked = true;
+  try { peeked = sessionStorage.getItem('ebtn-promo-peek') === '1'; } catch { /* private mode */ }
+  if (peeked || still.matches) return;
+  setTimeout(() => {
+    if (touched || document.hidden || !root.getClientRects().length || root.classList.contains('away')) return;
+    try { sessionStorage.setItem('ebtn-promo-peek', '1'); } catch { /* private mode */ }
+    open('peek');
+    setTimeout(() => { if (!touched && !pinned) close(false); }, 4000);
+  }, 2500);
+})();
