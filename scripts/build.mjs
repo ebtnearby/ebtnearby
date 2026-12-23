@@ -40,6 +40,7 @@ import {
   savePages, saveSnapshot,
 } from './lib/snapshot.mjs';
 import { guardStates, windowMoved } from './lib/snapshot.mjs';
+import { countyExtras, setRecent } from './lib/recent.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : d; };
@@ -199,6 +200,7 @@ for (const st of states) {
 for (const st of states) st.cityByKey = new Map(st.cities.map((c) => [c.key, c]));
 const census = await loadCensus(STATE_DIR, TODAY, log);
 const foodAccess = await loadFoodAccess(STATE_DIR, TODAY, { offline: flag('offline'), log });
+setRecent(recent, states); // "New: added" badges, stop dates and nearest alternatives (lib/recent.mjs)
 const ctx = { census, foodAccess, changes, recentFrom: recent.from, firstPull: noHistory.size === CODES.length, chains, states, stateBy: new Map(states.map((s) => [s.code, s])) };
 
 // ------------------------------------------------------------------ 5. render pages
@@ -242,6 +244,8 @@ const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/js/ga.js
 // Maps: loaded only when a visitor opens a map (site.js imports map.js, which loads Leaflet). Tile settings from config.
 // Chain-in-state pages only: the "Near you right now" panel (pages.mjs chainStatePage stamps __ASSETV__).
 assetFiles.push('assets/js/chainnear.js');
+// Distance, badges on cards drawn in the browser, My stores alternatives: site.js imports near.js only when needed.
+assetFiles.push('assets/js/near.js');
 assetFiles.push('assets/js/mapapp.js', 'assets/js/map.js', 'assets/css/map.css', 'assets/vendor/leaflet/leaflet.js', 'assets/vendor/leaflet/leaflet.css', 'assets/vendor/leaflet/LICENSE');
 assetFiles.push('assets/js/statemap.js'); // home tile map tooltips, imported by site.js on the home page only
 const assetV = crypto.createHash('sha1').update(assetFiles.map((f) => fs.readFileSync(path.join(ROOT, f))).join('') + JSON.stringify(MAP)).digest('hex').slice(0, 10);
@@ -288,7 +292,7 @@ const r3 = (x) => (x == null ? null : Math.round(x * 1000) / 1000);
 for (const st of states) {
   places.s.push([st.code, st.name, st.url, st.stores.length]);
   for (const c of st.counties) {
-    write(c.json.slice(1), JSON.stringify({ st: st.code, county: c.label, url: c.url, f: FIELDS, r: c.stores.map((s) => FIELDS.map((k) => s[k])) }));
+    write(c.json.slice(1), JSON.stringify({ st: st.code, county: c.label, url: c.url, f: FIELDS, r: c.stores.map((s) => FIELDS.map((k) => s[k])), ...countyExtras(c, changes.get(st.code).removed) }));
     places.c.push([c.label, st.code, c.url, c.stores.length, r3(c.lat), r3(c.lon), c.json]);
     const perZip = new Map();
     for (const s of c.stores) if (s.z) perZip.set(s.z, (perZip.get(s.z) || 0) + 1);

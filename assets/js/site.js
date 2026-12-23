@@ -69,6 +69,8 @@
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
     return 2 * R * Math.asin(Math.sqrt(h));
   };
+  // Same as fmtMiles in near.js (client.test.mjs checks): "0.4 mi" under 10 miles, "12 mi" above.
+  const fmtMi = (d) => { const t = Math.max(0.1, Math.round(d * 10) / 10); return t < 10 ? `${t.toFixed(1)} mi` : `${Math.round(d)} mi`; };
 
   // ------------------------------------------------------------ saved stores ("My stores")
   const SAVED = 'ebtn-saved';
@@ -122,8 +124,10 @@
       }
     }
   }
-  if ($('my-stores')) renderSaved($('my-stores')).then(() => track('my_stores_view', { saved: saved().length, gone: document.querySelectorAll('#my-stores li.gone').length }));
-  if ($('my-stores-home')) renderSaved($('my-stores-home'), { compact: true });
+  // 'ebtn:saved' tells the last block (distances, stop dates, nearest alternatives) that the check is done.
+  const savedDone = (el) => el.dispatchEvent(new CustomEvent('ebtn:saved', { bubbles: true }));
+  if ($('my-stores')) renderSaved($('my-stores')).then(() => { track('my_stores_view', { saved: saved().length, gone: document.querySelectorAll('#my-stores li.gone').length }); savedDone($('my-stores')); });
+  if ($('my-stores-home')) renderSaved($('my-stores-home'), { compact: true }).then(() => savedDone($('my-stores-home')));
 
   // ------------------------------------------------------------ bookmark on each store card
   const syncMarks = () => {
@@ -260,6 +264,7 @@
   const loadMap = () => (mapMod ||= import(`/assets/js/map.js?v=${ASSET_V}`).catch((e) => { mapMod = null; throw e; }));
   // GA4: map_open { where: county|city|zip|store, stores }, map_pin_click { type }, through track() above. Never a location.
   const mapApi = { openStore, getJSON, countyStores, itemHTML, miles, esc, num, TYPES, RANK, track, locKey: 'ebtn-loc' };
+  window.ebtnApi = mapApi; // also for the distance / changes / text size block at the end of this file
   for (const box of document.querySelectorAll('.smap')) {
     box.hidden = false;
     const b = box.querySelector('.smap-open');
@@ -536,7 +541,7 @@
     if (!top) return;
     const chips = TOP_TYPES.map((t) => found.find((x) => x.s.t === t && x.d <= 30)).filter(Boolean);
     top.innerHTML = '<div class="wrap"><span class="near-top-h">Closest to you</span>' + chips.map((x) =>
-      `<span class="chip" data-json="${esc(x.json)}" data-id="${x.s.id}"><b>${esc(TYPES[x.s.t])}</b> <button type="button" class="sn">${esc(x.s.n)}</button> <span class="mi">${x.d.toFixed(1)} mi</span></span>`).join('') + '</div>';
+      `<span class="chip" data-json="${esc(x.json)}" data-id="${x.s.id}"><b>${esc(TYPES[x.s.t])}</b> <button type="button" class="sn">${esc(x.s.n)}</button> <span class="mi">${fmtMi(x.d)}</span></span>`).join('') + '</div>';
     top.hidden = !chips.length;
   }
   async function showNear(me, { quiet = false } = {}) {
@@ -551,8 +556,8 @@
     if (quiet) return;
     if (!found.length) { sbody.innerHTML = '<p class="hint">No stores on this site are near you yet. Try a ZIP code or city.</p>'; return; }
     const list = found.slice(0, 20);
-    sbody.innerHTML = `<p class="count">${list.length} closest stores that take EBT</p>`
-      + list.map((x) => `<ul class="stores" data-json="${esc(x.json)}">${itemHTML(x.s, x.st, `${x.d.toFixed(1)} mi away (straight line)`)}</ul>`).join('')
+    sbody.innerHTML = `<p class="count">${list.length} closest stores that take EBT</p><p class="dist-note">Distance is a straight line, not driving distance.</p>`
+      + list.map((x) => `<ul class="stores" data-json="${esc(x.json)}">${itemHTML(x.s, x.st)}</ul>`).join('')
       + `<p><a href="${esc(counties[0].url)}">All stores in ${esc(counties[0].label)}, ${esc(counties[0].st)}</a></p>`
       + '<ul class="group rows"><li><button type="button" class="row danger" data-act="forget"><span class="grow">Forget my location</span></button></li></ul>';
   }
@@ -928,4 +933,53 @@
     paint();
   }
   window.ebtnMapApp = { open, paint };
+})();
+
+// ============================================================ distance and changes loader, text size (2026-12-22)
+// assets/js/near.js (distances, "Sort by distance", badges on cards drawn here, My stores stop dates and alternatives)
+// loads only when needed: a location already shared this visit, a location arriving (the near-me banner is redrawn),
+// store cards in the search sheet or a map list, or My stores checked ('ebtn:saved' from renderSaved).
+(() => {
+  'use strict';
+  const api = window.ebtnApi;
+  if (!api || !('MutationObserver' in window)) return;
+  const V = ((document.currentScript && document.currentScript.src) || '').split('v=')[1] || '';
+  let mod = null;
+  const load = () => (mod ||= import(`/assets/js/near.js?v=${V}`).then((m) => m.start(api)).catch(() => { mod = null; return null; }));
+  const hasLoc = () => { try { return !!JSON.parse(sessionStorage.getItem(api.locKey)); } catch { return false; } };
+  document.addEventListener('ebtn:saved', (e) => load().then((n) => n && n.mine(e.target).catch(() => {})));
+  if (hasLoc()) { load(); return; }
+  const watch = (el, opts, test) => { if (el) new MutationObserver((r, ob) => { if (test()) { ob.disconnect(); load(); } }).observe(el, opts); };
+  const sbody = document.getElementById('sheet-body');
+  watch(sbody, { childList: true }, () => !!sbody.querySelector('ul.stores'));
+  watch(document.getElementById('near-top'), { childList: true }, hasLoc);
+  for (const box of document.querySelectorAll('.smap')) watch(box, { childList: true, subtree: true }, () => !!box.querySelector('.smap-here ul.stores'));
+})();
+
+// ---- text size: normal, large, extra large (header and the phone menu sheet)
+(() => {
+  'use strict';
+  const KEY = 'ebtn-text', SIZES = { n: 'normal', l: 'large', xl: 'extra_large' };
+  const html = document.documentElement;
+  const track = (name, params) => { try { if (typeof window.track === 'function') window.track(name, params); } catch { /* never break the page */ } };
+  const cur = () => (SIZES[html.dataset.text] ? html.dataset.text : 'n');
+  const sync = () => { for (const b of document.querySelectorAll('[data-text-size]')) b.setAttribute('aria-pressed', String(b.dataset.textSize === cur())); };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-text-size]');
+    const v = b && b.dataset.textSize;
+    if (!v || !SIZES[v] || v === cur()) return;
+    if (v === 'n') delete html.dataset.text; else html.dataset.text = v;
+    try { localStorage.setItem(KEY, v); } catch { /* private mode: this page only */ }
+    sync();
+    track('text_size', { size: SIZES[v] });
+    window.dispatchEvent(new Event('resize'));
+  });
+  // The phone menu sheet: the same three choices, in words, under the links (added after site.js fills the sheet).
+  const menuBtn = document.querySelector('.menu-btn'), sbody = document.getElementById('sheet-body');
+  if (menuBtn && sbody) menuBtn.addEventListener('click', () => {
+    sbody.insertAdjacentHTML('beforeend', '<div class="group tsize-row" role="group" aria-labelledby="tsize-h"><span id="tsize-h">Text size</span><span class="tsize-opts">'
+      + Object.entries({ n: 'Normal', l: 'Large', xl: 'Extra large' }).map(([k, v]) => `<button type="button" data-text-size="${k}" aria-pressed="false">${v}</button>`).join('') + '</span></div>');
+    sync();
+  });
+  sync();
 })();

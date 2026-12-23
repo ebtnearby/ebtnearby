@@ -46,19 +46,21 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
    `node scripts/test.mjs` again: no page may load `ga.js` or talk to Google, and everything else must still work.
 4. Browser checks (Playwright is not in the repo; a scratch `playwright-core` with the installed Chrome works):
    `PLAYWRIGHT=<path>/playwright-core node scripts/tests/map.browser.mjs` and
-   `node scripts/tests/site.browser.mjs` and `node scripts/tests/mapapp.browser.mjs` (same variable; need the
-   GA4-on build), and for the home tile map `node scripts/tests/statemap.browser.mjs [screenshot dir]`. They
-   answer tiles and GA hits locally. With a playwright-core outside a project, point `PLAYWRIGHT` at its
-   `index.mjs`. In any other browser check, route `google-analytics.com` and `tile.openstreetmap.org` yourself.
+   `node scripts/tests/site.browser.mjs`, `node scripts/tests/mapapp.browser.mjs` and
+   `node scripts/tests/client.browser.mjs [screenshot dir]` (same variable; need the GA4-on build), and for the home
+   tile map `node scripts/tests/statemap.browser.mjs [screenshot dir]`. They answer tiles and GA hits locally. With a
+   playwright-core outside a project, point `PLAYWRIGHT` at its `index.mjs`. In any other browser check, route
+   `google-analytics.com` and `tile.openstreetmap.org` yourself.
 5. Look at the pages you touched at **375 px and 1440 px, light and dark** (`node scripts/serve.mjs <port>`):
    no sideways scroll, nothing under the tab bar (phones) or the sticky search bar (computers), banner not over
    the search.
-6. **Page weight**, first visit, gzip -9 of the HTML plus every script and stylesheet it loads (2026-12-22 after
-   the state tile map, GA4 on): home 49.9 KB (plus statemap.js 3.0, imported after load), Fulton County 44.8 KB,
-   Atlanta 48.5 KB, 404 53.4 KB (with notfound.js, notfound-guess.js, notfound.css). Of that, site.css 13.3,
-   site.js 16.4, ga.js 7.1. The state map added 0.9 KB to every page (texture and wave CSS, the import hook) and
-   1.8 KB to the home HTML. A change that adds more than 1 KB gz to every page says so and why.
-   Maps (Leaflet, map.js and map.css, about 52 KB gz) and the tiles never count: they load only on tap.
+6. **Page weight**, first visit, gzip -9 of the HTML plus every script and stylesheet it loads, GA4 on: WEIGHTLINE
+   A change that adds more than 1 KB gz to every page says so and why. Recorded additions (2026-12-22): the state
+   map 0.9 KB to every page and 1.8 KB to the home HTML; client features (distance, badges, text size) about 2.2 KB
+   (site.js +1.2, site.css +0.7, HTML +0.25); map apps about 2.4 KB (site.js +2.1); chain pages site.css +0.9.
+   Maps (Leaflet, map.js and map.css, about 52 KB gz) and the tiles never count: they load only on tap; nor do
+   `near.js` (5.3 KB gz, once a location is shared, cards are drawn in the sheet or a map, or on My stores),
+   `mapapp.js`, `statemap.js` (home, after load) and `chainnear.js` (chain-in-state pages).
 7. No dashes: `grep -rlE '—|–|&mdash;|&ndash;' dist --include=*.html` prints nothing.
 8. Update this file and TODO.md in the same commit.
 
@@ -139,6 +141,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/census.mjs` | SNAP household share (ACS S2201); `normPlace`, `findCounty` (county matching) |
 | `scripts/lib/foodaccess.mjs` | Food access line from `ebtnearby-data` (`food-access.json`) |
 | `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` |
+| `scripts/lib/recent.mjs` | "Changed recently": new-store badges, stop dates, the 3 nearest alternatives of a stopped store, county JSON `nw` / `gone` |
+| `scripts/lib/textsize.mjs` | Text size: the inline head script and the header control |
 | `scripts/lib/promo.mjs` | Sister-site side tab: `PROMO_SITES` (PricePrint today), `PROMO_UTM`, `promoTab()` (tab + drawer template) |
 | `scripts/lib/notfound.mjs` | The smart 404 page and its indexes (`/nf/`), made from the final page list |
 | `scripts/lib/analytics.mjs` | Build side of analytics: `withKinds` (page_type per page function), `pageContext`, `gaHead`, `cookieLink`, the embed's `embedSender` |
@@ -147,12 +151,13 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>` |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
 | `scripts/tests/pages.test.mjs` | Chain-in-state, RMP and incentive pages: thresholds, duplicates, slug collisions, 404 guesses, safety; built-site checks |
-| `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `statemap.browser.mjs`, `mapapp.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
+| `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `statemap.browser.mjs`, `mapapp.browser.mjs`, `client.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
 | `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; then the sticky search bar block, the sister-site side tab block and the map app block; `mapapp.js` is the chooser) |
 | `assets/js/ga.js` | GA4 sender, cookie banner, site-wide events (only when `GA4_ID` is set) |
 | `assets/js/statemap.js` | Home only: the state tile map tips (imported by site.js when `.tilemap` is on the page; its own CSS) |
 | `assets/js/mapapp.js` | The map app chooser for directions, imported by site.js only when needed ("Directions: choose a map app") |
 | `assets/js/chainnear.js` | Chain-in-state pages only: "Near you right now" (this chain's 5 closest locations, location kept on the phone) |
+| `assets/js/near.js` | ES module, loaded by site.js only when needed: distances, Sort by distance, badges on cards drawn in the browser, My stores stop dates and alternatives; its pure helpers are imported by the build |
 | `assets/js/map.js`, `assets/css/map.css`, `assets/vendor/leaflet/` | Maps, imported by site.js only on tap; self-hosted Leaflet 1.9.4 (BSD-2, `LICENSE` beside it) |
 | `assets/js/notfound.js`, `notfound-guess.js`, `assets/css/notfound.css` | 404 only: reads the missing address, "Did you mean" links (guess logic is pure, tested in Node) |
 | `.github/workflows/update.yml`, `tests.yml` | Update when USDA data changes (check every 6 h, build, deploy, save state); tests on every push |
@@ -357,7 +362,8 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   Report a problem (only when GA4 is on, i.e. `window.ebtnTrack` exists): `report_store` with `record_id`,
   `state`, `reason`. Nothing typed is ever sent. Reported stores remembered in localStorage (`ebtn-reported`).
 - **My stores:** `localStorage` `ebtn-saved` (max 50). `/my-stores/` and home check each against the current
-  county JSON and mark "No longer accepts SNAP" when it is gone from USDA's latest list.
+  county JSON and mark "No longer accepts SNAP" when it is gone from USDA's latest list; near.js then says when
+  ("Stopped taking SNAP on <date>") and lists 3 alternatives (see "Distance, changes badges and text size").
 - **Filters** remember the last type (`ebtn-type`; the map reads it too). **Share** (Web Share,
   `?utm_source=share`) and **Print**.
 - **PWA / Get app** (sidebar card on desktop, tab bar and menu sheet on phones): `manifest.webmanifest`, icons in
@@ -370,6 +376,49 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   `mapApi.track`, notfound.js); without GA4 nothing is sent. See "Analytics events".
 - **Asset version:** one hash over every asset file plus `MAP` (`assetV` in build.mjs), stamped into `?v=` and
   `sw.js`. A new asset file goes in `assetFiles` there (the 404 files have their own version in notfound.mjs).
+
+## Distance, changes badges and text size (since 2026-12-22, owner-approved client features)
+- **Distance** (`assets/js/near.js`): once the visitor has shared a location (near me; rounded to 3 decimals,
+  `sessionStorage` `ebtn-loc`, this visit only), every store card shows its straight-line distance ("0.4 mi": one
+  decimal under 10 miles, never "0.0"; whole miles from 10): near-me sheet, ZIP results, the page's own lists
+  (county, city, ZIP, type, state sections), the map's lists, the store pop-up (a Distance row) and My stores. Each list
+  says once "Distance is a straight line, not driving distance." The near-me banner keeps its own `fmtMi` in site.js
+  (same output, tested). Page lists read their county JSON files only with a location: all of them up to 8 files,
+  else only those of the 4 counties nearest the visitor. Home farms have no point, so no distance (near me skips them).
+- **Sort by distance** (page lists, ZIP results, My stores): one button with the note; on, the cards of the scope
+  move into one `ul.stores.dsorted` (nearest first, duplicates once, stores without a point last) and their group
+  headings and emptied sections hide; off puts every card back in its place. Remembered for the visit only
+  (`sessionStorage` `ebtn-dsort`). A sorted list has `data-near-list`: ga.js treats it as a near-me area, so store
+  clicks, saves, directions and pop-ups from it carry the store type only (`[data-saved]` cards too). Only
+  `distance_sort` { `on`, `where` } is sent; never a distance or the location.
+- **Changes badges** (`scripts/lib/recent.mjs`, from the changes files of the last 30 days): cards of stores added
+  in the window get "New: added Dec 17, 2026" (built into the page by `storeItem`; cards drawn in the browser read
+  the county JSON's `nw` { id: date }). The stopped-accepting-snap pages (state and national) say "Stopped taking
+  SNAP on <date>" on each store and list the 3 nearest stores in its state that still take SNAP (same type first,
+  then any; never the stopped record, never a home farm; a stopped home farm gets none), computed at build time,
+  names open the pop-up. County JSON gets `gone` [id, date, type, lat, lon] (null point for a home farm); My stores
+  uses it for the date and the 3 nearest alternatives in that county. A store that left before the window: the old
+  "No longer accepts SNAP" text, and alternatives only if the device kept its point (near.js stores `la`/`lo` on a
+  saved store while it is still listed). **Dates are honest**: the day this site's check saw the store appear in or
+  leave USDA's list (said under each changes page's lead). The pure helpers (`miles`, `fmtMiles`, `byDistance`,
+  `alternatives`, the texts) are exported by near.js and imported by recent.mjs: one implementation.
+- **When near.js loads**: the last site.js block imports it when a location is already saved, when one arrives (the
+  banner is redrawn), when store cards appear in the sheet or a map list, or when My stores finished its check
+  (`ebtn:saved`). Nothing else on a first visit. It is under `/assets/` (cached by the service worker after use).
+- **Text size** (`scripts/lib/textsize.mjs`, site.js last block, CSS "text size" at the end of site.css): "Text size"
+  and three A buttons in the header (phones: the buttons only) and Normal / Large / Extra large in the phone menu
+  sheet; `aria-pressed` on each. Stored in `localStorage` `ebtn-text` (`n`, `l`, `xl`) and applied before first paint
+  by an inline script in `<head>` (before the stylesheet; it also adds `html.tjs`, which shows the control: hidden
+  without JS). Large sets the root to 112.5%, extra large 125%; the px sizes (body 17px, the search field, the
+  consent card) are set again there. Every rem-based size, padding and tap target grows. Checked at 375 and 1440 px,
+  light and dark, all three sizes: home, state, county, city, ZIP, chain, my-stores, about, 404, stopped page, search
+  sheet, pop-up, tab bar, sticky bar, side tab and the consent banner, no sideways scroll (`client.browser.mjs`).
+  Event `text_size` { `size`: `normal`, `large`, `extra_large` }.
+- **Tests:** `client.test.mjs` (format, sort, alternatives, badges, JSON extras, head script, events, built site);
+  `client.browser.mjs` (distances shown and sorted, pop-up row, ZIP sort, map list, no position or distance in any
+  GA hit, badges, My stores stop date and alternatives, text sizes on every page type, screenshots). Badge checks
+  need a changes file in the last 30 days (a local fixture: a hand-made `.cache/state/changes/<date>.json` in the
+  worktree's own state; never commit it).
 
 ## Sister-site side tab (since 2026-12-22, owner: "we need a pull to add priceprint for people to use")
 - **What:** a vertical tab on the right edge, "Grocery prices", opening a small drawer about **PricePrint**
@@ -603,7 +652,7 @@ Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
   public USDA retailer number) is never masked.
 - **Near me**: the position never leaves the phone. `near_me_result` sends the outcome, the count, how many types
   the banner shows, and the nearest county and state slug. In near-me areas (the "Near you" sheet, the
-  closest-by-type banner and the map's "Stores near me" list, `ga.js` `nearArea`) store events and clicks carry only `store_type` and `near_me=yes`: no store name,
+  closest-by-type banner, the map's "Stores near me" list and any list sorted by distance, `[data-near-list]`; `ga.js` `nearArea`) store events and clicks carry only `store_type` and `near_me=yes`: no store name,
   record number or distance. Google Maps URLs are never sent anywhere (they hold an address or a farm's point).
 - **For other scripts**: `window.track(name, params)`, also named `window.ebtnTrack` (defined by ga.js; missing
   when GA4 is off, so call it as `typeof window.track === 'function' && window.track(...)`). Every module does:
@@ -660,6 +709,8 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `not_found_view`, `not_found_click` | `notfound.js`, the 404 page | view: `missing_path` (no query or hash; emails and 6+ digit runs masked), `guess_st`, `guess_kind` (first guess's kind or `none`), `suggestions`; click: `position`, `link_kind`, `link_path`, `missing_path` |
 | `map_open`, `map_pin_click` | `map.js` (through site.js `mapApi.track`) | open: `where` (`county`, `city`, `zip`, `store`), `stores` (points on the map); pin: `type` (store type code). Never the visitor's position; stores in the map's "Stores near me" list are near-me (ga.js `nearArea`) |
 | `promo_open`, `promo_click` | `site.js` (last block), the sister-site side tab | `site` (`priceprint`), `placement` (`sidetab`); open: `via` (`tap`, `hover`, `focus`; the automatic peek sends nothing); click: `seconds` since it opened |
+| `distance_sort` | `near.js`, the Sort by distance button | `on` (yes/no), `where` (`page`, `search`, `my_stores`). Never a distance or the location |
+| `text_size` | `site.js` (last block), Text size in the header or the menu sheet | `size` (`normal`, `large`, `extra_large`) |
 | `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `results` (-1 when the list failed), `zip_given`, `parent_host`; click: `link` (`see_all`, `logo`), `parent_host` |
 
 ## Context data repository (owner 2026-12-22): `ebtnearby/ebtnearby-data`
@@ -741,6 +792,8 @@ schema and FAQ; every page the search form and the `#sbar` shell).
   (the JS side copies both). `Zip4` has non-numeric values ("94ND", blanks), so it is never CAST. If a new term
   is added, check it matches `fingerprintRows` on all 53 states before relying on it (a mismatch only warns, but
   costs a re-pull).
+- `assets/js/near.js` is imported by the build (`recent.mjs`): keep its top level free of DOM and `window` (only
+  `start()` touches the page).
 - Leaflet marker buttons answer Enter only for Leaflet's own popups: map.js listens for Enter/Space itself (`onPress`).
 - The smart 404 pre-fills the search box with its guess: a browser check that types into `#q` there must clear it.
 - A new `track()`/`send()` event must get a row in "Analytics events" (`analytics.test.mjs` fails otherwise).

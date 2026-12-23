@@ -775,3 +775,46 @@ html { scrollbar-color: var(--g-500) var(--bg); }
   .cs-counties .cols { grid-template-columns: 1fr; }
 }
 @media print { .cs-map, .cnear { display: none !important; } .hero.cs h1, .hero.cs h1 .h1w { color: #000 !important; } }
+/* ---- distance, changes badges, text size (2026-12-22; site.js last blocks, lib/recent.mjs, lib/textsize.mjs) */
+.dist { font-size: .9rem; font-weight: 700; color: var(--ink); margin-top: 3px; }
+.dist-note { color: var(--ink-2); font-size: .86rem; margin: 2px 4px 10px; }
+.dsort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 14px; }
+.dsort-btn { min-height: 44px; border: 1.5px solid var(--sep); background: var(--card); color: var(--tint); font: inherit; font-size: .92rem; font-weight: 700; border-radius: 999px; padding: 0 16px; cursor: pointer; }
+.dsort-btn[aria-pressed="true"] { background: var(--tint); border-color: var(--tint); color: var(--tint-ink); }
+.dsort span { color: var(--ink-2); font-size: .86rem; }
+.stores.dsorted { margin-top: 0; }
+.badge-new { font-size: .74rem; font-weight: 700; border-radius: 999px; padding: 3px 10px; margin-top: 5px; background: var(--gold-soft); color: var(--gold-ink); border: 1px solid var(--gold-line); }
+.alts { margin-top: 8px; font-size: .9rem; }
+.alts p { margin: 0 0 4px; font-weight: 600; color: var(--ink-2); }
+.alts ol { margin: 0; padding-left: 1.3em; }
+.stores .alts li { display: list-item; padding: 3px 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
+.alts .sn { font-size: .95rem; color: var(--tint); text-decoration: underline; text-underline-offset: 2px; }
+.alts li > span { color: var(--ink-2); }
+@media (prefers-color-scheme: dark) { .badge-new { color: var(--gold); } }
+/* text size: rem text and padding scale from the root; the few px sizes are set again here */
+.tsize { display: none; align-items: center; gap: 4px; }
+html.tjs .tsize { display: inline-flex; }
+.tsize-l { font-size: .85rem; font-weight: 600; opacity: .9; margin-right: 4px; white-space: nowrap; }
+.tsize button { width: 40px; height: 40px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 10px; background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-weight: 800; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.tsize button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--g-900); }
+.tsize .ts-n { font-size: 14px; } .tsize .ts-l { font-size: 18px; } .tsize .ts-xl { font-size: 22px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tsize-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px 12px 16px; }
+.tsize-row > span:first-child { font-weight: 600; }
+.tsize-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.tsize-opts button { min-height: 44px; border: 1.5px solid var(--sep); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; border-radius: 999px; padding: 0 14px; cursor: pointer; }
+.tsize-opts button[aria-pressed="true"] { background: var(--tint); border-color: var(--tint); color: var(--tint-ink); }
+html[data-text="l"] { font-size: 112.5%; }
+html[data-text="xl"] { font-size: 125%; }
+html[data-text="l"] body, html[data-text="l"] .field input, html[data-text="l"] .consent { font-size: 19px; }
+html[data-text="xl"] body, html[data-text="xl"] .field input, html[data-text="xl"] .consent { font-size: 21px; }
+html[data-text] .field { height: auto; min-height: 50px; }
+html[data-text] .stores li { overflow-wrap: anywhere; }
+@media (min-width: 641px) { html[data-text="l"] .sbar #search .field input { font-size: 20px; } html[data-text="xl"] .sbar #search .field input { font-size: 22px; } }
+@media (max-width: 640px) {
+  .tsize-l { display: none; }
+  .tsize { gap: 3px; margin-left: auto; }
+  .tsize button { width: 36px; height: 40px; }
+  html[data-text] .consent { font-size: 17px; }
+}
+@media print { .alts .sn { text-decoration: none; } .dsort, .tsize { display: none !important; } }
