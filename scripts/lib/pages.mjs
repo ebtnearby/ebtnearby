@@ -4,7 +4,7 @@ import { COUNTY_MIN, ZIP_MIN, dupOf, fullLists, sameShare } from './quality.mjs'
 import { PAGE_LIST_MAX, INCENTIVES, RECENT_DAYS, SITE, STATES, TYPES, TYPE_LIST_MAX } from './config.mjs';
 import { byName, cityKey, nearest, typeCounts } from './model.mjs';
 import { findCounty, normPlace, snapShareLine } from './census.mjs';
-import { foodAccessLine } from './foodaccess.mjs';
+import { COUNT_FLOOR, LILA_NOTE, accessLines, foodAccessLine, lramLine, roundCount } from './foodaccess.mjs';
 import { chainStateNote, cityNote, countyNote, incUrl, stateNote, typeNote, zipNote } from './notes.mjs';
 import {
   PULLED, appCard, icon, breadcrumbSchema, breadcrumbs, confirmNote, esc, faq, filters, groupHead, h1Count, lower, num, typeNoun,
@@ -83,6 +83,20 @@ function fmHint(state) {
   return `Check the <a href="${esc(typeUrl(fm, state))}">${esc(state.name)} farmers markets ${state.typePages?.has('FM') ? 'page' : 'list'}</a> for markets nearby.`;
 }
 
+/**
+ * "Food access in <place>" section (#food-access) on county and state pages: households with no car and SNAP
+ * households far from a SNAP store, and low income and low access census tracts (foodaccess.mjs). Area figures
+ * only, never tied to a store. `lead` is an extra first line (the state's supermarket share). '' with no data.
+ */
+function accessSection(fa, rec, label, scope, lead = '') {
+  const lines = [lead, ...accessLines(fa, rec, label)].filter(Boolean);
+  if (!lines.length) return '';
+  return `<section class="access" id="food-access"><h2>Food access in ${esc(label)}</h2>
+<ul class="plain">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+<p class="note">${esc(LILA_NOTE)} These are figures for areas of the ${scope}, added up from census tracts. They say nothing about any one store. <a href="/food-deserts/">What these measures mean</a></p>
+</section>`;
+}
+
 function crumbsFor(state, ...rest) {
   return [['Home', '/'], [state.name, state.url], ...rest];
 }
@@ -119,6 +133,7 @@ ${placeLinks(`Chains that take EBT in ${state.name}`, chainsIn(state, ctx))}
 ${small.length ? `<section class="list"><h2>Stores in ${esc(state.name)}'s smaller ${state.code === 'LA' ? 'parishes' : 'counties'}</h2><p class="note">Places with fewer than ${COUNTY_MIN} stores are listed here instead of on a page of their own.</p>
 ${small.map((c) => groupHead(c.label, c.stores.length).replace('<h3 ', `<h3 id="${esc(c.slug)}" `) + storeList(c.stores, c.json)).join('\n')}</section>` : ''}
 ${folded.map(({ t, list }) => `<section class="list"><h2 id="type-${t.slug}">${esc(list.length === 1 ? t.one : t.many)} in ${esc(state.name)} <small>(${num(list.length)})</small></h2>${storeListByCounty(list, state)}</section>`).join('\n')}
+${stateAccess(ctx.foodAccess, state)}
 ${sourceLine}`;
   const aside = `${sideList(`Top cities in ${state.name}`, withCount(cities.slice().sort((a, b) => b.stores.length - a.stores.length).slice(0, 12)), { grid: true })}${appCard}`;
   return {
@@ -135,6 +150,12 @@ function chainsIn(state, ctx) {
   return (ctx.chains || []).map((c) => ({ c, cs: c.byState?.[state.code] })).filter((x) => x.cs?.hasPage)
     .sort((a, b) => b.cs.stores.length - a.cs.stores.length || a.c.name.localeCompare(b.c.name))
     .map(({ c, cs }) => ({ name: c.name, url: cs.url, count: cs.stores.length }));
+}
+
+/** The state's food access section, led by its supermarket share (same wording as county pages). */
+function stateAccess(fa, state) {
+  const rec = fa?.states?.[normPlace(state.name)];
+  return rec ? accessSection(fa, rec, state.name, 'state', lramLine(fa, rec, state.name)) : '';
 }
 
 // ---------------------------------------------------------------- county
@@ -175,6 +196,7 @@ ${big ? `${placeLinks(`Towns in ${county.label}`, linked.map((g) => ({ ...g.city
 <h2>${big ? `${num(listedStores.length)} stores in smaller places` : `All ${num(n)} stores in ${esc(county.label)}`}</h2>
 ${listed.map((g) => groupHead(g.city.name, g.stores.length, g.city.hasPage ? ` <a class="more" href="${esc(g.city.url)}">${esc(g.city.name)} page</a>` : '').replace('<h3 ', `<h3 id="${esc(g.city.slug)}" `) + storeList(g.stores, county.json)).join('\n')}
 </section>
+${accessSection(ctx.foodAccess, findCounty(ctx.foodAccess?.counties, county.label, state.name), county.label, state.code === 'LA' ? 'parish' : 'county')}
 ${sourceLine}`;
   const townsNear = withCount(nearest(county, state.cities.filter((c) => c.hasPage && !county.cities.includes(c)), 8));
   const aside = sideList('Counties nearby', near)
@@ -718,6 +740,7 @@ export function aboutPage() {
 <h2>Where the data comes from</h2>
 <p>We check the public SNAP retailer location data published by the USDA Food and Nutrition Service several times a day, and download a state again only when USDA has changed it. We fix capitalization, trim stray characters from names, and compare the new data with the last copy to find stores that were added or removed. If the store count falls by more than 5% at once, we stop and keep the last good pages rather than publish a broken list. Data last pulled ${PULLED}.</p>
 <p>Some county pages also show two figures that change about once a year: the share of households that get SNAP (Census Bureau, American Community Survey) and the share of people who live far from a supermarket or large grocery store (USDA Economic Research Service, Food Access Research Atlas). Far means more than 1 mile in a town, or more than 10 miles in the country, in a straight line.</p>
+<p>County and state pages also have a "Food access" section from the same atlas: how many households have no car and live more than half a mile from a store that takes SNAP, how many SNAP households live far from one, and how many census tracts are low income and low access. These are figures for areas, never for a store. <a href="/food-deserts/">What these measures mean</a>.</p>
 <p>Stores can stop accepting SNAP at any time. <strong>Call the store to confirm</strong> before you make a trip.</p>
 <h2>Small farms</h2>
 <p>Some farmers market records are individual farms or home-based vendors. For those, we show only the city and county, never a street address or map point.</p>
@@ -738,6 +761,83 @@ export function aboutPage() {
     path: '/about/',
     title: 'About EBTNearby: data source, privacy and disclaimer',
     description: 'How EBTNearby builds its list of stores that accept SNAP EBT, where the data comes from, and what we never collect.',
+    main,
+    schema: [breadcrumbSchema(crumbs)],
+  };
+}
+
+// ---------------------------------------------------------------- food deserts (national explainer)
+/**
+ * /food-deserts/: what USDA's food access measures mean, nationwide figures and a by-state table linking each
+ * state's #food-access section. One page only: county figures live on the county pages (no thin county pages).
+ * Not built without the food access file.
+ */
+export function foodDesertsPage(states, ctx) {
+  const fa = ctx.foodAccess;
+  // Needs the household counts (food-access.json from ebtnearby-data 2026-12-22 on); an older file builds no page.
+  if (!fa?.states || !Number.isFinite(fa.national?.sramHunvHalf)) return null;
+  const crumbs = [['Home', '/'], ['Food deserts', '/food-deserts/']];
+  const y = { lram: fa.sources?.lram?.year ?? 2019, sram: fa.sources?.sram?.year ?? 2025 };
+  const n = fa.national;
+  const tracts = (k, t) => (Number.isInteger(k) && Number.isInteger(t) ? `${num(k)} of ${num(t)}` : '');
+  const rows = states.map((st) => ({ st, r: fa.states[normPlace(st.name)] })).filter((x) => x.r);
+  const missing = states.filter((st) => !fa.states[normPlace(st.name)]).map((st) => st.name);
+  const head = ['People far from a supermarket', 'Low income and low access census tracts', 'Households with no car, more than half a mile from a SNAP store'];
+  const cell = (i, v) => `<td data-label="${esc(head[i])}">${v || '<span class="note">no data</span>'}</td>`;
+  const table = `<div class="table-wrap"><table class="data">
+<caption>Food access by state. Columns 2 and 3: supermarkets and large grocery stores, ${y.lram}. Column 4: stores that take SNAP, ${y.sram}.</caption>
+<thead><tr><th scope="col">State</th>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
+<tbody>${rows.map(({ st, r }) => `<tr><th scope="row"><a href="${esc(st.url)}#food-access">${esc(st.name)}</a></th>${cell(0, r.lram != null ? `${Math.round(r.lram)}%` : '')}${cell(1, tracts(r.lramLila, r.lramTracts))}${cell(2, r.sramHunvHalf != null ? `about ${roundCount(r.sramHunvHalf)}` : '')}</tr>`).join('\n')}</tbody>
+</table></div>`;
+  const nat = [
+    n.lram != null && `About ${Math.round(n.lram)}% of people in the United States live far from a supermarket or large grocery store: more than 1 mile away in a town, or more than 10 miles in the country (${y.lram}).`,
+    n.sramHunvHalf && `About ${roundCount(n.sramHunvHalf)} households have no car and live more than half a mile from a store that takes SNAP (${y.sram}).`,
+    n.sramSnapFar && `About ${roundCount(n.sramSnapFar)} households that get SNAP live more than 1 mile (in a town) or 10 miles (in the country) from a store that takes SNAP (${y.sram}).`,
+    n.lramLila && `${num(n.lramLila)} of ${num(n.lramTracts)} census tracts are low income and low access under the supermarket measure, home to about ${roundCount(n.lramLilaPop)} people (${y.lram}).`,
+    n.sramLila && `${num(n.sramLila)} of ${num(n.sramTracts)} census tracts are low income and low access when every store that takes SNAP counts, home to about ${roundCount(n.sramLilaPop)} people (${y.sram}).`,
+  ].filter(Boolean);
+  const main = `${breadcrumbs(crumbs)}
+<h1>Food deserts: low income and low access areas by state</h1>
+<p class="lead">"Food desert" is the common name for a low income area where many people live far from a store that sells a full range of food. The US Department of Agriculture measures it census tract by census tract. Here is what its measures mean, and the figures for every state.</p>
+<h2>Nationwide</h2>
+<ul class="plain">${nat.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+<h2>What USDA measures</h2>
+<p>USDA's Economic Research Service publishes the Food Access Research Atlas. It looks at each census tract (a small area of about 4,000 people) and asks two things.</p>
+<ul class="plain">
+<li><strong>Low income.</strong> At least 20% of the people live in poverty, or the median family income is under 80% of the median for the state or the metro area around it.</li>
+<li><strong>Low access.</strong> At least 500 people, or a third of the people, live far from the nearest store: more than 1 mile in a town (an urban tract) or more than 10 miles in the country (a rural tract), in a straight line.</li>
+</ul>
+<p>A tract that is both is <strong>low income and low access</strong>. This is the measure people mean by "food desert". The atlas also checks other distances: half a mile in towns with 10 miles in the country, and 1 mile in towns with 20 miles in the country.</p>
+<h3>The no-car measure</h3>
+<p>Distance matters most without a car. The atlas counts the households with no vehicle that live more than half a mile from the nearest store, in towns and in the country. A tract is flagged when at least 100 such households live there. EBTNearby shows how many of these households live in each county and state.</p>
+<h3>Two maps, two answers</h3>
+<ul class="plain">
+<li><strong>Large Retailer Access Map (${y.lram}).</strong> Counts only supermarkets, supercenters and large grocery stores. This is the atlas most reports quote.</li>
+<li><strong>SNAP-authorized Retailer Access Map (${y.sram}, new in 2026).</strong> Counts every store that takes SNAP (except farmers markets and delivery routes), the same stores this site lists. It finds far fewer low access areas, because a convenience store or dollar store counts as access even when it sells little fresh food.</li>
+</ul>
+<p>On county and state pages we show both. The share of people far from a supermarket uses the ${y.lram} map. The no-car and SNAP household counts use the ${y.sram} map, so they line up with the stores in our lists.</p>
+<h2>By state</h2>
+<p>Tap a state for its own figures, then a county for the county's.</p>
+${table}
+${missing.length ? `<p class="note">No figures for ${esc(missing.join(', '))}: the atlas covers the 50 states and the District of Columbia.</p>` : ''}
+<h2>Read these numbers carefully</h2>
+<ul class="plain">
+<li>They describe areas, never a store. A county can have low access tracts and still have a supermarket in its main town.</li>
+<li>USDA flags census tracts, not counties. We count the tracts in each county that meet the measure; we do not call a whole county a food desert.</li>
+<li>Household and income figures come from Census surveys and are estimates. Small counts are left out (under ${COUNT_FLOOR} households).</li>
+<li>Distances are in a straight line. The road trip is usually longer.</li>
+</ul>
+<p class="source">Source: USDA Economic Research Service, <a href="https://www.ers.usda.gov/data-products/food-access-research-atlas/download-the-data" rel="noopener">Food Access Research Atlas</a>, Large Retailer Access Map (${y.lram}) and SNAP-authorized Retailer Access Map (${y.sram}). Public domain (CC0). Added up from census tracts to counties and states by EBTNearby.</p>
+${faq([
+    ['Is my county a food desert?', 'USDA does not label counties. It flags census tracts. Open your county page and look for "Food access": it says how many of the county\'s tracts are low income and low access, and how many households have no car and live far from a store that takes SNAP.'],
+    ['Why do the two maps disagree?', `The ${y.lram} map counts only supermarkets and large grocery stores. The ${y.sram} map counts every store that takes SNAP, including convenience and dollar stores, so far fewer places look low access on it.`],
+    ['Does this mean the stores near me do not sell fresh food?', 'No. These figures are about distance in an area, not about any store. Call a store to ask what it carries, and check the list on your county page for supermarkets and grocery stores near you.'],
+    ['How often do these numbers change?', `USDA updates the atlas every few years. The supermarket map is from ${y.lram} and the SNAP store map from ${y.sram}. We check for a new release twice a year.`],
+  ])}`;
+  return {
+    path: '/food-deserts/',
+    title: 'Food deserts by state: low income and low access areas (USDA data)',
+    description: `What a food desert is in USDA's terms, households with no car far from a store that takes SNAP, and low income and low access census tracts for every state, from the Food Access Research Atlas.`,
     main,
     schema: [breadcrumbSchema(crumbs)],
   };

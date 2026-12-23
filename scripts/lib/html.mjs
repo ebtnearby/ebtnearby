@@ -364,7 +364,7 @@ ${after ? `<div class="wrap after">${after}</div>` : ''}
       <li><a href="/">Home</a></li><li><a href="/chains/">Chains that take EBT</a></li>
       <li><a href="/snap-incentives/">SNAP incentives</a></li><li><a href="/new-snap-retailers/">New stores</a></li>
       <li><a href="/stopped-accepting-snap/">Stopped taking SNAP</a></li><li><a href="/my-stores/">My stores</a></li>
-      <li><a href="/ebt-deposit-dates/">EBT deposit dates</a></li><li><a href="/ebt-card-safety/">Card safety</a></li><li><a href="/partners/">For food banks</a></li>
+      <li><a href="/ebt-deposit-dates/">EBT deposit dates</a></li><li><a href="/ebt-card-safety/">Card safety</a></li><li><a href="/partners/">For food banks</a></li><li><a href="/food-deserts/">Food deserts</a></li>
       <li><a href="/about/">About and privacy</a></li>${cookieLink(ga4)}
     </ul>
   </div>

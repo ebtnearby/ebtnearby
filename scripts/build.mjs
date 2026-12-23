@@ -146,7 +146,7 @@ pruneChanges(STATE_DIR, TODAY);
 const recent = recentChanges(STATE_DIR, TODAY);
 
 // ------------------------------------------------------------------ 4. model + file budget
-const staticFiles = 24 + 131 + 2; // + the deposit hub page and assets/js/deposit.js; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
+const staticFiles = 24 + 131 + 3; // + the deposit hub page and assets/js/deposit.js, /food-deserts/; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
 // Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page, and a chain-in-state page per state where it
 // clears the bar (quality.mjs pickChainStates).
 function findChains(states, cut) {
@@ -218,6 +218,8 @@ pages.push(P.chainsIndex(chains), P.myStoresPage(), P.cardSafetyPage(), P.partne
 // EBT deposit dates (lib/deposit.mjs, data from official state pages only): a hub and one page per state with data.
 const depositStates = new Set(states.filter((s) => D.hasDeposit(s.code)).map((s) => s.code));
 pages.push(D.depositIndex(states));
+const foodDeserts = P.foodDesertsPage(states, ctx); // null without the food access file
+if (foodDeserts) pages.push(foodDeserts);
 for (const c of chains) pages.push(P.chainPage(c, ctx));
 for (const st of states) {
   const sctx = { ...ctx, firstPull: noHistory.has(st.code) };

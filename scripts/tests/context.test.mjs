@@ -63,3 +63,63 @@ test('state tile ranks: competition ranking, zero never ranked; one standout onl
   assert.equal(tips.get('GG').x.text, '#1 for stores per person: 50.0 per 10,000 people.');
   assert.equal(tips.get('BB').x, null);
 });
+
+// ---------------------------------------------------------------- household counts and low income, low access
+import { COUNT_FLOOR, LILA_NOTE, accessLines, lilaLine, noCarLine, roundCount, snapFarLine } from '../lib/foodaccess.mjs';
+
+const fa2 = { sources: { lram: { year: 2019 }, sram: { year: 2025 } } };
+const SRAM = 'Source: USDA Food Access Research Atlas, SNAP-authorized Retailer Access Map, 2025.';
+const LRAM = 'Source: USDA Food Access Research Atlas, Large Retailer Access Map, 2019.';
+
+test('roundCount: tens under 1,000, hundreds under 10,000, then two figures; millions in words', () => {
+  assert.deepEqual([0, 25, 74, 123, 995, 1004, 4567, 10966, 98789, 123456, 2483853].map(roundCount),
+    ['0', '30', '70', '120', '1,000', '1,000', '4,600', '11,000', '99,000', '120,000', '2.5 million']);
+  assert.equal(roundCount(NaN), null);
+  assert.equal(roundCount(-1), null);
+});
+
+test('noCarLine: area wording with source and year; left out when missing, 0 or under the floor', () => {
+  assert.equal(COUNT_FLOOR, 25);
+  assert.equal(noCarLine(fa2, { sramHunvHalf: 118, sramHunv: 900 }, 'Morrill County'),
+    `In Morrill County, about 120 households have no car and live more than half a mile from a store that takes SNAP (about 1 in 8 households there without a car). ${SRAM}`);
+  assert.equal(noCarLine(fa2, { sramHunvHalf: 74, sramHunv: 88 }, 'Morrill County'),
+    `In Morrill County, about 70 households have no car and live more than half a mile from a store that takes SNAP. ${SRAM}`, 'no share under 100 households without a car');
+  assert.match(noCarLine(fa2, { sramHunvHalf: 150, sramHunv: 160 }, 'X County'), /\(most of the households there without a car\)/);
+  assert.doesNotMatch(noCarLine(fa2, { sramHunvHalf: 16177, sramHunv: 378260 }, 'Cook County'), /1 in/, 'no "1 in 23"');
+  for (const v of [undefined, null, 0, 24, NaN]) assert.equal(noCarLine(fa2, { sramHunvHalf: v, sramHunv: 500 }, 'X County'), '');
+  assert.equal(noCarLine(fa2, { sramHunvHalf: 25, sramHunv: 50 }, 'X County').includes('about 30 households'), true);
+  assert.equal(noCarLine(fa2, null, 'X County'), '');
+});
+
+test('snapFarLine: town and country distances, floor and missing', () => {
+  assert.equal(snapFarLine(fa2, { sramSnapFar: 3817 }, 'Fulton County'),
+    `In Fulton County, about 3,800 households that get SNAP live far from a store that takes SNAP: more than 1 mile away in a town, or more than 10 miles in the country. ${SRAM}`);
+  assert.equal(snapFarLine(fa2, { sramSnapFar: 0 }, 'X County'), '');
+  assert.equal(snapFarLine(fa2, { sramSnapFar: 12 }, 'X County'), '');
+  assert.equal(snapFarLine(fa2, {}, 'X County'), '');
+});
+
+test('lilaLine: counts tracts that meet the measure; never calls the place a food desert', () => {
+  assert.equal(lilaLine(fa2, { lramTracts: 202, lramLila: 44, lramLilaPop: 209915 }, 'Fulton County', 'lram'),
+    `44 of the 202 census tracts in Fulton County meet USDA's low income and low access measure for supermarkets and large grocery stores. About 210,000 people live in them. ${LRAM}`);
+  assert.equal(lilaLine(fa2, { sramTracts: 34, sramLila: 1, sramLilaPop: 5532 }, 'Clarke County', 'sram'),
+    `1 of the 34 census tracts in Clarke County meets USDA's low income and low access measure for stores that take SNAP. About 5,500 people live in it. ${SRAM}`);
+  assert.match(lilaLine(fa2, { sramTracts: 11, sramLila: 0, sramLilaPop: 0 }, 'X County', 'sram'), /^None of the 11 census tracts in X County meet /);
+  assert.match(lilaLine(fa2, { sramTracts: 1, sramLila: 0 }, 'X County', 'sram'), /^The one census tract in X County does not meet /);
+  assert.match(lilaLine(fa2, { lramTracts: 1, lramLila: 1, lramLilaPop: 5042 }, 'X County', 'lram'), /^The one census tract in X County meets [^.]*\. Source/, 'no "people live in it" when it is the whole county');
+  assert.match(lilaLine(fa2, { sramTracts: 2, sramLila: 2 }, 'X County', 'sram'), /^Both census tracts in X County meet /);
+  assert.match(lilaLine(fa2, { sramTracts: 2, sramLila: 0 }, 'X County', 'sram'), /^Neither of the 2 census tracts in X County meets /);
+  assert.match(lilaLine(fa2, { sramTracts: 5, sramLila: 5 }, 'X County', 'sram'), /^All 5 census tracts/);
+  for (const r of [{}, { sramTracts: 0, sramLila: 0 }, { sramTracts: 3, sramLila: 4 }, { sramTracts: 3 }]) assert.equal(lilaLine(fa2, r, 'X', 'sram'), '');
+  for (const l of [lilaLine(fa2, { sramTracts: 5, sramLila: 5 }, 'X County', 'sram'), LILA_NOTE]) assert.doesNotMatch(l, /X County is a food desert/);
+  assert.match(LILA_NOTE, /often called a food desert/);
+});
+
+test('accessLines: an older file (shares only) gives no lines; every line carries source and year', () => {
+  assert.deepEqual(accessLines(fa2, { lram: 29.5, sram: 14.3 }, 'Fulton County'), []);
+  assert.deepEqual(accessLines(null, { sramHunvHalf: 100 }, 'X'), []);
+  const lines = accessLines(fa2, { sramHunvHalf: 10966, sramHunv: 46458, sramSnapFar: 3817, lramTracts: 202, lramLila: 44, lramLilaPop: 209915, sramTracts: 326, sramLila: 6, sramLilaPop: 28118 }, 'Fulton County');
+  assert.equal(lines.length, 4);
+  for (const l of lines) assert.match(l, /Source: USDA Food Access Research Atlas, (SNAP-authorized|Large) Retailer Access Map, 20\d\d\.$/);
+  for (const l of lines) assert.doesNotMatch(l, /[\u2013\u2014]/);
+});

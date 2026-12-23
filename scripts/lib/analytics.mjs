@@ -9,7 +9,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const BY_SLUG = new Map(STATES.map((s) => [s.slug, s.code]));
 const KINDS = {
   homePage: 'home', aboutPage: 'about', notFoundPage: '404', incentivesNational: 'incentives', chainsIndex: 'chains',
-  myStoresPage: 'my_stores', cardSafetyPage: 'card_safety', partnersPage: 'partners', chainPage: 'chain', statePage: 'state',
+  myStoresPage: 'my_stores', cardSafetyPage: 'card_safety', partnersPage: 'partners', foodDesertsPage: 'food_deserts', chainPage: 'chain', statePage: 'state',
   countyPage: 'county', cityPage: 'city', zipPage: 'zip', typePage: 'type', incentivePage: 'incentives',
   depositPage: 'deposit_dates', depositIndex: 'deposit_index',
 };

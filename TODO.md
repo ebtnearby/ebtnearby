@@ -49,6 +49,8 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - Rollback at any time: repo variable `DATA_BASE` = `/`, then run the update workflow by hand (one site, as before).
 - `deposit-dates` (2026-12-22): EBT deposit dates pages from the owner's design (32 states and the hub
   `/ebt-deposit-dates/`), cut from `main`. Waiting for review. See CLAUDE.md "Deposit dates".
+- `food-access-2` (2026-12-22, from `main`): food access section on county and state pages and `/food-deserts/`.
+  Needs `ebtnearby-data` branch `food-access-2` merged and published (`force=true`) first. Waiting for review.
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
@@ -135,6 +137,14 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [x] **Script embed widget** `/embed.js` (owner approved 2026-12-22), done 2026-12-22 on branch `share-embed`:
       iframe sized to content, "Powered by EBTNearby" backlink to the county page, ZIP/county/type/limit/theme,
       search field; `/partners/` code with a copy button and a live preview. See CLAUDE.md "Partner widget".
+      (Since 2026-12-22 they do get the 2025 no-car, SNAP household and tract lines in "Food access".)
+- [x] **Food access, part 2** (branch `food-access-2`, 2026-12-22, waiting for review): "Food access in <place>"
+      section on county and state pages (no-car households and SNAP households far from a SNAP store, low income and
+      low access tracts on both maps) and the national explainer `/food-deserts/`. Needs `ebtnearby-data` branch
+      `food-access-2` published first (run its workflow with `force=true`: the ERS zips did not change, so the
+      normal run would not publish the new fields). See CLAUDE.md "Context data repository".
+  - [ ] Counties under `COUNTY_MIN` (245) have no page, so no food access lines; decide whether the state page
+        section should name them.
 - [ ] QR code on printed lists (needs a small QR encoder; the page address prints as text today).
 - [ ] Store mix bar chart on county pages (counts only; never call it a score).
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.
