@@ -563,3 +563,10 @@ body.consent-open { padding-bottom: 180px; }
 }
 @media (prefers-color-scheme: dark) { .consent { box-shadow: 0 10px 30px rgba(0, 0, 0, .5); } }
 @media print { .consent { display: none !important; } body.consent-open { padding-bottom: 0; } }
+
+/* Header pin: a small drop on load, then a gentle bounce every few seconds (owner 2026-12-22). Still with reduced motion. */
+.site-head .logo .mark svg { transform-origin: 50% 100%; animation: pin-drop .6s ease-out both, pin-bob 4s ease-in-out .8s infinite; }
+.site-head .logo:hover .mark svg, .site-head .logo:focus-visible .mark svg { animation: pin-bob 1s ease-in-out infinite; }
+@keyframes pin-drop { 0% { transform: translateY(-9px); opacity: 0; } 60% { transform: translateY(1px) scaleY(.92); opacity: 1; } 100% { transform: none; } }
+@keyframes pin-bob { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-4px); } 86% { transform: translateY(0) scaleY(.9); } 92% { transform: translateY(-1.5px); } }
+@media (prefers-reduced-motion: reduce) { .site-head .logo .mark svg { animation: none; } }
