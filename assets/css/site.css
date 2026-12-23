@@ -699,3 +699,21 @@ html { scrollbar-color: var(--g-500) var(--bg); }
 .tilemap:hover .tl::after, .tilemap:focus-within .tl::after, .tilemap.tip-on .tl::after, .tilemap.off .tl::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .tl, .tl::after { animation: none; } }
 @media print { .tl, .tl::after { animation: none; } .tl::after, .tl-tip { display: none; } }
+/* Map app for directions (owner 2026-12-22): the chooser dialog (site.js last block), the "Opens in ... Change" line
+   under Get directions, and the setting on My stores. The dialog takes the pop-up's look (bottom sheet on phones). */
+.mapapp .pop-body { padding-bottom: 16px; }
+.mapapp h2 { margin-bottom: 4px; }
+.mapapp .note { margin: 0 0 10px; color: var(--ink-2); }
+.mapapp .row[aria-pressed="true"] { background: var(--fill); }
+.mapapp-on { color: var(--tint); font-weight: 700; font-size: .85rem; }
+.mapapp-remember { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; padding: 12px 16px; border: 0; border-radius: var(--r); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; box-shadow: var(--shadow); }
+.mapapp-sw { position: relative; flex: none; width: 44px; height: 26px; border-radius: 13px; background: var(--fill-2); transition: background .2s; }
+.mapapp-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .2s var(--ease); }
+.mapapp-remember[aria-checked="true"] .mapapp-sw { background: var(--tint); }
+.mapapp-remember[aria-checked="true"] .mapapp-sw::after { transform: translateX(18px); }
+.mapapp-line { margin: -2px 0 10px; color: var(--ink-2); font-size: .9rem; text-align: center; }
+.mapapp-set { margin: 0 0 14px; color: var(--ink-2); }
+.mapapp-set b { color: var(--ink); }
+.ico.nav { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M21 3 3 10.5l7.2 2.3L12.5 20z'/%3E%3C/svg%3E"); }
+@media (prefers-reduced-motion: reduce) { .mapapp-sw, .mapapp-sw::after { transition: none; } }
+@media print { .mapapp-line, .mapapp-set { display: none; } }

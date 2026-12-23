@@ -231,7 +231,7 @@ const write = (rel, body) => {
 // Assets, with a version stamp for cache busting.
 const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/js/ga.js', 'assets/favicon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
 // Maps: loaded only when a visitor opens a map (site.js imports map.js, which loads Leaflet). Tile settings from config.
-assetFiles.push('assets/js/map.js', 'assets/css/map.css', 'assets/vendor/leaflet/leaflet.js', 'assets/vendor/leaflet/leaflet.css', 'assets/vendor/leaflet/LICENSE');
+assetFiles.push('assets/js/mapapp.js', 'assets/js/map.js', 'assets/css/map.css', 'assets/vendor/leaflet/leaflet.js', 'assets/vendor/leaflet/leaflet.css', 'assets/vendor/leaflet/LICENSE');
 assetFiles.push('assets/js/statemap.js'); // home tile map tooltips, imported by site.js on the home page only
 const assetV = crypto.createHash('sha1').update(assetFiles.map((f) => fs.readFileSync(path.join(ROOT, f))).join('') + JSON.stringify(MAP)).digest('hex').slice(0, 10);
 // The version shown as the header watermark and in the footer: build day plus the asset hash, so a stale copy is easy to spot.

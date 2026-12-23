@@ -49,6 +49,8 @@
     const dest = s.a ? `${s.n}, ${address(s, st)}` : `${s.lat},${s.lon}`;
     return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
   }
+  // The point and the street address, for the other map apps (last block of this file, "map app"). Home farms have no link.
+  const dirData = (s, st) => `${s.lat != null ? ` data-ll="${esc(`${s.lat},${s.lon}`)}"` : ''}${s.a ? ` data-ad="${esc(address(s, st))}"` : ''}`;
   const NAV = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M21 3 3 10.5l7.5 3 3 7.5z"/></svg>';
   const BOOKMARK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
   const letter = (n) => (String(n).match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase();
@@ -59,7 +61,7 @@
       + `<div class="si"><button type="button" class="sn">${esc(s.n)}</button>`
       + `<span class="ad">${esc(address(s, st))}${s.p ? ' <em>(small farm or home vendor: street address not shown)</em>' : ''}</span>`
       + `<span class="tt tt-${esc(s.t)}">${esc(TYPES[s.t] || '')}</span>${extra ? `<span class="seen">${esc(extra)}</span>` : ''}</div><div class="sa">`
-      + (dir ? `<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener nofollow">${NAV}<span class="lg">Directions</span><span class="sm">Get directions</span></a>` : '')
+      + (dir ? `<a class="dir" href="${esc(dir)}"${dirData(s, st)} target="_blank" rel="noopener nofollow">${NAV}<span class="lg">Directions</span><span class="sm">Get directions</span></a>` : '')
       + `<button type="button" class="bm" aria-pressed="${isSaved(s.id)}" aria-label="Save ${esc(s.n)} to My stores">${BOOKMARK}</button></div></li>`;
   }
   const miles = (a, b) => {
@@ -141,7 +143,9 @@
     } catch { /* offline: nothing saved */ }
   });
 
-  // Directions (cards, banner, pop-up): which store kind and from where; the maps address is never sent.
+  // Directions (cards, banner, pop-up): which store kind, from where and which map app; the maps address is never sent.
+  // The map app block (end of this file, window.ebtnMapApp) picks the app: the saved one, or it asks first. It calls
+  // go(app) once the visitor is on the way (not when they cancel the chooser).
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a.dir, a.act.primary');
     if (!a) return;
@@ -149,8 +153,10 @@
     const inPop = !!a.closest('#store-pop');
     const id = inPop ? Number(pop.dataset.id) : li && Number(li.dataset.id);
     const t = inPop ? pop.dataset.t : li && li.dataset.t;
-    track('directions_click', { via: inPop ? 'popup' : 'card', click_area: window.ebtnArea ? window.ebtnArea(a) : undefined,
-      ...(inPop && pop.dataset.near ? { store_type: t, near_me: true } : storeInfo(a, id, t, inPop ? pop.dataset.json : holder && holder.dataset.json)) });
+    const info = { via: inPop ? 'popup' : 'card', click_area: window.ebtnArea ? window.ebtnArea(a) : undefined,
+      ...(inPop && pop.dataset.near ? { store_type: t, near_me: true } : storeInfo(a, id, t, inPop ? pop.dataset.json : holder && holder.dataset.json)) };
+    const go = (app) => track('directions_click', { ...info, app });
+    if (window.ebtnMapApp) window.ebtnMapApp.open(a, e, go, info.via); else go('google');
   });
 
   // ------------------------------------------------------------ store pop-up
@@ -198,15 +204,17 @@
         + `<dl class="group">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`
         + (s.lat != null && !s.p ? '<div class="pop-map"><button type="button" class="pop-map-open">Show on a map</button></div>' : '')
         + '<div class="actions">'
-        + (dir ? `<a class="act primary" href="${esc(dir)}" target="_blank" rel="noopener nofollow">Get directions</a>` : '')
+        + (dir ? `<a class="act primary" href="${esc(dir)}"${dirData(s, st)} target="_blank" rel="noopener nofollow">Get directions</a>` : '')
         + `<button type="button" class="act save-store" aria-pressed="${isSaved(s.id)}">${isSaved(s.id) ? 'Saved to My stores' : 'Save to My stores'}</button>`
         + '</div>'
+        + (dir ? '<p class="mapapp-line" hidden></p>' : '')
         + '<p class="confirm"><strong>Call the store to confirm</strong> it still takes EBT before you go.</p>'
         + (canReport() ? `<div class="report">${reported ? '<p class="note">Thanks, you reported this store.</p>'
           : `<button type="button" class="linkish report-open">Report a problem with this store</button><div class="report-pick" hidden><p class="note">What is wrong? Only the store number and the reason you pick are sent.</p>${[
             ['closed', 'Store is closed'], ['no_ebt', 'Does not take EBT'], ['wrong_address', 'Wrong address'], ['wrong_type', 'Wrong store type'],
           ].map(([k, v]) => `<button type="button" class="act report-reason" data-reason="${k}">${v}</button>`).join('')}</div>`}</div>` : '')
         + `<p><a href="${esc(data.url)}">All stores in ${esc(data.county)}</a></p>`;
+      if (window.ebtnMapApp) window.ebtnMapApp.paint(body);
       body.querySelector('.save-store').addEventListener('click', (ev) => {
         const on = toggleSaved(entry);
         track(on ? 'store_save' : 'store_unsave', { via: 'popup', ...info, saved_count: saved().length });
@@ -601,7 +609,9 @@
       const row = (href, label) => `<li><a class="row" href="${href}"><span class="grow">${label}</span>${chevron}</a></li>`;
       sbody.innerHTML = '<ul class="group rows">' + row('/', 'Home') + row('/#states', 'States') + row('/chains/', 'Chains that take EBT')
         + row('/my-stores/', 'My stores') + row('/ebt-card-safety/', 'Card safety') + row('/about/', 'About and privacy') + '</ul>'
+        + `<ul class="group rows"><li><button type="button" class="row" data-map-app="menu"><span class="ico nav"></span><span class="grow">Map app for directions<small data-map-app-label>Ask each time</small></span>${chevron}</button></li></ul>`
         + (document.body.classList.contains('installed') ? '' : '<ul class="group rows"><li><button type="button" class="row" data-get-app><span class="ico app"></span><span class="grow">Get the app<small>Free, no account, works on a weak signal</small></span>' + chevron + '</button></li></ul>');
+      if (window.ebtnMapApp) window.ebtnMapApp.paint(sbody);
     });
   }
   const have = savedLoc();
@@ -825,4 +835,88 @@
     open('peek');
     setTimeout(() => { if (!touched && !pinned) close(false); }, 4000);
   }, 2500);
+})();
+
+// ============================================================ map app for directions (owner 2026-12-22)
+// Links stay Google in the HTML (no JS). First tap with no saved choice: the chooser (assets/js/mapapp.js, loaded on
+// demand); later taps rewrite href to the saved app (localStorage ebtn-maps). CLAUDE.md "Directions: choose a map app".
+(() => {
+  'use strict';
+  // mapapp-urls:start (pure: scripts/tests/mapapp.test.mjs runs this part in Node)
+  const MAP_APPS = { google: 'Google Maps', apple: 'Apple Maps', waze: 'Waze', osm: 'OpenStreetMap' };
+  /** d: { named: "Store, address" as in the Google link, ad: street address, ll: "lat,lon", p: home farm }. */
+  function mapUrl(app, d) {
+    if (!d || d.p || !(d.named || d.ll)) return '';
+    const e = encodeURIComponent, to = d.named || d.ll, ad = d.ad || to;
+    if (app === 'apple') return `https://maps.apple.com/?daddr=${e(to)}&dirflg=d`;
+    if (app === 'waze') return d.ll ? `https://waze.com/ul?ll=${e(d.ll)}&navigate=yes` : `https://waze.com/ul?q=${e(ad)}&navigate=yes`;
+    if (app === 'osm') return d.ll ? `https://www.openstreetmap.org/directions?route=${e(`;${d.ll}`)}` : `https://www.openstreetmap.org/directions?to=${e(ad)}`;
+    return `https://www.google.com/maps/dir/?api=1&destination=${e(to)}`;
+  }
+  // mapapp-urls:end
+  const KEY = 'ebtn-maps', COORDS = /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/;
+  const V = ((document.currentScript && document.currentScript.src) || '').split('v=')[1] || '';
+  const saved = () => { try { const v = localStorage.getItem(KEY); return MAP_APPS[v] ? v : ''; } catch { return ''; } };
+  const save = (v) => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* private mode */ } };
+  // The first (Google) href is kept in data-g; the point is data-ll (links site.js draws) or read from the county file.
+  function destOf(a) {
+    if (!a.dataset.g) a.dataset.g = a.href;
+    let to = '';
+    try { to = new URL(a.dataset.g).searchParams.get('destination') || ''; } catch { /* not a maps link */ }
+    const pt = COORDS.test(to), line = !pt && a.closest('li') && a.closest('li').querySelector('.ad');
+    return { named: pt ? '' : to, ad: a.dataset.ad || (line ? line.textContent.trim() : ''), ll: COORDS.test(a.dataset.ll || '') ? a.dataset.ll : pt ? to : '' };
+  }
+  const asked = new WeakMap();
+  function fillPoint(a) {
+    const li = a.closest('li[data-id]'), holder = li && li.closest('[data-json]');
+    if (a.dataset.ll || !holder) return Promise.resolve();
+    if (!asked.has(a)) {
+      asked.set(a, fetch(holder.dataset.json).then((r) => r.json()).then((d) => {
+        const at = (k) => d.f.indexOf(k), row = d.r.find((x) => x[at('id')] === Number(li.dataset.id));
+        if (row && row[at('lat')] != null && !row[at('p')]) a.dataset.ll = `${row[at('lat')]},${row[at('lon')]}`;
+      }).catch(() => {}));
+    }
+    return asked.get(a);
+  }
+  let mod = null, ui = null;
+  const load = () => (mod ||= import(`/assets/js/mapapp.js?v=${V}`).then((m) => (ui = m)).catch((e) => { mod = null; throw e; }));
+  const api = () => ({ MAP_APPS, mapUrl, destOf, fillPoint, saved, save, paint, track: window.track });
+  // Before the tap: the chooser module (no choice yet) or the point (Waze, OpenStreetMap) starts loading.
+  const warm = (e) => {
+    const a = e.target.closest && e.target.closest('a.dir, a.act.primary, [data-map-app]');
+    if (!a) return;
+    const app = saved();
+    if (!app || a.dataset.mapApp) load().catch(() => {});
+    if (/^(waze|osm)$/.test(app) && a.matches('a.dir')) fillPoint(a);
+  };
+  document.addEventListener('pointerdown', warm, true);
+  document.addEventListener('focusin', warm);
+  // Called by the directions listener above on every tap; go(app) sends directions_click.
+  function open(a, e, go, via) {
+    const app = saved();
+    if (app) { a.href = mapUrl(app, destOf(a)) || a.href; a.dataset.app = app; go(app); return; }
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { go(a.dataset.app || 'google'); return; }
+    e.preventDefault();
+    const show = () => ui.chooser({ a, go, via }, api());
+    if (ui) show(); else load().then(show).catch(() => { go('google'); window.open(a.dataset.g || a.href, '_blank', 'noopener'); });
+  }
+  // "Opens in Waze. Change" under Get directions, and every label of the current choice.
+  function paint(root = document) {
+    const app = saved();
+    for (const p of root.querySelectorAll('.mapapp-line')) {
+      p.hidden = !app;
+      p.innerHTML = app ? `Opens in ${MAP_APPS[app]}. <button type="button" class="linkish" data-map-app="change">Change</button>` : '';
+    }
+    for (const b of document.querySelectorAll('[data-map-app-label]')) b.textContent = app ? MAP_APPS[app] : 'Ask each time';
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-map-app]');
+    if (b) load().then(() => ui.chooser({ via: b.dataset.mapApp, from: b }, api())).catch(() => {});
+  });
+  const mine = document.getElementById('my-stores');
+  if (mine) {
+    mine.insertAdjacentHTML('beforebegin', '<p class="mapapp-set">Map app for directions: <b data-map-app-label>Ask each time</b> <button type="button" class="linkish" data-map-app="my_stores">Change</button></p>');
+    paint();
+  }
+  window.ebtnMapApp = { open, paint };
 })();

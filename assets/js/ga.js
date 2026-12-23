@@ -166,7 +166,9 @@
   // ---- site-wide events
   const clip = (v, k = 80) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, k);
   const dark = matchMedia('(prefers-color-scheme: dark)');
-  const AREAS = [['#consent', 'consent'], ['#store-pop', 'popup'], ['#sheet', 'sheet'], ['.tabbar', 'tabbar'], ['#near-top', 'near_top'],
+  // Directions links of the other map apps (site.js "map app" block): like Google Maps links, their address is never sent.
+  const MAPS = /^(maps\.apple\.com\/|(www\.)?waze\.com\/ul|www\.openstreetmap\.org\/directions)/;
+  const AREAS = [['#consent', 'consent'], ['#map-app', 'map_app'], ['#store-pop', 'popup'], ['#sheet', 'sheet'], ['.tabbar', 'tabbar'], ['#near-top', 'near_top'],
     ['.scroll-btns', 'scroll_buttons'], ['#promo', 'side_tab'], ['#sbar', 'sticky_search'], ['.site-head', 'header'], ['.site-foot', 'footer'], ['.crumbs', 'breadcrumbs'], ['#search', 'search'],
     ['.hero', 'hero'], ['.faq', 'faq'], ['.sidebar', 'sidebar'], ['.filters', 'filters'], ['.smap', 'map'], ['.stores', 'list'], ['.tools', 'tools'], ['main', 'main'], ['.after', 'after']];
   const SHEETS = { Search: 'search', 'Near you': 'near_me', Menu: 'menu', 'Get the app': 'app' };
@@ -188,7 +190,7 @@
       let u = null; try { u = new URL(el.href, location.href); } catch { /* bad href */ }
       if (u) {
         p.link_type = /^(tel|mailto|sms):$/.test(u.protocol) ? u.protocol.slice(0, -1)
-          : /(^|\.)google\.[a-z.]+$/.test(u.hostname) && u.pathname.startsWith('/maps') ? 'directions'
+          : (/(^|\.)google\.[a-z.]+$/.test(u.hostname) && u.pathname.startsWith('/maps')) || MAPS.test(u.hostname + u.pathname) ? 'directions'
             : u.origin === location.origin ? (u.pathname === location.pathname && u.hash ? 'hash' : 'internal') : 'outbound';
         // Maps links carry a store address or a farm's map point: never sent. Outbound: host and path only.
         if (p.link_type === 'internal' || p.link_type === 'hash') p.click_url = u.pathname + u.hash;

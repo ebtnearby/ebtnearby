@@ -41,15 +41,15 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 1. `GA4_ID=G-FTBNMV7NS1 node scripts/build.mjs --offline --states all` (needs `.cache/raw/`, see Local). The
    build runs `safety.mjs` and `checkBar()` on every page and fails on a broken rule. Read its `plan:`, `cut:`,
    `pages by kind:` and `built ... pages, ... files` lines; report changes to them.
-2. `node scripts/test.mjs`: every test passes (67 on 2026-12-22).
+2. `node scripts/test.mjs`: every test passes (75 on 2026-12-22).
 3. Build once more **with GA4 off** (`node scripts/build.mjs --offline --states all`, no `GA4_ID`) and run
    `node scripts/test.mjs` again: no page may load `ga.js` or talk to Google, and everything else must still work.
 4. Browser checks (Playwright is not in the repo; a scratch `playwright-core` with the installed Chrome works):
    `PLAYWRIGHT=<path>/playwright-core node scripts/tests/map.browser.mjs` and
-   `node scripts/tests/site.browser.mjs` (same variable; needs the GA4-on build), and for the home tile map
-   `node scripts/tests/statemap.browser.mjs [screenshot dir]`. They answer tiles and GA hits locally. With a
-   playwright-core outside a project, point `PLAYWRIGHT` at its `index.mjs`. In any other
-   browser check, route `google-analytics.com` and `tile.openstreetmap.org` yourself.
+   `node scripts/tests/site.browser.mjs` and `node scripts/tests/mapapp.browser.mjs` (same variable; need the
+   GA4-on build), and for the home tile map `node scripts/tests/statemap.browser.mjs [screenshot dir]`. They
+   answer tiles and GA hits locally. With a playwright-core outside a project, point `PLAYWRIGHT` at its
+   `index.mjs`. In any other browser check, route `google-analytics.com` and `tile.openstreetmap.org` yourself.
 5. Look at the pages you touched at **375 px and 1440 px, light and dark** (`node scripts/serve.mjs <port>`):
    no sideways scroll, nothing under the tab bar (phones) or the sticky search bar (computers), banner not over
    the search.
@@ -73,6 +73,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 - 2026-12-22 Smart 404 like DOTDecoded. Sticky search bar for computers ("sticky footer search for the computer").
 - 2026-12-22 Maps "like the lawyer project": self-hosted Leaflet, loaded on tap. **Tiles stay on OpenStreetMap's
   free servers** with the attribution visible; switch providers only if traffic grows (one constant, `MAP`).
+- 2026-12-22 Directions open in the visitor's map app (Google, Apple, Waze, OpenStreetMap), chosen on the first tap and
+  remembered on the device; Google stays the link with JavaScript off ("Directions: choose a map app").
 - 2026-12-22 GA4 tracks everything, with consent, through our own light sender (no gtag.js). **The cookie banner
   shows on every first visit everywhere, US included** (DOTDecoded's way); EEA/UK/CH send nothing before Accept,
   everyone else is counted unless they decline. **Searches keep going to GA4, masked** (digit runs other than a
@@ -144,10 +146,11 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/indexnow.mjs` | Pings IndexNow with changed URLs after deploy |
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>` |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
-| `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `statemap.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
-| `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; second to last block: the sticky search bar; last block: the sister-site side tab) |
+| `scripts/tests/map.browser.mjs`, `site.browser.mjs`, `statemap.browser.mjs`, `mapapp.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
+| `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; then the sticky search bar block, the sister-site side tab block and the map app block; `mapapp.js` is the chooser) |
 | `assets/js/ga.js` | GA4 sender, cookie banner, site-wide events (only when `GA4_ID` is set) |
 | `assets/js/statemap.js` | Home only: the state tile map tips (imported by site.js when `.tilemap` is on the page; its own CSS) |
+| `assets/js/mapapp.js` | The map app chooser for directions, imported by site.js only when needed ("Directions: choose a map app") |
 | `assets/js/map.js`, `assets/css/map.css`, `assets/vendor/leaflet/` | Maps, imported by site.js only on tap; self-hosted Leaflet 1.9.4 (BSD-2, `LICENSE` beside it) |
 | `assets/js/notfound.js`, `notfound-guess.js`, `assets/css/notfound.css` | 404 only: reads the missing address, "Did you mean" links (guess logic is pure, tested in Node) |
 | `.github/workflows/update.yml`, `tests.yml` | Update when USDA data changes (check every 6 h, build, deploy, save state); tests on every push |
@@ -304,7 +307,7 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   **sheet** (grabber, Done, drag down to close, grouped rows with chevrons): Stores near me, My stores,
   suggestions from `/data/places.json`, ZIP results from `/data/zip/<2 digits>.json` + county JSON.
 - **Sticky search bar** (computers and tablets, 641 px and up): a slim bar pinned to the bottom of the screen, the
-  last block of `site.js` and the "sticky search bar" block of `site.css`. `layout()` writes only an empty shell
+  "sticky search bar" block of `site.js` (after the main block) and the "sticky search bar" block of `site.css`. `layout()` writes only an empty shell
   after the footer, `<div id="sbar" class="sbar" hidden><div class="wrap sbar-in"></div></div>`. When the search
   card (or the home hero search) scrolls out of view, JS **moves the same `form#search`** into the bar and moves it
   back when the card's spot is in view again. Nothing is cloned (one form, one input `#q`), so every listener keeps
@@ -330,6 +333,8 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   `assets/icons/`, `sw.js` at the root (built from `assets/sw.js` with the asset version): pages network-first
   with cached fallback, `/data/` cached (max 40 files), assets cache first, map tiles never. Chrome/Android:
   `beforeinstallprompt`. iPhone: a sheet with the Add to Home Screen steps. Hidden when already installed.
+- **Map app for directions:** the chooser and the saved choice (`ebtn-maps`): the last block of site.js and `mapapp.js`; see
+  "Directions: choose a map app".
 - **Analytics:** every event goes through `window.track` (site.js `track()`, the sticky bar, map.js through
   `mapApi.track`, notfound.js); without GA4 nothing is sent. See "Analytics events".
 - **Asset version:** one hash over every asset file plus `MAP` (`assetV` in build.mjs), stamped into `?v=` and
@@ -360,6 +365,39 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
   (`.away`, site.js measures `.smap-map` against the tab so the map's zoom and attribution stay usable), in print.
 - **Analytics:** `promo_open` (not for the automatic peek) and `promo_click`, through `window.track`; clicks also
   count as `ui_click` with `click_area` `side_tab`.
+## Directions: choose a map app (owner 2026-12-22: "can we give people option on how to open the map instead of just google")
+- **No JS stays Google:** every Directions / Get directions link in the HTML is a Google Maps link (`directionsUrl()`
+  in html.mjs; `directions()` in site.js for the cards and pop-up it draws), so cards work with JavaScript off.
+  Home farms (`s.p`) never get a link in any app.
+- **First tap with no saved choice** (cards, the pop-up, which the near-me banner and map pins open, the sheet's
+  ZIP and near-me lists, the map's near-me list) opens a chooser: `dialog#map-app`, made by
+  `assets/js/mapapp.js` (an ES module site.js imports on demand, warmed on pointerdown; 2.5 KB gz), links and buttons
+  only, never a form or an input (safety.mjs). Google Maps, Apple Maps, Waze, OpenStreetMap (Apple first on
+  iPhone, iPad and Mac, Google first elsewhere), "Remember my choice" (a `role="switch"` button, on), Cancel.
+  Each app is a real link (new tab, `noopener nofollow`), so no pop-up blocker gets in the way. Escape, Cancel or
+  the backdrop close it; Tab stays inside; focus goes back to the tapped link. A ctrl/cmd/middle click skips it.
+- **Saved choice:** localStorage `ebtn-maps` (`google`, `apple`, `waze`, `osm`), on the device only. Later taps
+  rewrite the link's `href` at click time and open that app. "Remember" off: used this once, asked again next time.
+- **Change it:** the pop-up's line under Get directions "Opens in Apple Maps. Change" (only once a choice is saved),
+  "Map app for directions" in the phone menu sheet, and a line above the list on `/my-stores/` (both also offer
+  "Ask me each time", which clears it).
+- **URLs** (`mapUrl()` between the `mapapp-urls` markers in site.js, tested in `mapapp.test.mjs`; checked against
+  each app's docs 2026-12-22). Google and Apple keep the store name and address, as before; Waze and OSM use the
+  point when the store has one (data-ll on links site.js draws; build cards read it from the county JSON on
+  pointerdown when Waze/OSM is saved, else they use the street address):
+  Google `https://www.google.com/maps/dir/?api=1&destination=<name, address>` (or `<lat>,<lon>` with no street);
+  Apple `https://maps.apple.com/?daddr=<name, address>&dirflg=d` (the classic map links, which every iOS and macOS
+  still opens; the iOS 18.4 `maps.apple.com/directions?destination=` form needs a newer phone);
+  Waze `https://waze.com/ul?ll=<lat>%2C<lon>&navigate=yes`, else `?q=<address>&navigate=yes`;
+  OpenStreetMap `https://www.openstreetmap.org/directions?route=%3B<lat>%2C<lon>`, else `?to=<address>` (geocoded).
+- **Weight:** the hook in site.js (URL builder, saved choice, the Change line) adds about 2.1 KB gz to every first
+  visit (site.css 0.3, ga.js 0.1); the chooser itself loads only when needed.
+- **Checks:** `mapapp.test.mjs` (URLs, home farms, encoding, HTML stays Google) and
+  `PLAYWRIGHT=<path>/playwright-core node scripts/tests/mapapp.browser.mjs` (GA4-on build; `SHOTS=<dir>` saves
+  screenshots at 375 and 1440 px, light and dark): chooser on the first tap, Escape and focus, Tab trap, pick,
+  remembered, Change, Remember off, menu and My stores rows, no form or input added, no destination in any hit.
+- **Analytics:** `directions_click` carries `app`; `map_app_choose` {`app`, `remembered` (`yes`/`no`), `via`}. `ga.js` treats
+  links to all four apps as `link_type` `directions` and never sends their URL.
 
 ## Maps (owner 2026-12-22: "a light map version like the one in the lawyer project")
 Same approach as the contractors site (`js/shared/maps.mjs` there): self-hosted Leaflet, OpenStreetMap tiles, no
@@ -568,13 +606,14 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 |---|---|---|
 | `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chains`, `my_stores`, `card_safety`, `partners`, `about`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
 | `scroll`, `user_engagement` | `ga.js` | `percent_scrolled` 25, 50, 75, 90 (pages at least 1.25 screens tall); engaged time in `_et` when the page is hidden |
-| `ui_click` | `ga.js`, every link, button, summary and option | `click_kind` (`link`, `button`, `summary`), `click_area` (`header`, `hero`, `search`, `sticky_search`, `breadcrumbs`, `filters`, `map`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `side_tab`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area), `click_id`, `position` (place in its list, or tab number) |
+| `ui_click` | `ga.js`, every link, button, summary and option | `click_kind` (`link`, `button`, `summary`), `click_area` (`map_app` for the map app chooser, `header`, `hero`, `search`, `sticky_search`, `breadcrumbs`, `filters`, `map`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `side_tab`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area), `click_id`, `position` (place in its list, or tab number) |
 | `faq_open`, `section_open` | `ga.js`, a `<details>` opened | `question`, `position`; other sections: `section`, `click_area` |
 | `print`, `theme_change`, `js_error`, `confirm_note_view`, `offline_view` | `ga.js` | print: `list_count`; theme: `theme`; error: `error_message`, `error_source` (file:line; also promise rejections; at most 5 a page); confirm note: the "Call the store to confirm" box came on screen (once a page); offline: `pages` opened with no signal since the last hit (sent once back online) |
 | `consent_choice` | `ga.js`, after Accept (a Decline is never sent) | `choice` (`granted`), `via` (`banner`, `settings`) |
 | `store_popup_open`, `store_popup_close` | `site.js`, the store pop-up | `store_type`, `record_id`, `state` (or `near_me` instead of the last two), `found`, `via` (`list`, `map_pin`), `click_area` (`map` for a pin); close: `seconds` |
 | `store_save`, `store_unsave` | `site.js`, bookmark on a card or Save in the pop-up | `via` (`card`, `popup`), `store_type`, `record_id`, `state` (or `near_me`), `saved_count` |
-| `directions_click` | `site.js`, Directions on a card or Get directions in the pop-up | `via`, `click_area`, `store_type`, `record_id`, `state` (or `near_me`) |
+| `directions_click` | `site.js`, Directions on a card or Get directions in the pop-up, once the visitor is on the way (not when the map app chooser is cancelled) | `via`, `click_area`, `store_type`, `record_id`, `state` (or `near_me`), `app` (`google`, `apple`, `waze`, `osm`). Never the destination |
+| `map_app_choose` | `mapapp.js` (the chooser, imported by site.js), a pick in the map app chooser | `app` (`google`, `apple`, `waze`, `osm`; `ask` for "Ask me each time"), `remembered` (saved on the device), `via` (`card`, `popup`: first tap on directions; `change`: the pop-up's Change; `menu`, `my_stores`: the settings rows). Never the destination |
 | `report_open`, `report_store` | `site.js`, Report a problem in the pop-up | `record_id`, `state`; report: `reason` (`closed`, `no_ebt`, `wrong_address`, `wrong_type`) |
 | `state_tile_hover` | `statemap.js`, home tile map: the tip shown for 400 ms (hover or keyboard focus) or a first tap; once per state per page view | `state` (code) |
 | `filter_select`, `kind_pick` | `site.js`, type chips on lists; the home kind buttons | `store_type` (code or `all`), `shown` (cards left); `kind` |
@@ -584,7 +623,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `share`, `page_jump` | `site.js`, Share button; scroll buttons | `method` (`web_share`, `clipboard`, `prompt`), `outcome` (`shared`, `cancelled`, `copied`, `shown`); `dir` (`top`, `bottom`), `from_pct` |
 | `get_app_click`, `app_install_prompt`, `app_installed`, `sw_install` | `site.js`, Get app (tab bar, sidebar, menu), the install prompt, the service worker | `via` (area), `method` (`prompt`, `ios_steps`, `steps`); `outcome` (`accepted`, `dismissed`); none; `kind` (`first`, `update`) |
 | `my_stores_view` | `site.js`, `/my-stores/` after checking each saved store against the latest county JSON | `saved`, `gone` (no longer in USDA's list) |
-| `search_bar_open`, `search_bar_use` | `site.js` (last block), the sticky search bar from 641px, only while the form is docked | open: `via` (`sticky`), `how` (`click`, `slash`); use: `via` (`sticky`), `kind` (`submit`, `pick`, `near`, `type`), `type` (type code or `all`, kind `type` only). Never the query text (the `search` event already carries it, masked) |
+| `search_bar_open`, `search_bar_use` | `site.js` (sticky search bar block), the sticky search bar from 641px, only while the form is docked | open: `via` (`sticky`), `how` (`click`, `slash`); use: `via` (`sticky`), `kind` (`submit`, `pick`, `near`, `type`), `type` (type code or `all`, kind `type` only). Never the query text (the `search` event already carries it, masked) |
 | `not_found_view`, `not_found_click` | `notfound.js`, the 404 page | view: `missing_path` (no query or hash; emails and 6+ digit runs masked), `guess_st`, `guess_kind` (first guess's kind or `none`), `suggestions`; click: `position`, `link_kind`, `link_path`, `missing_path` |
 | `map_open`, `map_pin_click` | `map.js` (through site.js `mapApi.track`) | open: `where` (`county`, `city`, `zip`, `store`), `stores` (points on the map); pin: `type` (store type code). Never the visitor's position; stores in the map's "Stores near me" list are near-me (ga.js `nearArea`) |
 | `promo_open`, `promo_click` | `site.js` (last block), the sister-site side tab | `site` (`priceprint`), `placement` (`sidetab`); open: `via` (`tap`, `hover`, `focus`; the automatic peek sends nothing); click: `seconds` since it opened |
@@ -672,7 +711,7 @@ schema and FAQ; every page the search form and the `#sbar` shell).
 - Leaflet marker buttons answer Enter only for Leaflet's own popups: map.js listens for Enter/Space itself (`onPress`).
 - The smart 404 pre-fills the search box with its guess: a browser check that types into `#q` there must clear it.
 - A new `track()`/`send()` event must get a row in "Analytics events" (`analytics.test.mjs` fails otherwise).
-- Never send a Google Maps URL or a store's distance from the visitor: directions links carry a store address or
-  a farm's map point, and a near-me store pins down where the visitor is. `ga.js` drops maps URLs itself.
+- Never send a maps URL (Google, Apple, Waze, OpenStreetMap) or a store's distance from the visitor: directions links carry a store address or
+  a farm's map point, and a near-me store pins down where the visitor is. `ga.js` drops maps URLs itself (all four apps).
 - A browser check of a county or city must use a place that still has a page after the quality bar (Taliaferro
   County GA has none; Schley County GA, 5 stores, does).
