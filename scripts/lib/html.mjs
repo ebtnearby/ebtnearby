@@ -272,7 +272,7 @@ function searchForm(home) {
  * the page first (honest lastmod), then fills in the date.
  */
 export function layout({ title, description, path, hero, main, aside = '', after = '', schema = [], noindex = false,
-  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '', appVersion = '', share = null, files = '/', js = '' }) {
+  assetV = '', beacon = '', ga4 = '', tools = false, feed = '', kind = '', appVersion = '', share = null, files = '/', js = '', head = '' }) {
   if (!hero) ({ hero, main, after } = liftHero(main, after));
   const canonical = SITE.origin + path;
   const ld = schema.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('');
@@ -288,7 +288,7 @@ export function layout({ title, description, path, hero, main, aside = '', after
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-${textSizeHead}
+${textSizeHead}${head}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">

@@ -268,6 +268,7 @@ assetFiles.push('assets/js/chainnear.js');
 assetFiles.push('assets/js/near.js');
 assetFiles.push('assets/js/mapapp.js', 'assets/js/map.js', 'assets/css/map.css', 'assets/vendor/leaflet/leaflet.js', 'assets/vendor/leaflet/leaflet.css', 'assets/vendor/leaflet/LICENSE');
 assetFiles.push('assets/js/statemap.js'); // home tile map tooltips, imported by site.js on the home page only
+assetFiles.push('assets/js/home.js'); // home "Near <county>" box, imported by the home page's loader only with a saved location
 const assetV = crypto.createHash('sha1').update(assetFiles.map((f) => fs.readFileSync(path.join(ROOT, f))).join('') + JSON.stringify(MAP)).digest('hex').slice(0, 10);
 // The version shown as the header watermark and in the footer: build day plus the asset hash, so a stale copy is easy to spot.
 const APP_VERSION = `${TODAY.replaceAll('-', '.')}.${assetV.slice(0, 4)}`;

@@ -52,8 +52,10 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - Rollback at any time: repo variable `DATA_BASE` = `/`, then run the update workflow by hand (one site, as before).
 - `deposit-dates` (2026-12-22): EBT deposit dates pages from the owner's design (32 states and the hub
   `/ebt-deposit-dates/`), cut from `main`. Waiting for review. See CLAUDE.md "Deposit dates".
-- `food-access-2` (2026-12-22, from `main`): food access section on county and state pages and `/food-deserts/`.
-  Needs `ebtnearby-data` branch `food-access-2` merged and published (`force=true`) first. Waiting for review.
+- `home-personal` (2026-12-23, from `preview-deposit` at 1472a7e): home page "EBT deposit dates" section for everyone,
+  and with a saved location a "Near <county>" box (closest stores, the state's deposit dates, county and state
+  links) plus the visitor's state marked on the tile map. Waiting for review. See CLAUDE.md "Home: deposit dates
+  and near you".
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
@@ -93,6 +95,7 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
       `scripts/lib/deposit-data.mjs`, update the tables and `checked`, retry the 21 `SKIPPED` states (several only
       failed on 403 or bot checks). Weak sources first: OK, VT, VA, MT.
 - [ ] GA4 custom definition for `key_kind` (event `deposit_pick`).
+- [ ] GA4 custom definition for `link` (event `home_near_click`).
 
 ## Check after the first live run
 - [ ] The state release `state-*` was created and the second run diffs against it.
