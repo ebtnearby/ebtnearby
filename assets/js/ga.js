@@ -173,8 +173,9 @@
   const sheetName = () => { const t = document.getElementById('sheet-title')?.textContent || ''; return SHEETS[t] || (/^ZIP /.test(t) ? 'zip' : 'other'); };
   /** Where on the page an element is: header, hero, list, sidebar, footer, tabbar, sheet, popup... */
   const areaOf = (el) => (AREAS.find(([s]) => el.closest(s)) || [, 'other'])[1];
-  /** Near-me results (sheet, banner, the map's "Stores near me" list) reveal roughly where the visitor is: their store details are never sent. */
-  const nearArea = (el) => !!el.closest('#near-top, .smap-here[data-near]') || (!!el.closest('#sheet') && sheetName() === 'near_me');
+  /** Near-me results (sheet, banner, the map's "Stores near me" list, any list sorted by distance: [data-near-list])
+   *  reveal roughly where the visitor is: their store details are never sent. */
+  const nearArea = (el) => !!el.closest('#near-top, .smap-here[data-near], [data-near-list]') || (!!el.closest('#sheet') && sheetName() === 'near_me');
   window.ebtnArea = areaOf;
   window.ebtnNear = nearArea;
 
@@ -195,7 +196,7 @@
         else if (p.link_type === 'outbound') p.click_url = u.hostname + u.pathname;
       }
     }
-    const store = el.closest('[data-id], .chip');
+    const store = el.closest('[data-id], [data-saved], .chip');
     p.click_text = near && store ? 'store' : clip(p.link_type === 'directions' ? 'Directions' : el.getAttribute('aria-label') || el.textContent);
     const li = el.closest('li');
     if (li && li.parentElement && /^(UL|OL)$/.test(li.parentElement.tagName)) p.position = [...li.parentElement.children].indexOf(li) + 1;

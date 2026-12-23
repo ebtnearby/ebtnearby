@@ -7,6 +7,8 @@ import { countyLabel } from './model.mjs';
 import { chainOf } from './chains.mjs';
 import { cookieLink, gaHead } from './analytics.mjs';
 import { promoTab } from './promo.mjs';
+import { newBadge } from './recent.mjs';
+import { textSizeControl, textSizeHead } from './textsize.mjs';
 
 export const PULLED = '{{PULLED}}'; // replaced with the pull date after the page hash is taken
 
@@ -51,14 +53,14 @@ export function initials(name) {
 }
 
 /** One store as a card. All text is plain HTML; the name opens the pop-up, the bookmark saves (site.js). */
-export function storeItem(s, { seen = '', popup = true } = {}) {
+export function storeItem(s, { seen = '', popup = true, gone = false, more = '' } = {}) {
   const type = TYPE_BY_CODE.get(s.t);
   const dir = directionsUrl(s);
   const name = popup ? `<button type="button" class="sn">${esc(s.n)}</button>` : `<span class="sn">${esc(s.n)}</span>`;
-  return `<li${popup ? ` data-id="${s.id}"` : ''} data-t="${s.t}">`
+  return `<li${popup ? ` data-id="${s.id}"` : ''} data-t="${s.t}"${gone ? ' class="gone"' : ''}>`
     + `<span class="av av-${s.t}" aria-hidden="true">${esc(initials(s.n))}</span>`
     + `<div class="si">${name}<span class="ad">${esc(fullAddress(s))}${s.p ? ' <em>(small farm or home vendor: street address not shown)</em>' : ''}</span>`
-    + `<span class="tt tt-${s.t}">${esc(type.one)}</span>${seen ? `<span class="seen">${esc(seen)}</span>` : ''}</div>`
+    + `<span class="tt tt-${s.t}">${esc(type.one)}</span>${newBadge(s)}${seen ? `<span class="seen">${esc(seen)}</span>` : ''}${more}</div>`
     + '<div class="sa">'
     + (dir ? `<a class="dir" href="${esc(dir)}" target="_blank" rel="noopener nofollow">${I.nav}<span class="lg">Directions</span><span class="sm">Get directions</span></a>` : '')
     + (popup ? `<button type="button" class="bm" aria-pressed="false" aria-label="Save ${esc(s.n)} to My stores">${I.bookmark}</button>` : '')
@@ -255,6 +257,7 @@ export function layout({ title, description, path, hero, main, aside = '', after
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+${textSizeHead}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
@@ -282,6 +285,7 @@ ${ld}
     ${appVersion ? `<span class="ver" aria-hidden="true">v${appVersion}</span>` : ''}
     <a class="logo" href="/" aria-label="EBTNearby home"><span class="mark">${I.pin}</span>EBT<span>Nearby</span></a>
     <nav aria-label="Main"><a href="/#states">States</a><a href="/chains/">Chains</a><a href="/my-stores/">My stores</a><a href="/about/">About</a></nav>
+    ${textSizeControl()}
     <button type="button" class="menu-btn" aria-label="Menu" hidden>${I.menu}</button>
   </div>
   <p class="disclaimer"><span class="wrap">${esc(SITE.disclaimer)} Independent guide · we never ask for your card number or PIN.</span></p>

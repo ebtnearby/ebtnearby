@@ -117,7 +117,7 @@ function listHere(api, list, title) {
   const byJson = new Map();
   for (const p of list) { if (!byJson.has(p.json)) byJson.set(p.json, []); byJson.get(p.json).push(p); }
   return `<h3>${api.esc(title)}</h3>` + [...byJson].map(([json, ps]) =>
-    `<ul class="stores" data-json="${api.esc(json)}">${ps.map((p) => api.itemHTML(p.s, p.st, p.d != null ? `${p.d.toFixed(1)} mi away (straight line)` : '')).join('')}</ul>`).join('');
+    `<ul class="stores" data-json="${api.esc(json)}">${ps.map((p) => api.itemHTML(p.s, p.st)).join('')}</ul>`).join('');
 }
 
 export async function openPlaceMap(box, api) {

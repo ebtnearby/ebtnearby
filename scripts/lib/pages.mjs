@@ -12,6 +12,7 @@ import {
   typeCounts as typeCountsHtml,
 } from './html.mjs';
 import { mapPanel } from './html.mjs';
+import { DATE_NOTE, changeOpts } from './recent.mjs';
 
 /** Hero of a store-list page: "<gold>N stores</gold> take EBT in Place", the date line and type tiles. */
 function listHero(crumbs, n, place, counts, state) {
@@ -412,8 +413,9 @@ export function changesPage(kind, state, list, ctx) {
   const main = `${breadcrumbs(crumbs)}
 <h1>${k.h(n, esc(state.name))}</h1>
 <p class="lead">${intro}</p>
+${DATE_NOTE}
 ${kind === 'added' ? confirmNote : ''}
-${n ? `<ul class="stores dated">${list.map((s) => storeItem(s, { popup: false, seen: `${kind === 'added' ? 'Added' : 'Gone'} ${fmtDay(s.seen)}` })).join('')}</ul>` : empty}
+${n ? `<ul class="stores dated">${list.map((s) => storeItem(s, { popup: false, ...changeOpts(kind, s) })).join('')}</ul>` : empty}
 <p><a href="${esc(state.url)}">All stores that take EBT in ${esc(state.name)}</a> · <a href="/${state.slug}/feed.xml">RSS feed of new and closed stores</a></p>
 ${sourceLine}`;
   return {
@@ -438,10 +440,11 @@ export function changesNational(kind, states, ctx) {
   // States below CHANGES_MIN get a section here instead of a page; "Most recent" covers the states with a page.
   const small = rows.filter((r) => r.list.length && !r.s.changePages?.[kind]);
   const latest = rows.filter((r) => r.s.changePages?.[kind]).flatMap((r) => r.list).sort((a, b) => b.seen.localeCompare(a.seen)).slice(0, 200);
-  const dated = (list) => `<ul class="stores dated">${list.map((s) => storeItem(s, { popup: false, seen: `${kind === 'added' ? 'Added' : 'Gone'} ${fmtDay(s.seen)}` })).join('')}</ul>`;
+  const dated = (list) => `<ul class="stores dated">${list.map((s) => storeItem(s, { popup: false, ...changeOpts(kind, s) })).join('')}</ul>`;
   const main = `${breadcrumbs(crumbs)}
 <h1>${k.h(total, 'the last ' + RECENT_DAYS + ' days')}</h1>
 <p class="lead">Changes in the USDA SNAP retailer data since ${fmtDay(ctx.recentFrom)}, found by comparing each new copy of USDA's list with the one before.</p>
+${DATE_NOTE}
 <section><h2>By state</h2><ul class="cols places">${rows.map((r) => { const u = changesUrl(kind, r.s, r.list.length); const body = `<span>${esc(r.s.name)}</span><b>${num(r.list.length)}</b>`; return `<li>${u ? `<a href="${esc(u)}">${body}</a>` : `<span class="row">${body}</span>`}</li>`; }).join('')}</ul></section>
 ${latest.length ? `<section class="list"><h2>Most recent</h2>${dated(latest)}</section>` : ''}
 ${small.map((r) => `<section class="list"><h2 id="st-${r.s.slug}">${esc(r.s.name)} <small>(${num(r.list.length)})</small></h2>${dated(r.list)}</section>`).join('\n')}

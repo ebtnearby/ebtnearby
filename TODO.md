@@ -7,6 +7,8 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   merged and wired together, visitor wording "updated when USDA updates its list", banner on every first visit.
   Waiting for the owner's review and go before it is pushed to `main`. The feature branches are superseded by it.
 - `priceprint-tab` (2026-12-22): the PricePrint side tab, built on top of `integrate`. Waiting for review.
+- `client-features` (2026-12-22): distance on results, "changed recently" badges, text size, on top of
+  `integrate`. Waiting for review.
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
@@ -56,6 +58,15 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
       county pages show the 2019 supermarket figure. See CLAUDE.md "Context data repository".
   - [ ] Consider moving the Census SNAP-household pull there too, so all yearly context data lives in one place.
   - [ ] Consider the 2025 SNAP-store figure (`sram`) for Connecticut planning regions, which have no 2019 figure.
+- [x] **Distance on results** (owner-approved 2026-12-22), done 2026-12-22 on `client-features`: straight-line
+      distance on every store card once a location is shared, "Sort by distance" (this visit only), never sent to
+      analytics. See CLAUDE.md "Distance, changes badges and text size".
+- [x] **"Changed recently" badges** (owner-approved 2026-12-22), done 2026-12-22: "New: added <date>" on cards,
+      "Stopped taking SNAP on <date>" with the 3 nearest stores that still take SNAP on the stopped pages and in My
+      stores.
+- [x] **Text size toggle** (owner-approved 2026-12-22), done 2026-12-22: normal / large / extra large in the header
+      and the phone menu sheet, kept on the device, applied before first paint.
+- [ ] GA4 custom definitions for the client features: dimensions `on`, `size` (`where` already listed).
 - [ ] QR code on printed lists (needs a small QR encoder; the page address prints as text today).
 - [ ] Store mix bar chart on county pages (counts only; never call it a score).
 - [ ] Gentle QuizBuffet link on help pages only (card safety, partners, about); never on store lists.
