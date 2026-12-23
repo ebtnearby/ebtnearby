@@ -6,6 +6,7 @@ import { ITEMLIST_MAX, SITE, STATE_BY_CODE, TYPE_BY_CODE } from './config.mjs';
 import { countyLabel } from './model.mjs';
 import { chainOf } from './chains.mjs';
 import { cookieLink, gaHead } from './analytics.mjs';
+import { promoTab } from './promo.mjs';
 
 export const PULLED = '{{PULLED}}'; // replaced with the pull date after the page hash is taken
 
@@ -337,6 +338,7 @@ ${after ? `<div class="wrap after">${after}</div>` : ''}
   <div class="sheet-head"><h2 id="sheet-title">Search</h2><button type="button" class="sheet-done">Done</button></div>
   <div id="sheet-body" class="sheet-body" aria-live="polite"></div>
 </section>
+${promoTab()}
 <dialog id="store-pop" aria-labelledby="pop-title"><div class="pop-body"></div><form method="dialog"><button class="pop-close" aria-label="Close">Close</button></form></dialog>
 <script src="/assets/js/site.js?v=${assetV}" defer></script>
 ${analytics}

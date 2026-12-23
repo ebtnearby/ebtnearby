@@ -167,7 +167,7 @@
   const clip = (v, k = 80) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, k);
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const AREAS = [['#consent', 'consent'], ['#store-pop', 'popup'], ['#sheet', 'sheet'], ['.tabbar', 'tabbar'], ['#near-top', 'near_top'],
-    ['.scroll-btns', 'scroll_buttons'], ['#sbar', 'sticky_search'], ['.site-head', 'header'], ['.site-foot', 'footer'], ['.crumbs', 'breadcrumbs'], ['#search', 'search'],
+    ['.scroll-btns', 'scroll_buttons'], ['#promo', 'side_tab'], ['#sbar', 'sticky_search'], ['.site-head', 'header'], ['.site-foot', 'footer'], ['.crumbs', 'breadcrumbs'], ['#search', 'search'],
     ['.hero', 'hero'], ['.faq', 'faq'], ['.sidebar', 'sidebar'], ['.filters', 'filters'], ['.smap', 'map'], ['.stores', 'list'], ['.tools', 'tools'], ['main', 'main'], ['.after', 'after']];
   const SHEETS = { Search: 'search', 'Near you': 'near_me', Menu: 'menu', 'Get the app': 'app' };
   const sheetName = () => { const t = document.getElementById('sheet-title')?.textContent || ''; return SHEETS[t] || (/^ZIP /.test(t) ? 'zip' : 'other'); };

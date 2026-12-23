@@ -133,6 +133,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/lib/census.mjs` | SNAP household share (ACS S2201); `normPlace`, `findCounty` (county matching) |
 | `scripts/lib/foodaccess.mjs` | Food access line from `ebtnearby-data` (`food-access.json`) |
 | `scripts/lib/embed.mjs` | The partner embed box `/embed/?zip=` |
+| `scripts/lib/promo.mjs` | Sister-site side tab: `PROMO_SITES` (PricePrint today), `PROMO_UTM`, `promoTab()` (tab + drawer template) |
 | `scripts/lib/notfound.mjs` | The smart 404 page and its indexes (`/nf/`), made from the final page list |
 | `scripts/lib/analytics.mjs` | Build side of analytics: `withKinds` (page_type per page function), `pageContext`, `gaHead`, `cookieLink`, the embed's `embedSender` |
 | `scripts/lib/safety.mjs` | Hard-rule checks on every page, including `checkAnalytics` and the map rule |
@@ -140,7 +141,7 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `scripts/serve.mjs` | Local preview of `dist/` (clean URLs, 404.html with status 404); `node scripts/serve.mjs <port>` |
 | `scripts/test.mjs`, `scripts/tests/*.test.mjs` | Unit tests + built-site checks (`node --test`) |
 | `scripts/tests/map.browser.mjs`, `site.browser.mjs` | Headless Chrome checks (need Playwright; not in `test.mjs`) |
-| `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; last block: the sticky search bar) |
+| `assets/css/site.css`, `assets/js/site.js`, `assets/sw.js`, `assets/icons/`, `assets/favicon.svg` | Loaded with every page (site.js: search, sheet, near me, pop-up, filters, My stores, PWA; second to last block: the sticky search bar; last block: the sister-site side tab) |
 | `assets/js/ga.js` | GA4 sender, cookie banner, site-wide events (only when `GA4_ID` is set) |
 | `assets/js/map.js`, `assets/css/map.css`, `assets/vendor/leaflet/` | Maps, imported by site.js only on tap; self-hosted Leaflet 1.9.4 (BSD-2, `LICENSE` beside it) |
 | `assets/js/notfound.js`, `notfound-guess.js`, `assets/css/notfound.css` | 404 only: reads the missing address, "Did you mean" links (guess logic is pure, tested in Node) |
@@ -329,6 +330,31 @@ To find missing chains: count unmatched name stems over the snapshot (see git hi
 - **Asset version:** one hash over every asset file plus `MAP` (`assetV` in build.mjs), stamped into `?v=` and
   `sw.js`. A new asset file goes in `assetFiles` there (the 404 files have their own version in notfound.mjs).
 
+## Sister-site side tab (since 2026-12-22, owner: "we need a pull to add priceprint for people to use")
+- **What:** a vertical tab on the right edge, "Grocery prices", opening a small drawer about **PricePrint**
+  (`https://priceprint.artivicolab.com/`, the owner's own free grocery price tracker: private, in the browser, no
+  account): name, one plain sentence, a big gold "Open PricePrint" link (new tab, `rel="noopener"`, with
+  `PROMO_UTM` = `utm_source=ebtnearby&utm_medium=referral&utm_campaign=sidetab`) and "Made by the team behind
+  EBTNearby. Not part of SNAP or any government program."
+- **Data:** `PROMO_SITES` in `scripts/lib/promo.mjs`. Another sister site = one more entry (plain text, no dashes);
+  the drawer lists them in order. `PROMO_LABEL` is the tab text.
+- **Weight:** `layout()` writes `promoTab()` after the sheet: the tab (`<div id="promo" hidden>`) and a
+  `<template id="promo-tpl">` with the drawer, about 0.45 KB gz per page with the CSS and JS. site.js (last block)
+  builds the drawer from the template on the first open. Without JavaScript nothing shows. Not on `/embed/` (its
+  own page).
+- **Behaviour** (QuizBuffet's "More from us" tab and DOTDecoded's edge tabs, adapted): 44 px wide, 14 px bold
+  label, `--tint` fill, floats over the text. Tap or click pins it open; mouse hover and keyboard focus open it;
+  Escape, Close, a tap outside or the mouse leaving (not pinned) tuck it back, focus back on the tab.
+  `aria-expanded`, `aria-controls`. **Dim at rest** (opacity .55), full while the page scrolls, on hover, focus and
+  open. **Peeks** out for 4 s once per browser session (`sessionStorage` `ebtn-promo-peek`), never with reduced
+  motion, never while hidden (so not under the first-visit cookie banner).
+- **Never in the way:** its bottom edge is `max(--promo-bot, 30vh)`, and `--promo-bot` clears the scroll buttons
+  plus the tab bar on phones (188 px) or the docked `#sbar` from 641 px (`body.sbar-on`, `--sbar-h` + 132 px).
+  Hidden while `body.consent-open`, while the search sheet or the store pop-up is open, over an open map
+  (`.away`, site.js measures `.smap-map` against the tab so the map's zoom and attribution stay usable), in print.
+- **Analytics:** `promo_open` (not for the automatic peek) and `promo_click`, through `window.track`; clicks also
+  count as `ui_click` with `click_area` `side_tab`.
+
 ## Maps (owner 2026-12-22: "a light map version like the one in the lawyer project")
 Same approach as the contractors site (`js/shared/maps.mjs` there): self-hosted Leaflet, OpenStreetMap tiles, no
 API key, loaded only when asked. **Nothing map-related loads with a page** (no Leaflet, no map.js, no tile): first
@@ -507,7 +533,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 |---|---|---|
 | `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chains`, `my_stores`, `card_safety`, `partners`, `about`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
 | `scroll`, `user_engagement` | `ga.js` | `percent_scrolled` 25, 50, 75, 90 (pages at least 1.25 screens tall); engaged time in `_et` when the page is hidden |
-| `ui_click` | `ga.js`, every link, button, summary and option | `click_kind` (`link`, `button`, `summary`), `click_area` (`header`, `hero`, `search`, `sticky_search`, `breadcrumbs`, `filters`, `map`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area), `click_id`, `position` (place in its list, or tab number) |
+| `ui_click` | `ga.js`, every link, button, summary and option | `click_kind` (`link`, `button`, `summary`), `click_area` (`header`, `hero`, `search`, `sticky_search`, `breadcrumbs`, `filters`, `map`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `side_tab`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area), `click_id`, `position` (place in its list, or tab number) |
 | `faq_open`, `section_open` | `ga.js`, a `<details>` opened | `question`, `position`; other sections: `section`, `click_area` |
 | `print`, `theme_change`, `js_error`, `confirm_note_view`, `offline_view` | `ga.js` | print: `list_count`; theme: `theme`; error: `error_message`, `error_source` (file:line; also promise rejections; at most 5 a page); confirm note: the "Call the store to confirm" box came on screen (once a page); offline: `pages` opened with no signal since the last hit (sent once back online) |
 | `consent_choice` | `ga.js`, after Accept (a Decline is never sent) | `choice` (`granted`), `via` (`banner`, `settings`) |
@@ -525,6 +551,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `search_bar_open`, `search_bar_use` | `site.js` (last block), the sticky search bar from 641px, only while the form is docked | open: `via` (`sticky`), `how` (`click`, `slash`); use: `via` (`sticky`), `kind` (`submit`, `pick`, `near`, `type`), `type` (type code or `all`, kind `type` only). Never the query text (the `search` event already carries it, masked) |
 | `not_found_view`, `not_found_click` | `notfound.js`, the 404 page | view: `missing_path` (no query or hash; emails and 6+ digit runs masked), `guess_st`, `guess_kind` (first guess's kind or `none`), `suggestions`; click: `position`, `link_kind`, `link_path`, `missing_path` |
 | `map_open`, `map_pin_click` | `map.js` (through site.js `mapApi.track`) | open: `where` (`county`, `city`, `zip`, `store`), `stores` (points on the map); pin: `type` (store type code). Never the visitor's position; stores in the map's "Stores near me" list are near-me (ga.js `nearArea`) |
+| `promo_open`, `promo_click` | `site.js` (last block), the sister-site side tab | `site` (`priceprint`), `placement` (`sidetab`); open: `via` (`tap`, `hover`, `focus`; the automatic peek sends nothing); click: `seconds` since it opened |
 | `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `results` (-1 when the list failed), `zip_given`, `parent_host`; click: `link` (`see_all`, `logo`), `parent_host` |
 
 ## Context data repository (owner 2026-12-22): `ebtnearby/ebtnearby-data`
