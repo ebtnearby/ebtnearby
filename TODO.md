@@ -7,7 +7,7 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - [ ] Cloudflare Pages project `ebtnearby` (Direct Upload); attach ebtnearby.com.
 - [ ] GitHub secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; optional `INDEXNOW_KEY`,
       `CENSUS_API_KEY` (free), `CF_BEACON_TOKEN`.
-- [ ] GitHub variables: `EBT_STATES=all`; optional `GA4_ID` (turns on Report a problem).
+- [ ] GitHub variables: `EBT_STATES=all`. `GA4_ID` set to `G-FTBNMV7NS1` (2026-12-22; turns on Report a problem).
 - [ ] Run "Weekly build" by hand once (first run: no diff, no guard).
 - [ ] Spot-check 2 or 3 stores in the official USDA SNAP Retailer Locator (feed vs site already matched 10/10).
 - [ ] Submit `https://ebtnearby.com/sitemap.xml` to Google Search Console and Bing Webmaster Tools.
