@@ -62,7 +62,7 @@ const bar = (page) => page.evaluate(() => { const b = document.getElementById('s
   ok(await page.locator('#consent').isVisible(), 'US: banner on the first visit (owner 2026-12-22)');
   ok(ev('page_view').length === 1, 'US: counted before a choice');
   const ch = await page.evaluate(() => { const r = document.getElementById('consent').getBoundingClientRect(); return { h: r.height, cookies: document.getElementById('consent').textContent }; });
-  ok(/_ga\b/.test(ch.cookies) && /_ga_[A-Z0-9]+/.test(ch.cookies), 'US: banner names the two GA cookies');
+  ok(/Google Analytics/.test(ch.cookies) && /two small cookies/.test(ch.cookies) && /2 years/.test(ch.cookies), 'US: banner says in plain words what is counted and which cookies (names on /about/#privacy)');
   await page.click('#consent button[data-choice="granted"]'); await wait(300);
   ok(await page.locator('#consent').count() === 0, 'US: Accept closes it');
   await page.evaluate(() => scrollTo(0, 1500)); await wait(500);

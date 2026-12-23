@@ -481,8 +481,9 @@ Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
   banner informs and offers Decline). Decline, on the banner or later under "Cookie settings" (footer link
   `data-cookie-settings`, `/about/#privacy` without JS), stops sending and deletes `_ga` and `_ga_<id>`.
   Google judges the region by IP; a browser cannot, so the time zone stands in.
-- **Banner** (`ga.js` `banner()`, CSS "cookie banner" at the end of site.css): names the cookies plainly: "We
-  count visits with two Google Analytics cookies, _ga and _ga_<id> (kept up to 2 years)", then "Nothing is counted
+- **Banner** (`ga.js` `banner()`, CSS "cookie banner" at the end of site.css): says in plain words (owner 2026-12-22: cookie
+  names confused readers, so they live on /about/#privacy only): "We use Google Analytics to count visits. It saves
+  two small cookies for up to 2 years, with no name or card details.", then "Nothing is counted
   until you tap Accept." (EEA/UK/CH) or "Tap Decline to stop it.", and that saved stores, filters and offline
   pages stay on the device and are never sent. Two equal buttons (Decline, Accept), theme tokens for light and
   dark. Phones: a compact card (15.5 px text, 44 px buttons, about 190 px tall at 375 px) just above the tab bar,

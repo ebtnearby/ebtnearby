@@ -651,3 +651,25 @@ body.consent-open { padding-bottom: 180px; }
 @media (prefers-reduced-motion: reduce) { .promo.open, .promo.closing { animation: none; } .promo-tab { transition: none; } }
 body.consent-open .promo, body.sheet-open .promo, body:has(#sheet:not([hidden])) .promo, body:has(#store-pop[open]) .promo { display: none !important; }
 @media print { .promo { display: none !important; } }
+
+/* "Closest to you" strip, easier to read (owner 2026-12-22): bigger text, a plain dark label, each chip shows the type small on top and the store name under it,
+   chips wrap on computers instead of being cut off; on phones they scroll sideways with a fade on the right edge as the hint. */
+.near-top { font-size: 1rem; }
+.near-top .wrap { gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+.near-top-h { color: var(--ink); font-size: .95rem; text-transform: none; letter-spacing: 0; margin-right: 2px; }
+.near-top .chip { display: inline-grid; grid-template-columns: auto auto; column-gap: 10px; row-gap: 1px; align-items: baseline; padding: 7px 14px; border: 1px solid var(--gold-line); }
+.near-top .chip b { grid-column: 1 / -1; font-size: .74rem; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+.near-top .chip .sn { font-size: 1rem; font-weight: 700; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.near-top .chip .sn:hover, .near-top .chip .sn:focus-visible { color: var(--tint); text-decoration: underline; }
+.near-top .chip .mi { color: var(--tint); font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (min-width: 641px) { .near-top .wrap { flex-wrap: wrap; overflow: visible; white-space: normal; } }
+@media (max-width: 640px) { .near-top .wrap { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 32px; } }
+
+/* Green scroll bars in the brand colours (owner 2026-12-22), light and dark. Phones use the system overlay bar. */
+html { scrollbar-color: var(--g-500) var(--bg); }
+@media (prefers-color-scheme: dark) { html { scrollbar-color: var(--tint) var(--bg); } }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--g-500); border-radius: 999px; border: 3px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: var(--g-600); }
+@media (prefers-color-scheme: dark) { ::-webkit-scrollbar-thumb { background: var(--tint); } ::-webkit-scrollbar-thumb:hover { background: #7fd6ad; } }

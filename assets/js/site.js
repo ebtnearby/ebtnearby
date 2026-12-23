@@ -513,7 +513,7 @@
     if (!top) return;
     const chips = TOP_TYPES.map((t) => found.find((x) => x.s.t === t && x.d <= 30)).filter(Boolean);
     top.innerHTML = '<div class="wrap"><span class="near-top-h">Closest to you</span>' + chips.map((x) =>
-      `<span class="chip" data-json="${esc(x.json)}" data-id="${x.s.id}"><b>${esc(TYPES[x.s.t])}</b> <button type="button" class="sn">${esc(x.s.n)}</button> <span>${x.d.toFixed(1)} mi</span></span>`).join('') + '</div>';
+      `<span class="chip" data-json="${esc(x.json)}" data-id="${x.s.id}"><b>${esc(TYPES[x.s.t])}</b> <button type="button" class="sn">${esc(x.s.n)}</button> <span class="mi">${x.d.toFixed(1)} mi</span></span>`).join('') + '</div>';
     top.hidden = !chips.length;
   }
   async function showNear(me, { quiet = false } = {}) {

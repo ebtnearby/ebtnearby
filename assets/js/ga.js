@@ -144,7 +144,7 @@
     box.id = 'consent'; box.className = 'consent'; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Cookie choice');
     // Says plainly which cookies: GA4's two first-party cookies; everything else stays on the device.
     const first = consent === 'ask' ? 'Nothing is counted until you tap Accept.' : 'Tap Decline to stop it.';
-    box.innerHTML = `<p>We count visits with two Google Analytics cookies, <b>_ga</b> and <b>_ga_${TID.slice(2)}</b> (kept up to 2 years). ${first} `
+    box.innerHTML = `<p>We use Google Analytics to count visits. It saves two small cookies for up to 2 years, with no name or card details. ${first} `
       + 'Saved stores, filters and offline pages stay on this device and are never sent. <a href="/about/#privacy">How we use data</a></p>'
       + '<div class="consent-btns"><button type="button" data-choice="denied">Decline</button><button type="button" class="on" data-choice="granted">Accept</button></div>';
     box.addEventListener('click', (e) => {
