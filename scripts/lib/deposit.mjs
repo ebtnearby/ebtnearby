@@ -126,14 +126,14 @@ function pickerHtml(m) {
     ? `<p class="dp-nojs">Your day: the <b>${ordinal(m.first)}</b> of every month.</p>`
     : '<p class="dp-nojs">Find your day in the full schedule below.</p>';
   return `<section id="dep-find" class="dp-card" data-private aria-labelledby="dp-title"><h2 id="dp-title" class="dp-kick">Find my day</h2>${head}${rows}`
-    + `<div class="dp-out" aria-live="polite">${nojs}${m.key === 'single' ? '' : '<p class="dp-hint">Pick to see your day and the date of your next deposit.</p>'}</div></section>`;
+    + `<div class="dp-out"><div class="dp-say" aria-live="polite">${nojs}${m.key === 'single' ? '' : '<p class="dp-hint">Pick to see your day and the date of your next deposit.</p>'}</div></div></section>`;
 }
 
 /** Inline data for deposit.js: the key map, calendar labels and the words it needs. */
-function pageData(m) {
+function pageData(m, name) {
   const more = { digits2: 'Now pick the other digit.', 'month-half': 'Now pick the other one.' }[m.key] || '';
   const check = m.notes?.find((n) => /check your notice/i.test(n)) ? 'If your case is older, your date may differ. Check your notice.' : '';
-  return JSON.stringify({ key: m.key, map: m.map, labels: m.labels, time: m.time || '', single: m.key === 'single' ? m.first : 0, more, check }).replace(/</g, '\\u003c');
+  return JSON.stringify({ key: m.key, map: m.map, labels: m.labels, time: m.time || '', single: m.key === 'single' ? m.first : 0, more, check, first: m.first, last: m.last, name }).replace(/</g, '\\u003c');
 }
 
 /** One state's page. `state` is the model's state (name, slug, url, stores); `built` the codes with a page. */
@@ -171,7 +171,7 @@ export function depositPage(state, built, today) {
 <section class="dep-cal-sec"><h2 id="dep-cal-title">${monthName(mo - 1)} ${y} at a glance</h2><div id="dep-cal" class="dcal-box">${calendarHtml(y, mo - 1, m.labels)}</div>${legend}</section>
 </div>
 ${faq}
-<script type="application/json" id="dep-data">${pageData(m)}</script>`;
+<script type="application/json" id="dep-data">${pageData(m, name)}</script>`;
   return {
     path: depositUrl(state),
     title: `When does EBT reload in ${name}? SNAP deposit dates`,

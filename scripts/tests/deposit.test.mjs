@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { DIST, SITE, STATES, STATE_BY_CODE } from '../lib/config.mjs';
-import { calendarHtml, daysIn, keyOf, longDate, nextDeposit, ordinal } from '../../assets/js/deposit.js';
+import { calendarHtml, daysIn, keyOf, longDate, nextDeposit, ordinal, parts, shortLeft, windowStatus } from '../../assets/js/deposit.js';
 import { DEPOSIT, DEPOSIT_CHECKED, SKIPPED } from '../lib/deposit-data.mjs';
 import { DEPOSIT_HUB, depositModel, depositUrl } from '../lib/deposit.mjs';
 
@@ -40,6 +40,25 @@ test('next deposit: month ends and leap years', () => {
   assert.deepEqual([n.y, n.m, n.d], [2027, 2, 31], 'no Feb 31: next is Mar 31');
   n = nextDeposit(30, D(2027, 1, 31));
   assert.deepEqual([n.y, n.m, n.d], [2027, 2, 30], 'Jan 31, day 30 -> skips February');
+});
+
+test('countdowns: window status, time parts and short words', () => {
+  const a = windowStatus(1, 5, D(2026, 12, 3));
+  assert.equal(a.open, true);
+  assert.deepEqual([a.next.y, a.next.m, a.next.d], [2027, 0, 1], 'open: the next round is next month');
+  const b = windowStatus(5, 23, D(2026, 12, 2));
+  assert.equal(b.open, false);
+  assert.deepEqual([b.next.m, b.next.d, b.next.days], [11, 5, 3], 'before: later this month');
+  const c = windowStatus(1, 10, D(2026, 12, 24));
+  assert.deepEqual([c.open, c.next.y, c.next.m, c.next.d], [false, 2027, 0, 1], 'after: next month');
+  assert.equal(windowStatus(10, 10, D(2026, 12, 10)).open, true, 'single day: open on the day');
+  assert.deepEqual(parts(((2 * 24 + 3) * 60 + 4) * 60e3 + 5e3), { d: 2, h: 3, m: 4, s: 5 });
+  assert.deepEqual(parts(-5), { d: 0, h: 0, m: 0, s: 0 }, 'never negative');
+  assert.equal(shortLeft(((7 * 24 + 19) * 60) * 60e3), '7 days 19 hr');
+  assert.equal(shortLeft(24 * 3600e3), '1 day');
+  assert.equal(shortLeft((5 * 60 + 12) * 60e3), '5 hr 12 min');
+  assert.equal(shortLeft(12 * 60e3 + 30e3), '12 min');
+  assert.equal(shortLeft(20e3), 'under a minute');
 });
 
 test('picker keys', () => {

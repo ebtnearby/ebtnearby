@@ -34,6 +34,33 @@ export function nextDeposit(day, today) {
   return null;
 }
 
+/**
+ * Where a state's deposit window stands today: { open, next }. `open` when today is one of the window's days
+ * (first to last, counting both); `next` is the next first day of the window after today.
+ */
+export function windowStatus(first, last, today) {
+  const open = today.d >= first && today.d <= last;
+  // While open, the next round is next month's (today.d + 1 is past `first`, so nextDeposit moves on a month).
+  return { open, next: nextDeposit(first, open ? { ...today, d: today.d + 1 } : today) };
+}
+
+/** Whole days, hours, minutes and seconds in `ms` (never negative). */
+export function parts(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  return { d: Math.floor(t / 86400), h: Math.floor(t / 3600) % 24, m: Math.floor(t / 60) % 60, s: t % 60 };
+}
+
+/** Short words for a time left: "3 days 4 hr", "5 hr 12 min", "12 min", "under a minute". */
+export function shortLeft(ms) {
+  const p = parts(ms);
+  if (p.d) return `${p.d} ${p.d === 1 ? 'day' : 'days'}${p.h ? ` ${p.h} hr` : ''}`;
+  if (p.h) return `${p.h} hr ${p.m} min`;
+  return p.m ? `${p.m} min` : 'under a minute';
+}
+
+/** Local midnight that starts the deposit day { y, m, d } (the visitor's own clock). */
+export const startOf = (n) => new Date(n.y, n.m, n.d).getTime();
+
 /** "Monday, January 5, 2027" */
 export const longDate = (n) => `${n.weekday}, ${MONTHS[n.m]} ${n.d}, ${n.y}`;
 
@@ -73,7 +100,7 @@ if (typeof document !== 'undefined') {
   const card = document.getElementById('dep-find');
   if (data && card) {
     const track = (name, params) => { try { if (typeof window.track === 'function') window.track(name, params); } catch { /* never break the page */ } };
-    const out = card.querySelector('.dp-out');
+    const out = card.querySelector('.dp-say');
     const now = () => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth(), d: t.getDate() }; };
     const picks = [];
     let mine = 0;
@@ -88,12 +115,73 @@ if (typeof document !== 'undefined') {
       if (calHead) calHead.textContent = `${MONTHS[t.m]} ${t.y} at a glance`;
     };
 
+    // Countdowns (owner 2026-12-24: "ebt deposit dates timers, that show them when payment bout to hit"; "dont
+    // increase those card size"). Both sit in the answer box, outside its aria-live part, so a screen reader is not
+    // read every tick: before a pick, the state's window line in place of the hint; after a pick (single-day states
+    // at once), a compact days/hours/min/sec row counting to the start of the day on the visitor's own clock.
+    const box = card.querySelector('.dp-out');
+    const win = document.createElement('p');
+    win.className = 'dp-win';
+    win.setAttribute('aria-hidden', 'true');
+    const cd = document.createElement('div');
+    cd.className = 'dp-cd';
+    cd.setAttribute('aria-hidden', 'true');
+    cd.hidden = true;
+    box.append(win, cd);
+    card.querySelector('.dp-hint')?.remove();
+    let target = 0, myDay = 0;
+    const UNITS = [['d', 'days', 'day'], ['h', 'hrs', 'hr'], ['m', 'min', 'min'], ['s', 'sec', 'sec']];
+    const drawTimer = () => {
+      win.hidden = !!myDay || data.key === 'single';
+      if (!myDay) { cd.hidden = true; target = 0; return; }
+      const n = nextDeposit(myDay, now());
+      cd.hidden = false;
+      if (n.today) {
+        cd.className = 'dp-cd dp-cd-today';
+        cd.innerHTML = '<p class="dp-cd-big">Today is your day</p>';
+        target = 0;
+        return;
+      }
+      target = startOf(n);
+      cd.className = `dp-cd${target - Date.now() < 864e5 ? ' dp-cd-soon' : ''}`;
+      cd.innerHTML = `<p class="dp-cd-kick">${target - Date.now() < 864e5 ? 'Almost here' : 'Counting down'}</p><div class="dp-cd-row">${UNITS.map(([u]) => `<span><b data-u="${u}">0</b><small data-l="${u}"></small></span>`).join('')}</div>`;
+      tick();
+    };
+    const winText = () => {
+      const w = windowStatus(data.first, data.last, now());
+      const span = data.first === data.last ? `the ${ordinal(data.first)}` : `the ${ordinal(data.first)} to ${ordinal(data.last)}`;
+      if (w.open) return `${data.name} deposits are going out now (${span}).`;
+      return `Next ${data.name} deposits start in ${shortLeft(startOf(w.next) - Date.now())}.`;
+    };
+    const tick = () => {
+      const w = winText();
+      if (win.textContent !== w) win.textContent = w;
+      if (!myDay) return;
+      if (!target) { if (!nextDeposit(myDay, now()).today) drawTimer(); return; }
+      const left = target - Date.now();
+      if (left <= 0) { drawTimer(); return; }
+      const p = parts(left);
+      for (const [u, many, one] of UNITS) {
+        const b = cd.querySelector(`[data-u="${u}"]`), l = cd.querySelector(`[data-l="${u}"]`);
+        if (!b) continue;
+        const v = u === 'd' ? String(p.d) : String(p[u]).padStart(2, '0');
+        if (b.textContent !== v) b.textContent = v;
+        const lw = p[u] === 1 ? one : many;
+        if (l.textContent !== lw) l.textContent = lw;
+      }
+      if (left < 864e5 && !cd.classList.contains('dp-cd-soon')) drawTimer();
+    };
+    setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
     const say = (day) => {
       const n = nextDeposit(day, now());
       const when = n.today ? `Today, ${longDate(n)}` : longDate(n);
       out.innerHTML = `<p class="dp-day">Your day: the <b>${ordinal(day)}</b> of every month</p>`
         + `<p class="dp-next">Next deposit: <b>${escHtml(when)}</b>${data.time ? `, ${escHtml(data.time)}` : ''}.</p>`
         + (data.check ? `<p class="dp-check">${escHtml(data.check)}</p>` : '');
+      myDay = day;
+      drawTimer();
       return n;
     };
 
@@ -110,9 +198,9 @@ if (typeof document !== 'undefined') {
         row.querySelectorAll('button[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         picks[i] = b.dataset.v;
         const k = keyOf(data.key, picks);
-        if (k == null) { out.innerHTML = `<p>${escHtml(data.more)}</p>`; return; }
+        if (k == null) { myDay = 0; drawTimer(); out.innerHTML = `<p>${escHtml(data.more)}</p>`; return; }
         const day = data.map[k];
-        if (!day) { out.innerHTML = '<p>That one is not in the official table. Check your approval notice or call the number on the back of your card.</p>'; return; }
+        if (!day) { myDay = 0; drawTimer(); out.innerHTML = '<p>That one is not in the official table. Check your approval notice or call the number on the back of your card.</p>'; return; }
         mine = day;
         say(day);
         drawCal();
@@ -120,5 +208,6 @@ if (typeof document !== 'undefined') {
       });
     }
     drawCal();
+    tick();
   }
 }

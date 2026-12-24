@@ -408,6 +408,22 @@ the build prints what each cut (`cut:` line) and the pages by kind; report those
   `depositModel` throws on a missing or doubled key), remove it from `SKIPPED`, build, run
   `scripts/tests/deposit.test.mjs` and `deposit.browser.mjs`.
 - **Weight:** deposit.js 2.9 KB gz, loaded only on these pages; site.css grew 1.3 KB gz (13.0 to 14.4 KB) for every page.
+- **Countdowns (owner 2026-12-24: "ebt deposit dates timers, that show them when payment bout to hit"; "dont
+  increase those card size ... or do like a watermark timer in the background"):** all in the visitor's browser
+  from the same official days, counting to the START of the day on the visitor's own clock (the official `time`
+  is said beside it where the state gives one; we never claim an hour the state does not). Math in deposit.js
+  (`windowStatus`, `parts`, `shortLeft`, `startOf`, tested in deposit.test.mjs).
+  - Deposit page card: before a pick, "Next <State> deposits start in 7 days 19 hr." (or "going out now") in place
+    of the hint; after a pick (single-day states at once), a compact days/hrs/min/sec row under the answer, gold
+    ring and "Almost here" under 24 hours, "Today is your day" on the day. The answer box is now
+    `.dp-out > .dp-say[aria-live]`: the timers sit outside the live part and are `aria-hidden` (the answer says
+    the date), so screen readers are not read every second. Nothing is stored or sent (the card is `data-private`).
+  - Home tiles: `cdEl()` + the inline `DEP_TICK` script in home.mjs (every `[data-dcd="first,last"]`, every 30 s):
+    "Now" while today is in the window, else "In 9d 19h" (dot under a day). Absolute in the tile's free right corner
+    from 900 px; under 900 px a big faint watermark behind the text. aria-hidden, in the HTML empty, so no tile
+    grows and nothing moves. The Near box shows the same at the right of its "<State> deposit dates" heading
+    ("Going out now" / "In 11d 19h"; home.js calls `window.ebtnDepTick` after drawing); box heights unchanged.
+  - Weight (gzip -9): deposit.js 2.8 to 4.4 KB, home.js 4.5 to 4.7 KB, site.css +0.5 KB, home HTML about +0.4 KB.
 
 ## Home: deposit dates and near you (owner 2026-12-23)
 Owner: "why the home page does not have the ebt deposit dates??? it should have at least some and when someone pin

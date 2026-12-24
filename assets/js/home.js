@@ -31,7 +31,10 @@ const css = `.nh { border: 1.5px solid #1d2a24; border-radius: 20px; background:
 .nh-foot { display: flex; align-items: center; gap: .75rem; height: 2.75rem; margin: 0; border-top: 1px solid rgba(29, 42, 36, .14); font-size: .85rem; line-height: 1.2rem; color: #4b5a53; white-space: nowrap; overflow: hidden; }
 .nh-foot a { flex: none; max-width: 70%; font-weight: 700; color: #23614b; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 2.75rem; }
 .nh-foot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.nh-dep { border-radius: 14px; background: #f6f1e4; padding: .7rem .9rem; height: 10.6rem; overflow: hidden; }
+.nh-dep { border-radius: 14px; background: #f6f1e4; padding: .7rem .9rem; height: 10.6rem; overflow: hidden; position: relative; }
+.nh-dep h3 { padding-right: 6.2rem; }
+.nh-cd { position: absolute; top: .7rem; right: .9rem; height: 1.6rem; line-height: 1.6rem; font-style: normal; font-weight: 800; font-size: .85rem; color: #23614b; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nh-cd[data-st="soon"]::before, .nh-cd[data-st="open"]::before { content: ''; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; margin-right: .4rem; vertical-align: .05rem; }
 .nh-when { margin: .1rem 0 0; height: 1.9rem; font-size: 1rem; line-height: 1.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nh-when b { font-size: 1.35rem; letter-spacing: -.02em; }
 .nh-rule { margin: 0; height: 2.5rem; font-size: .85rem; line-height: 1.25rem; color: #4b5a53; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -50,7 +53,7 @@ const css = `.nh { border: 1.5px solid #1d2a24; border-radius: 20px; background:
 }
 @media (prefers-color-scheme: dark) {
   .nh { border-color: rgba(255, 255, 255, .3); background: var(--card); color: var(--ink); }
-  .nh-kick { color: var(--tint); }
+  .nh-kick, .nh-cd { color: var(--tint); }
   .nh h3, .nh-meta, .nh-wait, .nh-foot, .nh-rule { color: var(--ink-2); }
   .nh-meta b { color: var(--ink); }
   .nh-list li, .nh-wait, .nh-foot { border-color: rgba(255, 255, 255, .12); }
@@ -95,8 +98,9 @@ export function start(api) {
         + `<p class="nh-rule">We have not found an official page with the whole ${esc(name)} schedule. Your approval notice lists your date, or call the number on the back of your card.</p>`
         + `<a class="nh-btn" href="${esc(data.hub)}" data-nh="deposit_hub">Other states</a></div>`;
     }
-    const [when, rule, single, url] = d;
+    const [when, rule, single, url, first, last] = d;
     return `<div class="nh-dep"><h3>${esc(name)} deposit dates</h3><p class="nh-when">${single ? `On <b>${esc(when)}</b> of every month` : `<b>${esc(when)}</b> of every month`}</p>`
+      + `<em class="nh-cd" data-dcd="${first},${last}" data-o="Going out now" data-p="In" aria-hidden="true"></em>`
       + `<p class="nh-rule">${single ? 'Everyone in the state gets benefits on the same day.' : `Your day depends on ${esc(rule)}.`}</p>`
       + `<a class="nh-btn" href="${esc(url)}" data-nh="deposit">${single ? `See the ${esc(name)} calendar` : `Find my day in ${esc(name)}`}</a></div>`;
   }
@@ -151,6 +155,7 @@ export function start(api) {
       `<div class="nh-stores"><h3>Closest stores</h3>${stores}<p class="nh-foot"><a href="${esc(c0.url)}" data-nh="county">All stores in ${esc(c0.label)}</a> <span>Straight line, not driving distance.</span></p></div>`
       + depositHtml(c0.st, st.n)
       + `<div class="nh-links"><a href="${esc(st.u)}" data-nh="state">${esc(st.n)}: ${num(st[''] || 0)} stores</a><a href="#states" data-nh="map">${esc(c0.st)} on the map</a></div>`);
+    if (typeof window.ebtnDepTick === 'function') window.ebtnDepTick();
   }
 
   box.addEventListener('click', (e) => {

@@ -921,6 +921,16 @@ p.fmd { margin: 10px 0; }
 .dp-out p + p { margin-top: 6px; }
 .dp-out b { color: var(--gold); }
 .dp-check { color: rgba(255, 255, 255, .85); font-size: .88rem; }
+.dp-win { margin: 0 !important; }
+/* Countdown in the answer box (deposit.js): a compact row, aria-hidden (the answer above says the date). */
+.dp-cd { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .16); }
+.dp-cd-kick { font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px !important; }
+.dp-cd-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.dp-cd-row span { display: flex; align-items: baseline; justify-content: center; gap: 4px; background: rgba(255, 255, 255, .08); border-radius: 8px; padding: 5px 2px; }
+.dp-cd-row b { font-size: 1.35rem; line-height: 1.2; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.dp-cd-row small { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: rgba(255, 255, 255, .88); }
+.dp-cd-soon .dp-cd-row span { box-shadow: inset 0 0 0 1.5px var(--gold); }
+.dp-cd-big { font-size: 1.2rem; font-weight: 800; color: var(--gold); }
 .dep-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 32px; align-items: start; }
 .dep-grid h2, .dep-faq h2 { font-size: clamp(1.4rem, 3vw, 1.75rem); letter-spacing: -.03em; margin: 0 0 14px; }
 .dtab { width: 100%; border-collapse: collapse; border-top: 1.5px solid var(--ink); }
@@ -1002,12 +1012,17 @@ table.data td { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dep-tiles span { font-weight: 700; font-size: .95rem; }
 .dep-tiles b { font-size: 1.3rem; font-weight: 800; letter-spacing: -.025em; line-height: 1.2; margin-top: 2px; }
 .dep-tiles small { color: #4b5a53; font-size: .84rem; }
+.dep-tiles a { position: relative; }
+.dep-tiles .dep-cd { position: absolute; right: 14px; bottom: 11px; pointer-events: none; font-style: normal; font-weight: 800; font-size: .84rem; line-height: 1.3; color: #23614b; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dep-tiles .dep-cd[data-st=""]::before { content: 'In '; }
+.dep-cd[data-st="soon"]::before, .dep-cd[data-st="open"]::before { content: ''; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; margin-right: .35rem; vertical-align: .05rem; }
 .dep-home-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 16px 0 0; color: var(--ink-2); font-size: .92rem; }
 .dep-home-more .pill-dark { min-height: 44px; line-height: 24px; }
 @media (prefers-color-scheme: dark) {
   .dep-tiles a { border-color: rgba(255, 255, 255, .3); background: var(--card); color: var(--ink); }
   .dep-tiles a:hover { background: #1d2b26; }
   .dep-tiles small { color: var(--ink-2); }
+  .dep-tiles .dep-cd { color: var(--tint); }
   .dep-home-more .pill-dark { background: var(--g-600); }
 }
 @media (max-width: 640px) {
@@ -1016,6 +1031,15 @@ table.data td { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dep-tiles a { padding: 9px 12px 8px; border-radius: 12px; }
   .dep-tiles b { font-size: 1.15rem; }
 }
+/* Under 900 px the tiles have no free corner: the timer becomes a big faint watermark behind the text (owner 2026-12-24). */
+@media (max-width: 899px) {
+  /* Narrow tiles have no free corner: the timer becomes a big faint watermark behind the text (owner 2026-12-24). */
+  .dep-tiles a { overflow: hidden; }
+  .dep-tiles .dep-cd { right: 8px; bottom: 4px; transform: rotate(-6deg); font-size: 1.65rem; letter-spacing: -.04em; opacity: .15; color: #1d2a24; z-index: 0; }
+  .dep-tiles .dep-cd::before { display: none !important; }
+  .dep-tiles span, .dep-tiles b, .dep-tiles small { position: relative; z-index: 1; }
+}
+@media (max-width: 899px) and (prefers-color-scheme: dark) { .dep-tiles .dep-cd { color: #fff; opacity: .12; } }
 html.hloc .nh-slot { min-height: calc(34.6rem + 3px); margin-bottom: 28px; }
 @media (min-width: 760px) { html.hloc .nh-slot { min-height: calc(26.55rem + 3px); } }
 .you-key { display: none; align-items: center; gap: 8px; margin: 2px 0 10px; font-size: .88rem; line-height: 1.3; visibility: hidden; }

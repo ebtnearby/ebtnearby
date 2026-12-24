@@ -57,6 +57,10 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   links) plus the visitor's state marked on the tile map. Waiting for review. See CLAUDE.md "Home: deposit dates
   and near you".
 
+- `deposit-timers` (2026-12-24, from `main` at 9fbe6d4): live countdowns to EBT deposits on the deposit pages
+  (after a pick), the home deposit tiles and the "Near <county>" box, without growing any card. Waiting for review.
+  See CLAUDE.md "Deposit dates", Countdowns.
+
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).
 - [x] Hosting: GitHub Pages from the update Action (owner 2026-12-22), custom domain ebtnearby.com set, DNS CNAMEs
