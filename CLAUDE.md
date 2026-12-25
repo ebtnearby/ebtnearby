@@ -476,6 +476,12 @@ the "home: deposit dates and near you" block at the end of `site.css`.
   `fmtMiles` (same URL, so one copy). It follows `ebtn:loc` (new point: redrawn; null: removed).
 - **Privacy:** the box is `[data-private]` (no `ui_click`: its links name the county) and `[data-near-list]`
   (store taps carry the type only). One event, `home_near_click` { `link` }. Nothing new is stored or sent.
+- **Chains in your state** (owner 2026-12-25: "when location is set users should see chains in their state that takes
+  ebt"): `data/chains-by-state.json` (build.mjs: per state, up to 10 chains with locations there, most first,
+  `[name, chain-in-state page or chain page, count]`). The home box ends with one sideways-scrolling row of pills
+  "Chains that take EBT in <State>" plus "All chains" (the reserved `.nh-slot` height grew to 39.875rem + 3px,
+  31.5625rem + 3px from 760px, measured). `/chains/` gets the same row in `#chains-near` (`assets/js/chainsnear.js`,
+  loaded like home.js only with a saved location; `LOC_HEAD` on that page reserves 6.4rem), state = nearest county.
 - **Weight (2026-12-23, gzip -9):** home HTML +1.3 KB gz (deposit section 0.5, `#home-data` 0.8, loader and head
   script the rest); site.css +0.6 KB gz on every page (18.1 to 18.7: deposit tiles, the reserve, the tile mark).
   `home.js` 4.4 KB gz loads only with a saved location (like near.js).
@@ -1002,7 +1008,8 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `text_size` | `site.js` (last block), Text size in the header or the menu sheet | `size` (`normal`, `large`, `extra_large`) |
 | `deposit_pick` | `deposit.js`, a pick in "Find my day" on `/<state>/deposit-dates/` that gives a day | `key_kind` (`digit`, `digits2`, `letter`, `month-half`). Never the digit, letter, month, the day or the days until it |
 | `deposit_reminder` | `deposit.js`, a tap on "Add a monthly reminder to my calendar" (shown once a day is picked) | none. Never the day |
-| `home_near_click` | `home.js`, a link in the home page "Near <county>" box (the box is `[data-private]`, so it sends no `ui_click`; store names and Directions in it send `store_popup_open` / `directions_click` with the type only, `[data-near-list]`) | `link` (`deposit`, `deposit_hub` for a state without a deposit page, `county`, `state`, `map`). Never the place, the state or a distance |
+| `home_near_click` | `home.js`, a link in the home page "Near <county>" box (the box is `[data-private]`, so it sends no `ui_click`; store names and Directions in it send `store_popup_open` / `directions_click` with the type only, `[data-near-list]`) | `link` (`deposit`, `deposit_hub` for a state without a deposit page, `county`, `state`, `map`, `chain`, `chains`). Never the place, the state or a distance |
+| `chains_near_click` | `chainsnear.js`, a link in the `/chains/` "Chains that take EBT in <State>" row (shown only with a saved location; `[data-private]`) | `link` (`chain`, `state`). Never the state or a place |
 | `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `county` (`<st>/<county-slug>` when given), `results` (-1 when the list failed), `zip_given`, `parent_host`, `via` (`script` through embed.js, `iframe` pasted by hand); click: `link` (`see_all`, `logo`), `parent_host`, `via` |
 
 ## Share cards (Open Graph / Twitter, since 2026-12-22, owner approved; look from the owner's design "Share card · county (1200x630)")

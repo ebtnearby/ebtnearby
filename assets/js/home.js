@@ -44,6 +44,14 @@ const css = `.nh { border: 1.5px solid #1d2a24; border-radius: 20px; background:
 .nh-links a { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; height: 2.75rem; padding: 0 .7rem; border: 1.5px solid #1d2a24; border-radius: 999px; color: #1d2a24; font-weight: 700; font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nh-links a:hover { text-decoration: none; background: #fff; }
 .nh a:focus-visible, .nh button:focus-visible { outline: 3px solid #23614b; outline-offset: 2px; }
+/* Chains in the visitor's state: one row of pills that scrolls sideways, fixed height (owner 2026-12-25). */
+.nh-ch { grid-column: 1 / -1; min-width: 0; }
+.nh-chips { list-style: none; margin: 0; padding: 0 0 2px; display: flex; gap: .5rem; height: 2.85rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.nh-chips::-webkit-scrollbar { display: none; }
+.nh-chips li { flex: none; }
+.nh-chips a { display: flex; align-items: center; gap: .45rem; height: 2.75rem; padding: 0 .9rem; border: 1.5px solid #1d2a24; border-radius: 999px; color: #1d2a24; font-weight: 700; font-size: .88rem; white-space: nowrap; }
+.nh-chips a b { font-variant-numeric: tabular-nums; color: #23614b; }
+.nh-chips a:hover { text-decoration: none; background: #fff; }
 @media (min-width: 760px) {
   .nh { padding: 1.1rem 1.4rem 1.2rem; }
   .nh-cols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 1.6rem; row-gap: .6rem; }
@@ -63,6 +71,9 @@ const css = `.nh { border: 1.5px solid #1d2a24; border-radius: 20px; background:
   .nh-dep { background: #1d2b26; }
   .nh-links a { border-color: rgba(255, 255, 255, .3); color: var(--ink); }
   .nh-links a:hover { background: #1d2b26; }
+  .nh-chips a { border-color: rgba(255, 255, 255, .3); color: var(--ink); }
+  .nh-chips a b { color: var(--tint); }
+  .nh-chips a:hover { background: #1d2b26; }
   .nh a:focus-visible, .nh button:focus-visible { outline-color: var(--gold); }
 }
 @media print { .nh { display: none; } }`;
@@ -105,6 +116,11 @@ export function start(api) {
       + `<a class="nh-btn" href="${esc(url)}" data-nh="deposit">${single ? `See the ${esc(name)} calendar` : `Find my day in ${esc(name)}`}</a></div>`;
   }
 
+  function chainsHtml(list, name) {
+    if (!list?.length) return '';
+    return `<div class="nh-ch"><h3>Chains that take EBT in ${esc(name)}</h3><ul class="nh-chips">${list.map(([n, u, c]) => `<li><a href="${esc(u)}" data-nh="chain">${esc(n)} <b>${num(c)}</b></a></li>`).join('')}<li><a href="/chains/" data-nh="chains">All chains</a></li></ul></div>`;
+  }
+
   function frame(title, body) {
     return `<section class="nh" aria-labelledby="nh-h"><div class="nh-top"><p class="nh-kick">Your area</p><h2 id="nh-h">${esc(title)}</h2></div><div class="nh-cols">${body}</div></section>`;
   }
@@ -132,6 +148,7 @@ export function start(api) {
     const waiting = frame(`Near ${place}`, `<div class="nh-stores"><h3>Closest stores</h3><p class="nh-wait">Finding stores near you…</p></div>`);
     if (!box.firstChild) box.innerHTML = waiting;
     let counties, fmtMiles;
+    const chainsP = getJSON('/data/chains-by-state.json').catch(() => ({}));
     try {
       ({ fmtMiles } = await helpers);
       counties = (await getJSON('/data/counties.json'))
@@ -151,6 +168,7 @@ export function start(api) {
     for (const c of counties) {
       try { for (const s of await countyStores(c.json)) if (!s.p && s.lat != null && s.lon != null) found.push({ s, st: c.st, json: c.json, d: miles(v, s) }); } catch { /* offline: fewer */ }
     }
+    const chainsBy = await chainsP;
     if (my !== seq) return;
     found.sort((a, b) => a.d - b.d);
     const list = found.slice(0, SHOW);
@@ -161,7 +179,8 @@ export function start(api) {
     box.innerHTML = frame(`Near ${v.place || county}`,
       `<div class="nh-stores"><h3>Closest stores</h3>${stores}<p class="nh-foot"><a href="${esc(c0.url)}" data-nh="county">All stores in ${esc(c0.label)}</a> <span>Straight line, not driving distance.</span></p></div>`
       + depositHtml(c0.st, st.n)
-      + `<div class="nh-links"><a href="${esc(st.u)}" data-nh="state">${esc(st.n)}: ${num(st[''] || 0)} stores</a><a href="#states" data-nh="map">${esc(c0.st)} on the map</a></div>`);
+      + `<div class="nh-links"><a href="${esc(st.u)}" data-nh="state">${esc(st.n)}: ${num(st[''] || 0)} stores</a><a href="#states" data-nh="map">${esc(c0.st)} on the map</a></div>`
+      + chainsHtml(chainsBy[c0.st], st.n));
     if (typeof window.ebtnDepTick === 'function') window.ebtnDepTick();
   }
 

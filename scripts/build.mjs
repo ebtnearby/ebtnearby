@@ -222,7 +222,7 @@ const ctx = { online, census, foodAccess, changes, recentFrom: recent.from, firs
 const pages = [];
 pages.push(P.homePage(states, ctx), P.aboutPage(), P.incentivesNational(states, ctx), P.rmpNational(states, ctx));
 pages.push(P.changesNational('added', states, ctx), P.changesNational('removed', states, ctx));
-pages.push(P.chainsIndex(chains, online), P.myStoresPage(), P.cardSafetyPage(), P.partnersPage());
+pages.push(P.chainsIndex(chains, online, states), P.myStoresPage(), P.cardSafetyPage(), P.partnersPage());
 // EBT deposit dates (lib/deposit.mjs, data from official state pages only): a hub and one page per state with data.
 const depositStates = new Set(states.filter((s) => D.hasDeposit(s.code)).map((s) => s.code));
 pages.push(D.depositIndex(states));
@@ -282,7 +282,7 @@ assetFiles.push('assets/js/chainnear.js');
 assetFiles.push('assets/js/near.js');
 assetFiles.push('assets/js/mapapp.js', 'assets/js/map.js', 'assets/css/map.css', 'assets/vendor/leaflet/leaflet.js', 'assets/vendor/leaflet/leaflet.css', 'assets/vendor/leaflet/LICENSE');
 assetFiles.push('assets/js/statemap.js'); // home tile map tooltips, imported by site.js on the home page only
-assetFiles.push('assets/js/home.js'); // home "Near <county>" box, imported by the home page's loader only with a saved location
+assetFiles.push('assets/js/home.js', 'assets/js/chainsnear.js'); // home "Near <county>" box, imported by the home page's loader only with a saved location
 const assetV = crypto.createHash('sha1').update(assetFiles.map((f) => fs.readFileSync(path.join(ROOT, f))).join('') + JSON.stringify(MAP)).digest('hex').slice(0, 10);
 // The version shown as the header watermark and in the footer: build day plus the asset hash, so a stale copy is easy to spot.
 const APP_VERSION = `${TODAY.replaceAll('-', '.')}.${assetV.slice(0, 4)}`;
@@ -332,6 +332,18 @@ for (const st of states) {
 writeData('data/places.json', JSON.stringify(places));
 // Small county index for "near me" on every page: [lat, lon, json, label, state, url].
 writeData('data/counties.json', JSON.stringify(places.c.filter((c) => c[4] != null).map(([label, st, url, , lat, lon, json]) => [lat, lon, json, label, st, url])));
+// Chains in each state for the "Your area" box and /chains/ when a location is saved (owner 2026-12-25): per state
+// code, up to 10 chains with locations there, most first: [name, url (chain-in-state page, else chain page), count].
+{
+  const byState = {};
+  for (const c of chains) {
+    const n = {};
+    for (const s of c.stores) n[s.st] = (n[s.st] || 0) + 1;
+    for (const [st, count] of Object.entries(n)) (byState[st] ||= []).push([c.name, c.byState?.[st]?.hasPage ? c.byState[st].url : c.url, count]);
+  }
+  for (const st of Object.keys(byState)) byState[st] = byState[st].sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0])).slice(0, 10);
+  writeData('data/chains-by-state.json', JSON.stringify(byState));
+}
 for (const [shard, m] of zipIndex) writeData(`data/zip/${shard}.json`, JSON.stringify(m));
 
 log(writeNotFound(writeAny, pages, states, ROOT, chains));

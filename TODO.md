@@ -69,7 +69,7 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   (`scripts/online-issue.mjs`; owner: Watch > All Activity on the repo to get it by email). fns.usda.gov became
   fna.usda.gov and the agency name Food and Nutrition Administration everywhere. 18 more deposit pages from USDA's
   2021 national list, each marked "from 2021, check your notice" (MD, PA, WA still skipped). "Add a monthly reminder
-  to my calendar" (.ics) on every deposit page. Next: tax help box, "Do I qualify?". EBT help line pages done 2026-12-25 (`helpline`, 46 states).
+  to my calendar" (.ics) on every deposit page. Next: tax help box, "Do I qualify?". EBT help line pages done 2026-12-25 (`helpline`, 46 states). Chains in your state with a saved location (home box, /chains/) done 2026-12-25 (`chains-near`).
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).

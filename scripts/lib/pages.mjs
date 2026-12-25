@@ -1048,17 +1048,20 @@ ${sourceLine}`;
   };
 }
 
-export function chainsIndex(chains, online) {
+export function chainsIndex(chains, online, states = []) {
   const onChain = chainOnline(chains, online);
   const crumbs = [['Home', '/'], ['Chains', '/chains/']];
   const main = `${breadcrumbs(crumbs)}
 <h1>Which chains take EBT? ${num(chains.length)} chains in USDA's SNAP list</h1>
 <p class="lead">Store chains with 50 or more locations in USDA's list of SNAP retailers, as of ${PULLED}. Pick one to see where its locations take EBT.</p>
 ${onChain.size ? `<p class="note">A phone next to the count means USDA also lists it for online SNAP in at least one state. <a href="${SHOP_HUB}">Stores that take EBT online</a>.</p>` : ''}
+<section id="chains-near" class="cn-slot" data-private aria-live="polite"></section>
+<script type="application/json" id="chains-st">${JSON.stringify(Object.fromEntries(states.map((s) => [s.code, [s.name, s.url]]))).replace(/</g, '\\u003c')}</script>
+<script>(function(){var d=0;function go(){if(d)return;d=1;var s=document.createElement('script');s.type='module';s.src='/assets/js/chainsnear.js?v=__ASSETV__';document.head.appendChild(s)}if(document.documentElement.classList.contains('hloc'))go();addEventListener('ebtn:loc',function(e){if(e.detail)go()})})()</script>
 <ul class="cols places">${[...chains].sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<li><a href="${esc(c.url)}" title="${esc(c.name)}"${onChain.has(c.name) ? ' class="on-wm"' : ''}><span${c.name.length > 16 ? ' class="ln"' : ''}>${esc(c.name)}${onChain.has(c.name) ? ON_VH : ''}</span><b>${onChain.has(c.name) ? ON_IC : ''}${num(c.stores.length)}</b></a></li>`).join('')}</ul>
 ${sourceLine}`;
   return {
-    path: '/chains/',
+    path: '/chains/', head: LOC_HEAD,
     title: `Which stores take EBT? ${chains.length} chains that accept SNAP`,
     description: 'Dollar General, Walgreens, 7-Eleven, Aldi, Walmart and more: how many locations of each chain accept SNAP EBT, by state.',
     main,

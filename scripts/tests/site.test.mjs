@@ -50,7 +50,7 @@ test('list pages: count in H1, store text in the HTML, breadcrumb and item list 
 });
 
 test('home farms never show a street address', { skip: !has && 'no dist/' }, () => {
-  for (const f of dataFiles.filter((x) => x.endsWith('.json') && x.includes(`${path.sep}data${path.sep}`) && !x.includes('zip') && !x.endsWith('places.json') && !x.endsWith('counties.json'))) {
+  for (const f of dataFiles.filter((x) => x.endsWith('.json') && x.includes(`${path.sep}data${path.sep}`) && !x.includes('zip') && !x.endsWith('places.json') && !x.endsWith('counties.json') && !x.endsWith('chains-by-state.json'))) {
     const d = JSON.parse(read(f));
     const i = Object.fromEntries(d.f.map((k, j) => [k, j]));
     for (const r of d.r) if (r[i.p]) assert.ok(!r[i.a] && !r[i.z] && r[i.lat] == null && r[i.lon] == null, `${f} ${r[i.id]}`);
