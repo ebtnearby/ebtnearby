@@ -14,6 +14,8 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 - **Before you change anything:** read TODO.md (its "Work in progress" list names the branches being built right
   now), then the section here for the area you touch. Check `git log`, `git branch -a` and `git worktree list`:
   other agents may be working in their own worktrees. Add a TODO item if the work is new.
+- **Analytics:** never add or change a GA4 loader without keeping the owner switch and the live-host check (see
+  "Owner switch" under "Analytics and consent"); every page must load ga.js only through `gaHead`'s inline loader.
 - **Work on a branch in its own worktree** ("Way of working"). Never push `main` without the owner's go.
 - **Before you report done:** the "Before you push" checklist, then mark the TODO item done and bring this file up
   to date, in the same commit as the change.
@@ -934,6 +936,11 @@ Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
   **only ebtnearby.com counts** (owner 2026-12-25: the localhost preview was counting him): the loader, ga.js and the
   embed sender send nothing on any other host unless localStorage `ebtn-ga-local` is set, which the browser tests
   (site.browser, home.browser) set in their init scripts so they still see GA4 hits; safety.mjs finds the sender by the loader's shape.
+  **Rule for future work:** a new page, template, embed or any GA change must load ga.js only through `gaHead`
+  (never a second `<script src=".../ga.js">` or any Google tag that skips the check); safety.mjs fails a page
+  whose sender is not the loader. Links: https://ebtnearby.com/?owner-gradi-7429 (stop counting this browser),
+  https://ebtnearby.com/?owner-gradi-7429=off (count it again). Verify: headless Chrome counts 0 requests to
+  `/assets/js/ga.js` after the owner link and on localhost, 1 after `=off` (see the "owner switch" unit test).
 - **Bots**: `navigator.webdriver`, HeadlessChrome, Lighthouse, PageSpeed, GTmetrix, Google's inspection tool and
   crawler user agents send nothing and see no banner.
 - **Consent** (DOTDecoded's rules; banner everywhere since owner 2026-12-22): a saved choice in localStorage
