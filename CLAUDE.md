@@ -927,7 +927,8 @@ Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
 - **Owner switch** (owner 2026-12-25): opening any page with `?owner-gradi-7429` saves localStorage `ebtn-owner=1`
   in that browser, and from then on the inline loader returns before adding ga.js, so on that device ga.js is
   never downloaded and nothing is sent (no banner either). `?owner-gradi-7429=off` removes the flag. The embed
-  box's sender checks the same key. Nothing is shown to visitors; the parameter name is visible in page source,
+  box's sender checks the same key, and so does ga.js itself (same parameter too), so a page the browser cached
+  before the loader existed (HTML `max-age=600`) or one opened later from an old cache also sends nothing. Nothing is shown to visitors; the parameter name is visible in page source,
   which is harmless (it only stops counting the browser that uses it). Constants `OWNER_PARAM`, `OWNER_KEY` in
   analytics.mjs; unit test "owner switch" in analytics.test.mjs; safety.mjs finds the sender by the loader's shape.
 - **Bots**: `navigator.webdriver`, HeadlessChrome, Lighthouse, PageSpeed, GTmetrix, Google's inspection tool and

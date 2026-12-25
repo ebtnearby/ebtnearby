@@ -18,6 +18,12 @@
   const me = document.currentScript;
   const TID = me && me.dataset.tid;
   if (!TID || window.ebtnTrack) return;
+  // Owner switch (CLAUDE.md "Owner switch"): also checked here, so a page cached before the loader existed stops too.
+  try {
+    const own = new URLSearchParams(location.search).get('owner-gradi-7429');
+    if (own !== null) { if (own === 'off') localStorage.removeItem('ebtn-owner'); else localStorage.setItem('ebtn-owner', '1'); }
+    if (localStorage.getItem('ebtn-owner')) return;
+  } catch { /* storage blocked: count as usual */ }
   let PAGE = {};
   try { PAGE = JSON.parse(me.dataset.page || '{}'); } catch { /* no context */ }
   const END = 'https://www.google-analytics.com/g/collect';

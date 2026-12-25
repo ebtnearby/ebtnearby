@@ -16,8 +16,8 @@ const SITE_JS = fs.readFileSync(path.join(ROOT, 'assets/js/site.js'), 'utf8');
 const TID = 'G-TEST1234';
 
 /** Runs ga.js in a fake page. Returns the hits it sent (as URLSearchParams), the cookie jar and the window. */
-function browser({ tz = 'America/New_York', saved = null, ua = 'Mozilla/5.0 (iPhone) Safari/604.1', webdriver = false, page = { page_type: 'county', page_state: 'GA' } } = {}) {
-  const hits = [], jar = new Map(), ls = new Map(saved ? [['ebtn-consent', saved]] : []), on = {};
+function browser({ owner = false, tz = 'America/New_York', saved = null, ua = 'Mozilla/5.0 (iPhone) Safari/604.1', webdriver = false, page = { page_type: 'county', page_state: 'GA' } } = {}) {
+  const hits = [], jar = new Map(), ls = new Map([...(saved ? [['ebtn-consent', saved]] : []), ...(owner ? [['ebtn-owner', '1']] : [])]), on = {};
   const listen = (k, f) => { (on[k] ||= []).push(f); };
   const el = () => ({ setAttribute() {}, addEventListener: listen, querySelector: () => ({ focus() {} }), remove() { body.kids.pop(); }, dataset: {} });
   const body = { kids: [], append(x) { this.kids.push(x); }, classList: { add() {}, remove() {} } };
@@ -216,4 +216,8 @@ test('owner switch: ?owner-gradi-7429 saves the flag and ga.js is never added; =
   assert.equal(run('?owner-gradi-7429=off').length, 1, 'off loads it again');
   assert.ok(!ls.has('ebtn-owner'));
   assert.ok(embedSender(TID).includes("localStorage.getItem('ebtn-owner')"), 'embed box skips the owner too');
+  assert.ok(browser({ saved: 'granted' }).hits.length > 0, 'ga.js counts a visitor');
+  const o = browser({ saved: 'granted', owner: true });
+  assert.equal(o.hits.length, 0, 'ga.js itself sends nothing for the owner (a page cached before the loader)');
+  assert.equal(o.track, undefined);
 });
