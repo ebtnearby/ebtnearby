@@ -32,7 +32,7 @@ async function ctx({ width = 390, height = 844, dark = false, where = null } = {
   const c = await browser.newContext({ timezoneId: 'America/New_York', viewport: { width, height }, userAgent: UA, colorScheme: dark ? 'dark' : 'light',
     isMobile: width < 641, hasTouch: width < 641 });
   await c.addInitScript(([p]) => {
-    Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+    Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); localStorage.setItem('ebtn-ga-local', '1');
     window.__geo = 0;
     Geolocation.prototype.getCurrentPosition = function () { window.__geo++; };
     localStorage.setItem('ebtn-consent', 'granted');

@@ -23,6 +23,8 @@
     const own = new URLSearchParams(location.search).get('owner-gradi-7429');
     if (own !== null) { if (own === 'off') localStorage.removeItem('ebtn-owner'); else localStorage.setItem('ebtn-owner', '1'); }
     if (localStorage.getItem('ebtn-owner')) return;
+    // Only the live site counts: localhost previews and copies send nothing (tests set ebtn-ga-local to opt in).
+    if (!/(^|\.)ebtnearby\.com$/.test(location.hostname) && !localStorage.getItem('ebtn-ga-local')) return;
   } catch { /* storage blocked: count as usual */ }
   let PAGE = {};
   try { PAGE = JSON.parse(me.dataset.page || '{}'); } catch { /* no context */ }

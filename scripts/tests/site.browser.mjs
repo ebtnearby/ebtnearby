@@ -24,7 +24,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function ctx(tz) {
   const c = await browser.newContext({ timezoneId: tz, viewport: { width: 1440, height: 900 }, userAgent: UA,
     geolocation: { latitude: 33.749, longitude: -84.388 }, permissions: ['geolocation'] });
-  await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+  await c.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); localStorage.setItem('ebtn-ga-local', '1'); });
   const hits = [];
   await c.route(/google-analytics\.com|googletagmanager|cloudflareinsights/, (r) => { hits.push(new URL(r.request().url())); r.fulfill({ status: 204, body: '' }); });
   await c.route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
@@ -93,7 +93,7 @@ const bar = (page) => page.evaluate(() => { const b = document.getElementById('s
 // 3. Phone, US, first visit: banner compact, above the tab bar, not over the search card; Decline stops and deletes cookies
 {
   const c = await browser.newContext({ timezoneId: 'America/Chicago', viewport: { width: 375, height: 740 }, isMobile: true, hasTouch: true, userAgent: UA });
-  await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+  await c.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); localStorage.setItem('ebtn-ga-local', '1'); });
   const hits = [];
   await c.route(/google-analytics\.com|googletagmanager|cloudflareinsights/, (r) => { hits.push(r.request().url()); r.fulfill({ status: 204, body: '' }); });
   const page = await c.newPage();

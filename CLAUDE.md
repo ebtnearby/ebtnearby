@@ -930,7 +930,10 @@ Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
   box's sender checks the same key, and so does ga.js itself (same parameter too), so a page the browser cached
   before the loader existed (HTML `max-age=600`) or one opened later from an old cache also sends nothing. Nothing is shown to visitors; the parameter name is visible in page source,
   which is harmless (it only stops counting the browser that uses it). Constants `OWNER_PARAM`, `OWNER_KEY` in
-  analytics.mjs; unit test "owner switch" in analytics.test.mjs; safety.mjs finds the sender by the loader's shape.
+  analytics.mjs; unit test "owner switch" in analytics.test.mjs;
+  **only ebtnearby.com counts** (owner 2026-12-25: the localhost preview was counting him): the loader, ga.js and the
+  embed sender send nothing on any other host unless localStorage `ebtn-ga-local` is set, which the browser tests
+  (site.browser, home.browser) set in their init scripts so they still see GA4 hits; safety.mjs finds the sender by the loader's shape.
 - **Bots**: `navigator.webdriver`, HeadlessChrome, Lighthouse, PageSpeed, GTmetrix, Google's inspection tool and
   crawler user agents send nothing and see no banner.
 - **Consent** (DOTDecoded's rules; banner everywhere since owner 2026-12-22): a saved choice in localStorage

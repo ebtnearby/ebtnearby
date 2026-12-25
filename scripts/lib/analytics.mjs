@@ -57,7 +57,7 @@ export const OWNER_KEY = 'ebtn-owner';
 export function gaHead({ ga4, assetV, path, kind }) {
   if (!ga4) return '';
   const js = (v) => JSON.stringify(String(v)).replace(/</g, '\\u003c');
-  return `<script>(function(){var k=${js(OWNER_KEY)};try{var m=new URLSearchParams(location.search).get(${js(OWNER_PARAM)});if(m!==null){if(m==='off')localStorage.removeItem(k);else localStorage.setItem(k,'1')}if(localStorage.getItem(k))return}catch(e){}window.ebtnQ=window.ebtnQ||[];if(typeof window.track!=='function')window.track=function(n,p){window.ebtnQ.push([n,p])};var s=document.createElement('script');s.src=${js(`/assets/js/ga.js?v=${assetV}`)};s.dataset.tid=${js(ga4)};s.dataset.page=${js(JSON.stringify(pageContext(path, kind)))};s.async=false;document.head.appendChild(s)})()</script>`;
+  return `<script>(function(){var k=${js(OWNER_KEY)};try{var m=new URLSearchParams(location.search).get(${js(OWNER_PARAM)});if(m!==null){if(m==='off')localStorage.removeItem(k);else localStorage.setItem(k,'1')}if(localStorage.getItem(k))return;if(!/(^|\\.)ebtnearby\\.com$/.test(location.hostname)&&!localStorage.getItem('ebtn-ga-local'))return}catch(e){}window.ebtnQ=window.ebtnQ||[];if(typeof window.track!=='function')window.track=function(n,p){window.ebtnQ.push([n,p])};var s=document.createElement('script');s.src=${js(`/assets/js/ga.js?v=${assetV}`)};s.dataset.tid=${js(ga4)};s.dataset.page=${js(JSON.stringify(pageContext(path, kind)))};s.async=false;document.head.appendChild(s)})()</script>`;
 }
 
 /** Footer link to change the cookie choice later (ga.js opens the banner; without JS it goes to the privacy text). */
@@ -72,6 +72,7 @@ export function embedSender(ga4) {
   if (!ga4) return 'const send = () => {};';
   return `const send = (en, p) => { try {
     if (localStorage.getItem('${OWNER_KEY}')) return;
+    if (!/(^|\\.)ebtnearby\\.com$/.test(location.hostname) && !localStorage.getItem('ebtn-ga-local')) return;
     if (navigator.webdriver || /HeadlessChrome|Lighthouse|[a-z]bot\\/|crawl|spider/i.test(navigator.userAgent)) return;
     if (/^(Europe\\/|Arctic\\/|Atlantic\\/(Reykjavik|Canary|Madeira|Azores|Faroe)|Asia\\/(Nicosia|Famagusta)|Indian\\/(Reunion|Mayotte)|America\\/(Guadeloupe|Martinique|Cayenne|Marigot))/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/')) return;
     let cid = localStorage.getItem('ebtn-embed-cid');

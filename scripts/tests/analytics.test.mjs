@@ -200,15 +200,16 @@ test('every analytics event in code is in the CLAUDE.md table, and every row is 
 test('owner switch: ?owner-gradi-7429 saves the flag and ga.js is never added; =off removes it', () => {
   const code = gaHead({ ga4: TID, assetV: 'v1', path: '/georgia/', kind: 'state' }).replace(/^<script>|<\/script>$/g, '');
   const ls = new Map();
-  const run = (search) => {
+  const run = (search, hostname = 'ebtnearby.com') => {
     const added = [];
-    const ctx = { location: { search }, URLSearchParams, localStorage: { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, v), removeItem: (k) => ls.delete(k) },
+    const ctx = { location: { search, hostname }, URLSearchParams, localStorage: { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, v), removeItem: (k) => ls.delete(k) },
       document: { createElement: () => ({ dataset: {} }), head: { appendChild: (s) => added.push(s) } } };
     ctx.window = ctx;
     vm.runInNewContext(code, ctx);
     return added;
   };
   assert.equal(run('').length, 1, 'visitors get ga.js');
+  assert.equal(run('', 'localhost').length, 0, 'localhost previews never load ga.js');
   assert.equal(run('').at(0).dataset.tid, TID);
   assert.equal(run('?owner-gradi-7429').length, 0, 'owner visit');
   assert.equal(ls.get('ebtn-owner'), '1');
