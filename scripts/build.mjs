@@ -28,6 +28,7 @@ import * as PAGES from './lib/pages.mjs';
 import { withKinds } from './lib/analytics.mjs';
 import * as DEPOSIT_PAGES from './lib/deposit.mjs';
 import * as SHOP_PAGES from './lib/shop.mjs';
+import * as HELP_PAGES from './lib/helpline.mjs';
 import { loadOnline, onlineDue } from './lib/online.mjs';
 import { checkPage } from './lib/safety.mjs';
 import { chainMin, chainOf } from './lib/chains.mjs';
@@ -54,6 +55,7 @@ const flag = (n) => argv.includes(`--${n}`);
 const log = (...a) => console.log(...a);
 const P = withKinds(PAGES); // each page carries its page_type for analytics
 const D = withKinds(DEPOSIT_PAGES); // deposit dates pages (page_type deposit_dates, deposit_index)
+const H = withKinds(HELP_PAGES); // EBT customer service numbers (page_type ebt_help, ebt_help_index)
 const S = withKinds(SHOP_PAGES); // stores that take EBT online (page_type shop_online, shop_online_index)
 
 const want = (opt('states') || process.env.EBT_STATES || 'GA').toUpperCase();
@@ -151,7 +153,7 @@ pruneChanges(STATE_DIR, TODAY);
 const recent = recentChanges(STATE_DIR, TODAY);
 
 // ------------------------------------------------------------------ 4. model + file budget
-const staticFiles = 24 + 131 + 3 + 53; // + /shop-online/ and up to 52 state pages; // + the deposit hub page and assets/js/deposit.js, /food-deserts/; // + /my-stores/, chain pages and the chains index (about 140 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
+const staticFiles = 24 + 131 + 3 + 53 + 54; // + /ebt-customer-service/ and 53 state pages; // + /shop-online/ and up to 52 state pages; // + the deposit hub page and assets/js/deposit.js, /food-deserts/; // + /my-stores/, chain pages and the chains index (about 140 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
 // Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page, and a chain-in-state page per state where it
 // clears the bar (quality.mjs pickChainStates).
 function findChains(states, cut) {
@@ -226,6 +228,8 @@ const depositStates = new Set(states.filter((s) => D.hasDeposit(s.code)).map((s)
 pages.push(D.depositIndex(states));
 // Stores that take EBT online (lib/shop.mjs, USDA's lists read monthly by lib/online.mjs): none without a list.
 if (online) pages.push(S.shopIndex(states, online));
+pages.push(H.helplineIndex(states));
+const helpStates = new Set(states.filter((s) => H.hasHelp(s.code)).map((s) => s.code));
 const foodDeserts = P.foodDesertsPage(states, ctx); // null without the food access file
 if (foodDeserts) pages.push(foodDeserts);
 for (const c of chains) pages.push(P.chainPage(c, ctx));
@@ -233,6 +237,7 @@ for (const st of states) {
   const sctx = { ...ctx, firstPull: noHistory.has(st.code) };
   pages.push(P.statePage(st, sctx));
   if (depositStates.has(st.code)) pages.push(D.depositPage(st, depositStates, TODAY));
+  if (helpStates.has(st.code)) pages.push(H.helplinePage(st, helpStates));
   if (S.hasShop(online, st.code)) pages.push(S.shopPage(st, online));
   for (const c of st.counties) if (c.hasPage) pages.push(P.countyPage(c, st, sctx));
   for (const c of st.cities) if (c.hasPage) pages.push(P.cityPage(c, st, sctx));

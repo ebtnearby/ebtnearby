@@ -1115,3 +1115,14 @@ html.hloc .you-key { display: flex; }
 .cols li a > b, .prows li a > b, .pgrid li a > b, .chainrows li a > b { flex: none; white-space: nowrap; }
 .chainrows li a { gap: 10px; }
 .cols li a > span.ln, .chainrows li a > span.ln { font-size: .9em; letter-spacing: -.01em; }
+/* EBT customer service pages (lib/helpline.mjs) */
+.hl-call { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 14px 0 4px; }
+.hl-call span { font-weight: 700; }
+.hl-call span a { color: inherit; }
+.hl-num { display: inline-flex; align-items: center; min-height: 48px; padding: 6px 20px; border-radius: 14px; background: #fff; color: var(--g-800); font-weight: 900; font-size: 1.55rem; letter-spacing: .01em; text-decoration: none; }
+.hl-num:hover { background: var(--g-100); }
+.hl-none span { font-weight: 600; }
+.hl-safe { border: 1px solid var(--gold-line, #d9b84a); background: var(--gold-soft, #fdf6dc); border-radius: 12px; padding: 12px 14px; }
+.hl-uses ul { margin: .4em 0; }
+.hl-hub .hl-off { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px dashed var(--line, #ccc); border-radius: 12px; }
+.hl-hub .hl-off small { color: var(--ink-2, inherit); }

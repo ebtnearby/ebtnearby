@@ -14,6 +14,7 @@ import {
 import { mapPanel } from './html.mjs';
 import { DATE_NOTE, changeOpts } from './recent.mjs';
 import { depositUrl, hasDeposit } from './deposit.mjs';
+import { hasHelp, helpOf, helpUrl } from './helpline.mjs';
 import { SHOP_HUB, chainOnline, chainOnlineStates, faqSchema, hasShop, onlineCounts, shopHome, shopUrl } from './shop.mjs';
 import { LOC_HEAD, depositHome, nearSlot } from './home.mjs';
 
@@ -129,6 +130,7 @@ ${confirmNote}
   ${li(changesUrl('removed', state, ch.removed.length), `${num(ch.removed.length)} stopped taking SNAP in the last ${RECENT_DAYS} days`)}
   ${li(`/${state.slug}/feed.xml`, 'RSS feed of new and closed stores')}
   ${hasDeposit(state.code) ? li(depositUrl(state), `When does EBT reload in ${esc(state.name)}? Deposit dates`) : ''}
+  ${hasHelp(state.code) ? li(helpUrl(state), `EBT customer service: ${esc(helpOf(state.code).phone)}`) : ''}
   ${hasShop(ctx.online, state.code) ? li(shopUrl(state), `${plural(ctx.online.states[state.code].stores.length, 'store takes', 'stores take')} EBT online in ${esc(state.name)}`) : ''}
 </ul>
 ${placeLinks('Stores that take EBT by county', counties)}
