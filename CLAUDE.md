@@ -913,15 +913,23 @@ number or PIN." (the disclaimer sentence must stay exact: safety.mjs and the tes
 ## Analytics and consent (since 2026-12-22, owner: "make sure ga4 tracks everything and add the consent")
 Modeled on DOTDecoded's light sender (its CLAUDE.md "Analytics"), adapted here.
 - **Sender**: no page loads Google's gtag.js (186 KB gz measured 2026-12-22, on every first visit, on phone data)
-  or any other analytics script. `assets/js/ga.js` (6.8 KB gz, `defer`, in the head before `site.js`, only
+  or any other analytics script. `assets/js/ga.js` (6.8 KB gz, added by an inline loader in the head before `site.js`, only
   when `GA4_ID` is set) posts GA4 hits itself to `https://www.google-analytics.com/g/collect` (`v=2`, `tid`, `cid`
   from the first-party cookie `_ga`, session in `_ga_<id>` with 30 minutes idle, `_fv`, `_ss`, `seg`, `_et`, `_p`,
   `_s`, `ul`, `sr`, `dt`; `gcs=G101` and `npa=1`: no ads storage, no ads personalization). `dl` and `dr` are sent
   without their query string (only `utm_*` and `source` kept). Parameters: numbers as `epn.<k>`, booleans as
   `ep.<k>=yes|no`, text as `ep.<k>` after `mask()`, 100 characters at most; keys named like a position
   (`lat`, `lon`, `coords`, `location`...) are dropped. `sendBeacon`, else `fetch` keepalive. The measurement id
-  and the page context come from the script tag (`data-tid`, `data-page`, written by `gaHead` in analytics.mjs;
-  `page_type` from the pages.mjs function that made the page via `withKinds`).
+  and the page context come from its script element's `dataset.tid` and `dataset.page`, set by the inline loader
+  that `gaHead` in analytics.mjs writes (`page_type` from the pages.mjs function that made the page via
+  `withKinds`). The loader adds ga.js (`async = false`) after the owner switch check below; until it arrives,
+  `window.track` is a stub that queues into `window.ebtnQ`, which ga.js flushes.
+- **Owner switch** (owner 2026-12-25): opening any page with `?owner-gradi-7429` saves localStorage `ebtn-owner=1`
+  in that browser, and from then on the inline loader returns before adding ga.js, so on that device ga.js is
+  never downloaded and nothing is sent (no banner either). `?owner-gradi-7429=off` removes the flag. The embed
+  box's sender checks the same key. Nothing is shown to visitors; the parameter name is visible in page source,
+  which is harmless (it only stops counting the browser that uses it). Constants `OWNER_PARAM`, `OWNER_KEY` in
+  analytics.mjs; unit test "owner switch" in analytics.test.mjs; safety.mjs finds the sender by the loader's shape.
 - **Bots**: `navigator.webdriver`, HeadlessChrome, Lighthouse, PageSpeed, GTmetrix, Google's inspection tool and
   crawler user agents send nothing and see no banner.
 - **Consent** (DOTDecoded's rules; banner everywhere since owner 2026-12-22): a saved choice in localStorage
@@ -1265,7 +1273,10 @@ schema and FAQ; every page the search form and the `#sbar` shell).
   before paint when the point matches. (2) The side tab: the panel is `position: absolute` and the tab moves with a
   transform only, so the peek never moves the tab's box. (3) Share/Print `.tools` is shown by an inline script right
   after it. Measured 0.002 or less at 390 and 1440 on home, state, county, chain, chains, help line pages, with and
-  without a location (second load). Left: /my-stores/ (noindex) 0.036 on desktop when empty.
+  without a location (second load). (4) /my-stores/ (was 0.079 on phones, 0.036 on desktop): the "Map app for
+  directions" line is in the page HTML (`hidden`, shown by an inline script right after it; site.js adds it only
+  if missing) and an inline script in `#my-stores` writes the "No saved stores yet" line before paint; now 0.0014
+  or less. A visitor with saved stores still sees the list grow once when it draws.
 - **README rendered as the site on day one:** while Pages built from a branch, ebtnearby.com served README.md
   as its home page. Pages source must be "GitHub Actions"; never switch it back to a branch.
 - **New domains look broken on public Wi-Fi:** DNSFilter and similar filters block newly registered domains.

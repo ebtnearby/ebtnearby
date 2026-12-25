@@ -194,7 +194,7 @@ test('site: 404.html stays a real 404 (noindex, no canonical, no redirect) and p
   for (const f of ['assets/js/notfound.js', 'assets/js/notfound-guess.js']) {
     assert.ok(!/location\.(replace|assign)|location\.href\s*=/.test(fs.readFileSync(path.join(DIST, f), 'utf8')), `${f} redirects`);
   }
-  checkPage('/404.html', html, { ga4: (html.match(/data-tid="(G-[A-Z0-9]+)"/) || [])[1] || '' }); // the GA4 id this dist was built with
+  checkPage('/404.html', html, { ga4: (html.match(/tid="(G-[A-Z0-9]+)"/) || [])[1] || '' }); // the GA4 id this dist was built with
   const data2 = JSON.parse(html.match(/id="nf-data">(.*?)<\/script>/)[1]);
   assert.ok(data2.s.length >= 50 && data2.ch.length > 10);
   for (const [code] of data2.s) assert.ok(fs.existsSync(builtFile(`/nf/${code.toLowerCase()}.json`)), code);

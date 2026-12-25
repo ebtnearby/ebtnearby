@@ -1145,7 +1145,7 @@
   });
   const mine = document.getElementById('my-stores');
   if (mine) {
-    mine.insertAdjacentHTML('beforebegin', '<p class="mapapp-set">Map app for directions: <b data-map-app-label>Ask each time</b> <button type="button" class="linkish" data-map-app="my_stores">Change</button></p>');
+    if (!document.querySelector('.mapapp-set')) mine.insertAdjacentHTML('beforebegin', '<p class="mapapp-set">Map app for directions: <b data-map-app-label>Ask each time</b> <button type="button" class="linkish" data-map-app="my_stores">Change</button></p>');
     paint();
   }
   window.ebtnMapApp = { open, paint };

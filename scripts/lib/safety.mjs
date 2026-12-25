@@ -22,7 +22,7 @@ export function checkAnalytics(where, html, { ga4 = '', embed = false } = {}) {
     if (/^\//.test(m[1])) continue;
     if (!OUTSIDE_OK.test(m[1])) fail(`outside script not allowed: ${m[1]}`);
   }
-  const sender = /<script src="\/assets\/js\/ga\.js\?v=[^"]*" data-tid="(G-[A-Z0-9]+)" data-page="[^"]*" defer><\/script>/.exec(html);
+  const sender = /<script>\(function\(\)\{var k="ebtn-owner";.*?s\.src="\/assets\/js\/ga\.js\?v=[^"]*";s\.dataset\.tid="(G-[A-Z0-9]+)";.*?<\/script>/.exec(html);
   if (!ga4) { if (sender || /google-analytics\.com/.test(html)) fail('GA4 is off but the page sends to Google Analytics'); return; }
   if (embed) {
     if (!html.includes('google-analytics.com/g/collect')) fail('embed sender missing');

@@ -45,10 +45,19 @@ export function pageContext(path, kind = '') {
   return ctx;
 }
 
-/** The head tag: ga.js with the id and the page context. Empty when GA4 is off. */
+/** The owner switch (CLAUDE.md "Owner switch"): `?owner-gradi-7429` saves this flag, `?owner-gradi-7429=off` removes it. */
+export const OWNER_PARAM = 'owner-gradi-7429';
+export const OWNER_KEY = 'ebtn-owner';
+
+/**
+ * The head tag: a tiny inline loader that adds ga.js (with the id and the page context) unless this browser
+ * carries the owner flag, which it checks first, so on the owner's devices ga.js is never even downloaded.
+ * Events sent before ga.js arrives wait in window.ebtnQ (ga.js flushes it). Empty when GA4 is off.
+ */
 export function gaHead({ ga4, assetV, path, kind }) {
   if (!ga4) return '';
-  return `<script src="/assets/js/ga.js?v=${esc(assetV)}" data-tid="${esc(ga4)}" data-page="${esc(JSON.stringify(pageContext(path, kind)))}" defer></script>`;
+  const js = (v) => JSON.stringify(String(v)).replace(/</g, '\\u003c');
+  return `<script>(function(){var k=${js(OWNER_KEY)};try{var m=new URLSearchParams(location.search).get(${js(OWNER_PARAM)});if(m!==null){if(m==='off')localStorage.removeItem(k);else localStorage.setItem(k,'1')}if(localStorage.getItem(k))return}catch(e){}window.ebtnQ=window.ebtnQ||[];if(typeof window.track!=='function')window.track=function(n,p){window.ebtnQ.push([n,p])};var s=document.createElement('script');s.src=${js(`/assets/js/ga.js?v=${assetV}`)};s.dataset.tid=${js(ga4)};s.dataset.page=${js(JSON.stringify(pageContext(path, kind)))};s.async=false;document.head.appendChild(s)})()</script>`;
 }
 
 /** Footer link to change the cookie choice later (ga.js opens the banner; without JS it goes to the privacy text). */
@@ -62,6 +71,7 @@ export const cookieLink = (ga4) => (ga4 ? '<li><a href="/about/#privacy" data-co
 export function embedSender(ga4) {
   if (!ga4) return 'const send = () => {};';
   return `const send = (en, p) => { try {
+    if (localStorage.getItem('${OWNER_KEY}')) return;
     if (navigator.webdriver || /HeadlessChrome|Lighthouse|[a-z]bot\\/|crawl|spider/i.test(navigator.userAgent)) return;
     if (/^(Europe\\/|Arctic\\/|Atlantic\\/(Reykjavik|Canary|Madeira|Azores|Faroe)|Asia\\/(Nicosia|Famagusta)|Indian\\/(Reunion|Mayotte)|America\\/(Guadeloupe|Martinique|Cayenne|Marigot))/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/')) return;
     let cid = localStorage.getItem('ebtn-embed-cid');

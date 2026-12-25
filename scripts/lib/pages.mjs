@@ -1079,7 +1079,8 @@ export function myStoresPage() {
     main: `${breadcrumbs(crumbs)}
 <h1>My stores</h1>
 <p class="lead">Stores you saved are kept on this phone only, never on our servers. If a saved store leaves USDA's list, it is marked here.</p>
-<div id="my-stores"><noscript><p>My stores needs JavaScript.</p></noscript></div>`,
+<p class="mapapp-set" hidden>Map app for directions: <b data-map-app-label>Ask each time</b> <button type="button" class="linkish" data-map-app="my_stores">Change</button></p><script>document.currentScript.previousElementSibling.hidden=false</script>
+<div id="my-stores"><noscript><p>My stores needs JavaScript.</p></noscript><script>document.currentScript.insertAdjacentHTML('beforebegin','<p class="empty">No saved stores yet. Tap a store name, then Save to My stores.</p>')</script></div>`,
     schema: [],
   };
 }
