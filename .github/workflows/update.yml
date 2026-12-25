@@ -263,7 +263,7 @@ jobs:
       BUILD: ${{ needs.build.result }}
       SKIP: ${{ needs.build.outputs.skip }}
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      HOW: ${{ github.event_name == 'schedule' && 'the 6-hour check' || 'a run started by hand' }}
+      HOW: ${{ github.event_name == 'schedule' && 'by the 6-hour check' || 'by hand' }}
     steps:
       - name: Comment on the Deploy results issue
         continue-on-error: true
@@ -280,7 +280,7 @@ jobs:
           else
             head="Deploy FAILED. The site that was live before stays live."
           fi
-          body="@$WHO $head"$'\n\n'"Started by $HOW."
+          body="@$WHO $head"$'\n\n'"Started $HOW."
           [ -n "$failed" ] && body="$body"$'\n'"Failed at: $failed"
           body="$body"$'\n'"Run: $RUN"
           n=$(gh issue list -R "$R" --state open --search 'in:title "Deploy results"' --json number,title \
