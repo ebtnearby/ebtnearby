@@ -20,7 +20,7 @@ const BASE = `http://localhost:${port}`;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const PLACES = {
   atlanta: { lat: 33.749, lon: -84.388 }, // Fulton County, GA: Georgia has a deposit page
-  la: { lat: 34.052, lon: -118.244 }, // Los Angeles County, CA: California has none (SKIPPED)
+  la: { lat: 47.606, lon: -122.332 }, // King County, WA: Washington has none (SKIPPED); key kept from when this was Los Angeles
   providence: { lat: 41.824, lon: -71.413 }, // Rhode Island: one day for everyone
 };
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -166,10 +166,10 @@ for (const [width, height, dark] of [[390, 844, false], [390, 844, true], [1440,
   await page.evaluate((p) => window.ebtnLoc.set(p.lat, p.lon), PLACES.la);
   await page.waitForSelector('.nh-list li', { timeout: 20000 }); await wait(800);
   const s = await state(page);
-  ok(/Los Angeles County, CA/.test(s.title) && s.you && s.you[0] === 'CA', `arriving location: box for "${s.title}", CA marked`);
-  ok(/California deposit dates/i.test(s.dep) && /Check your notice/.test(s.dep) && /back of your card/.test(s.dep) && s.depHref === '/ebt-deposit-dates/',
+  ok(/King County, WA/.test(s.title) && s.you && s.you[0] === 'WA', `arriving location: box for "${s.title}", WA marked`);
+  ok(/Washington deposit dates/i.test(s.dep) && /Check your notice/.test(s.dep) && /back of your card/.test(s.dep) && s.depHref === '/ebt-deposit-dates/',
     'state without a deposit page: says where to check, links to the hub');
-  await shot(page, 'box-1440-light-california');
+  await shot(page, 'box-1440-light-washington');
   await page.evaluate((p) => window.ebtnLoc.set(p.lat, p.lon), PLACES.providence);
   await page.waitForFunction(() => /RI|Rhode/.test(document.querySelector('#nh-h')?.textContent || '') || document.querySelector('.tl.you')?.dataset.st === 'RI', null, { timeout: 20000 }); await wait(800);
   const r = await state(page);

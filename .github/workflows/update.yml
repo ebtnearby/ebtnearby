@@ -55,6 +55,7 @@ permissions:
   contents: write   # create and delete state-* releases
   pages: write      # deploy to GitHub Pages
   id-token: write   # required by actions/deploy-pages
+  issues: write     # the monthly "Online stores update" issue (scripts/online-issue.mjs)
 
 concurrency:
   group: data-update
@@ -214,6 +215,11 @@ jobs:
           tar -czf "$RUNNER_TEMP/state.tar.gz" -C .cache state raw   # about 25 MB (2026-12-22)
           gh release create "$tag" "$RUNNER_TEMP/state.tar.gz" --title "State $day" \
             --notes "State used by the next run: fingerprints, raw rows, snapshot for the diff, page hashes for lastmod. Built by run ${{ github.run_id }}." --latest=false
+
+      - name: Online stores issue (only when USDA's lists changed or a page failed)
+        if: steps.build.outputs.skip != 'true'
+        continue-on-error: true
+        run: node scripts/online-issue.mjs
 
       - name: IndexNow
         if: steps.build.outputs.skip != 'true'

@@ -1054,3 +1054,18 @@ html.hloc .you-key { display: flex; }
 /* Email us (footer link, About page button). 44 px tap area on the footer link without changing the row pitch. */
 .foot-links a[data-email] { display: inline-block; padding: 12px 0; margin: -12px 0; }
 .btn-mail, .btn-mail:hover { text-decoration: none; min-height: 44px; }
+
+/* ---------------------------------------------------------------- stores that take EBT online (/shop-online/, lib/shop.mjs) */
+.shop-facts { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 8px; max-width: 46rem; }
+.shop-facts li { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; padding: 10px 14px; }
+.shop-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.shop-list li { display: flex; flex-direction: column; justify-content: center; min-height: 52px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; box-shadow: var(--shadow); }
+.shop-list a, .shop-list span { font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.shop-list a { padding: 4px 0; }
+.shop-list small, .shop-list em { font-style: normal; font-size: .84rem; color: var(--dep-mid); overflow-wrap: anywhere; }
+.shop-hub small { color: var(--dep-mid); }
+.dp-remind { display: block; width: 100%; min-height: 44px; margin-top: 10px; border-radius: 999px; border: 1.5px solid var(--gold); background: transparent; color: #fff; font-weight: 800; font-size: .95rem; cursor: pointer; }
+.dp-remind:hover { background: rgba(255, 255, 255, .1); }
+.dp-remind:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.dp-old { border-left: 4px solid #b45309; background: #fff7ed; color: #431407; padding: 10px 14px; border-radius: 8px; margin: 0 0 14px; }
+@media (prefers-color-scheme: dark) { .dp-old { background: #2a1a0b; color: #fde7cf; border-color: #f59e0b; } }

@@ -61,6 +61,23 @@ export function shortLeft(ms) {
 /** Local midnight that starts the deposit day { y, m, d } (the visitor's own clock). */
 export const startOf = (n) => new Date(n.y, n.m, n.d).getTime();
 
+/**
+ * A monthly all-day calendar reminder (.ics) for deposit day `day`, starting with the next one `n` ({ y, m, d }).
+ * Made on the phone; nothing is sent. `now` is a Date (for DTSTAMP), `uid` any unique string.
+ */
+// RFC 5545: lines over 75 characters continue on the next line after a space.
+const fold = (l) => { const out = []; for (let i = 0; i < l.length; i += 74) out.push((i ? ' ' : '') + l.slice(i, i + 74)); return out.join('\r\n'); };
+export function reminderIcs({ day, n, name, url, now, uid }) {
+  const p2 = (x) => String(x).padStart(2, '0');
+  const stamp = `${now.getUTCFullYear()}${p2(now.getUTCMonth() + 1)}${p2(now.getUTCDate())}T${p2(now.getUTCHours())}${p2(now.getUTCMinutes())}${p2(now.getUTCSeconds())}Z`;
+  const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/[;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EBTNearby//SNAP deposit reminder//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    `UID:${uid}@ebtnearby.com`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${n.y}${p2(n.m + 1)}${p2(n.d)}`, `RRULE:FREQ=MONTHLY;BYMONTHDAY=${day}`,
+    'SUMMARY:SNAP benefits load: find stores at EBTNearby.com', 'TRANSP:TRANSPARENT',
+    `DESCRIPTION:${esc(`Your ${name} SNAP benefits are due today (the ${ordinal(day)} of the month). If they are not there, check with the number on the back of your card. Stores that take EBT: ${url}`)}`,
+    `URL:${url}`, 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+}
+
 /** "Monday, January 5, 2027" */
 export const longDate = (n) => `${n.weekday}, ${MONTHS[n.m]} ${n.d}, ${n.y}`;
 
@@ -127,12 +144,30 @@ if (typeof document !== 'undefined') {
     cd.className = 'dp-cd';
     cd.setAttribute('aria-hidden', 'true');
     cd.hidden = true;
-    box.append(win, cd);
+    // Monthly calendar reminder (owner guide v9: "the comeback engine"): an .ics file made on the phone, nothing sent.
+    const rem = document.createElement('button');
+    rem.type = 'button';
+    rem.className = 'dp-remind';
+    rem.hidden = true;
+    rem.textContent = 'Add a monthly reminder to my calendar';
+    box.append(win, cd, rem);
+    rem.addEventListener('click', () => {
+      if (!myDay) return;
+      const n = nextDeposit(myDay, now());
+      const ics = reminderIcs({ day: myDay, n, name: data.name, url: data.url, now: new Date(), uid: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}` });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+      a.download = 'snap-benefits-day.ics';
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      track('deposit_reminder', {});
+    });
     card.querySelector('.dp-hint')?.remove();
     let target = 0, myDay = 0;
     const UNITS = [['d', 'days', 'day'], ['h', 'hrs', 'hr'], ['m', 'min', 'min'], ['s', 'sec', 'sec']];
     const drawTimer = () => {
       win.hidden = !!myDay || data.key === 'single';
+      rem.hidden = !myDay;
       if (!myDay) { cd.hidden = true; target = 0; return; }
       const n = nextDeposit(myDay, now());
       cd.hidden = false;
@@ -179,7 +214,8 @@ if (typeof document !== 'undefined') {
       const when = n.today ? `Today, ${longDate(n)}` : longDate(n);
       out.innerHTML = `<p class="dp-day">Your day: the <b>${ordinal(day)}</b> of every month</p>`
         + `<p class="dp-next">Next deposit: <b>${escHtml(when)}</b>${data.time ? `, ${escHtml(data.time)}` : ''}.</p>`
-        + (data.check ? `<p class="dp-check">${escHtml(data.check)}</p>` : '');
+        + (data.check ? `<p class="dp-check">${escHtml(data.check)}</p>` : '')
+        + (data.old ? '<p class="dp-check">This is from USDA\'s 2021 list. Check the date on your approval notice.</p>' : '');
       myDay = day;
       drawTimer();
       return n;

@@ -95,7 +95,7 @@ test('Restaurant Meals Program under RMP_MIN: a section of the national page, no
   assert.match(nat.main, /id="st-new-jersey"/);
   assert.doesNotMatch(nat.main, /id="st-arizona"/);
   assert.match(nat.main, /does not list New Jersey among the states that run the program/);
-  assert.match(nat.main, /fns\.usda\.gov\/snap\/retailer\/restaurant-meals-program/);
+  assert.match(nat.main, /fna\.usda\.gov\/snap\/retailer\/restaurant-meals-program/);
   const page = typePage(rm, az, { states: [az, nj] });
   assert.equal(page.bar.kind, 'rmp');
   assert.match(page.main, /Arizona is on USDA's list of states that run the program/);
@@ -134,7 +134,7 @@ test('a rendered chain-in-state page passes safety.mjs and has every part of a l
   for (const re of [/class="stores"/, /Directions/, /Call the store to confirm/, /Call yours to confirm/, /pulled \{\{PULLED\}\}|pulled [A-Z]/, /class="faq"/, /"@type":"BreadcrumbList"/, /"@type":"ItemList"/,
     /Dollar General in nearby states/, /Cities in Georgia with the most/, /id="chain-near"/, /Good to know/, /EBTNearby is not affiliated with Dollar General\. Names belong to their owners\./,
     /class="tl here"[^>]*>GA</, /class="tl has"[^>]*href="\/alabama\/dollar-general\/"/]) assert.match(html, re);
-  assert.doesNotMatch(html, /online/i, 'online EBT is out of scope');
+  assert.doesNotMatch(html.replace(/<footer[\s\S]*<\/footer>/, ''), /online/i, 'online EBT lives on /shop-online/, linked from the footer');
   assert.match(html, /<li><a href="\/does-dollar-general-take-ebt\/">Dollar General<\/a><\/li><li aria-current="page">Georgia<\/li>/);
   // Every #section link of the page finds its id.
   for (const [, idRef] of html.matchAll(/href="#([^"]+)"/g)) assert.match(html, new RegExp(`id="${idRef}"`), idRef);
@@ -184,7 +184,7 @@ test('built: chain-in-state pages never take a town or county slug, are in the s
 
 test('built: Restaurant Meals Program and incentive pages', { skip: !built && 'no dist/' }, () => {
   const nat = read('restaurant-meals-program/index.html');
-  assert.match(nat, /fns\.usda\.gov\/snap\/retailer\/restaurant-meals-program/);
+  assert.match(nat, /fna\.usda\.gov\/snap\/retailer\/restaurant-meals-program/);
   assert.ok(read('sitemap.xml').includes(`${SITE.origin}/restaurant-meals-program/</loc>`));
   // Every state with RMP restaurants links to them: its own page or its section of the national page.
   for (const [, href] of read('index.html').matchAll(/"(\/restaurant-meals-program\/#st-[a-z-]+)"/g)) assert.match(nat, new RegExp(`id="${href.split('#')[1]}"`));

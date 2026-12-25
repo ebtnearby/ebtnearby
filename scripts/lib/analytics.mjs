@@ -11,7 +11,7 @@ const KINDS = {
   homePage: 'home', aboutPage: 'about', notFoundPage: '404', incentivesNational: 'incentives', chainsIndex: 'chains',
   myStoresPage: 'my_stores', cardSafetyPage: 'card_safety', partnersPage: 'partners', foodDesertsPage: 'food_deserts', chainPage: 'chain', statePage: 'state',
   countyPage: 'county', cityPage: 'city', zipPage: 'zip', typePage: 'type', incentivePage: 'incentives',
-  depositPage: 'deposit_dates', depositIndex: 'deposit_index',
+  depositPage: 'deposit_dates', depositIndex: 'deposit_index', shopPage: 'shop_online', shopIndex: 'shop_online_index',
 };
 const snake = (name) => name.replace(/(Page|National|Index)$/, '').replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
@@ -36,6 +36,7 @@ export function pageContext(path, kind = '') {
   const ctx = { page_type: kind || (path === '/' ? 'home' : 'other') };
   const st = BY_SLUG.get(seg[0]);
   if (st) ctx.page_state = st;
+  if (kind === 'shop_online' && BY_SLUG.get(seg[1])) ctx.page_state = BY_SLUG.get(seg[1]);
   if (kind === 'county') ctx.page_county = seg[1];
   if (kind === 'city' || kind === 'zip') ctx.page_city = seg[1];
   if (kind === 'zip') ctx.page_zip = seg[2];

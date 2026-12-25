@@ -138,10 +138,11 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
   farmers market days from the USDA farmers market directory, owner 2026-12-22, see "Farmers markets"), balance checkers or
   card/PIN fields, logins or email sign-ups, AI answers about eligibility, payday/cash-advance/gambling ads.
 - **Out of scope:** "Can I buy ___ with EBT?" pages, a Spanish version, and anything whose details change often:
-  EBT deposit schedules, online SNAP retailers, SUN Bucks / Summer EBT. Do not add them.
+  SUN Bucks / Summer EBT. Do not add them. (Deposit schedules and online SNAP retailers were on this list; the owner
+  approved them on 2026-12-22 and 2026-12-24, see "Deposit dates" and "Shop online".)
 - Never commit data or generated pages (`dist/`, `dist-files/`, `.cache/`). Never put a token in code; GitHub secrets only.
-  online SNAP retailers, SUN Bucks / Summer EBT. Do not add them. (Deposit schedules were on this list until the
-  owner's design of 2026-12-22; they are built under the strict rules of "Deposit dates".)
+  SUN Bucks / Summer EBT. Do not add them. (Deposit schedules and online SNAP retailers were on this list until the
+  owner's decisions of 2026-12-22 and 2026-12-24; see "Deposit dates" and "Shop online".)
 - Never commit data or generated pages (`dist/`, `.cache/`). Never put a token in code; GitHub secrets only.
 
 ## Stack and why
@@ -302,7 +303,8 @@ the next real change, since nothing is saved without a deploy); one state change
 | `/<state>/new-snap-retailers/`, `/<state>/stopped-accepting-snap/`, national | Last 30 days; a state page only with 5+ stores, smaller states are a section `#st-<state>` of the national page; the national page is noindex when empty |
 | `/<state>/feed.xml` | RSS: new and closed stores |
 | `/does-<chain>-take-ebt/`, `/chains/` | Chain pages (106 chains with 50+ locations) |
-| `/<state>/deposit-dates/`, `/ebt-deposit-dates/` | When EBT reloads: the state's official schedule, a "Find my day" picker, the month calendar (32 states, 2026-12-22); the hub lists every state with a page. See "Deposit dates" |
+| `/<state>/deposit-dates/`, `/ebt-deposit-dates/` | When EBT reloads: the state's official schedule, a "Find my day" picker, the month calendar (50 states and territories on 2026-12-24, 18 of them from USDA's 2021 list); the hub lists every state with a page. See "Deposit dates" |
+| `/shop-online/`, `/shop-online/<state>/` | Stores that take EBT online, from USDA's monthly-read lists. See "Shop online" |
 | `/food-deserts/` | National explainer of USDA's food access measures (LRAM vs SRAM, distances, the no-car measure), nationwide figures and a by-state table linking each state's `#food-access`. Built only when the food access file has the household counts |
 | `/ebt-card-safety/`, `/partners/`, `/about/`, `/my-stores/` (noindex), `/404.html`, `/embed/` (noindex) | |
 | `https://data.ebtnearby.com/og/<page path>.png` (`og/home.png`, `og/georgia/fulton-county.png`) | Share card of each page, on the data site (not pages; not in the sitemap) |
@@ -383,14 +385,25 @@ the build prints what each cut (`cut:` line) and the pages by kind; report those
 - **Facts (hard rule):** only from the state agency's own page (state DHHS/DSS/HHS site, its policy manual, rule
   or an official PDF), fetched on the day in `checked`, named in `source` (and `also`). Never a blog, a benefits
   app's site (Propel, Providers), a news site or memory. A state without such a page gets **no page**: it stays in
-  `SKIPPED` with the reason (21 on 2026-12-22: tables only on county pages in CA, CO, NJ, OH; 403, no answer or a bot check in AZ, MA,
-  MN, NH, NY, DE; the rule but no full table in FL, ID, NV, ME, LA; MD sources disagree; PA depends on county and a
-  business-day calendar; WA prints the date on each notice; WV only a 2002 sheet; GU and VI no official schedule). Phone numbers and site
+  `SKIPPED` with the reason. **Exception (owner 2026-12-24, "mention that the 21 states deposits are from 2021 and
+  people should check"):** the 18 states with no such state page (AZ CA CO DE FL GU ID LA MA ME MN NH NJ NV NY OH VI
+  WV) use USDA's national "SNAP Monthly Issuance Schedule for All States and Territories" (updated November 4, 2021),
+  marked `usda2021: true` with `source: USDA_2021`. Such a page says so in the lead ("USDA's 2021 list:"), in a
+  boxed note above the table (`.dp-old`: the schedule is from 2021, states can change their days, check the notice or
+  the number on the back of the card), in its source line ("Copied from the 2021 list"), in its meta description, on
+  its hub row, and in the picker's answer. Their notes (LA elderly/disabled, NY outside NYC only, NJ 7th digit and
+  Warren County, ID and NV whose birth year) are USDA's own caveats. Still `SKIPPED`: MD (USDA goes by the first three
+  letters of the last name and the state's sources disagree), PA (county and business days), WA (date on each
+  notice). When a state's own page states its schedule, replace its 2021 entry with a normal one. Phone numbers and site
   names only when printed on an official page (the design's Nebraska SNAP line and ACCESSNebraska were not, so
   they are not shown). Weekend and holiday wording only when the official page says it (`weekend`); otherwise the
   page says the source does not say and to check with the number on the back of the card. Notes that change
   someone's date (IL and TX older cases, SC cases before 2012, HI direct deposit, NC no SSN) are shown under the
   table, and IL/TX add "If your case is older, your date may differ" to the picker's answer.
+- **Calendar reminder:** once a day is picked (or at once for single-day states), "Add a monthly reminder to my
+  calendar" downloads `snap-benefits-day.ics` (`reminderIcs` in deposit.js): an all-day event on the next deposit
+  day repeating monthly on that day of the month, with the state's deposit page as its link. Made on the phone from a
+  Blob, nothing sent; event `deposit_reminder` with no params. It cannot follow weekend shifts or schedule changes.
 - **Recheck every 6 months (next by 2027-06-22)**, and when a state announces a change (CT changed on
   2026-03-01): fetch each `source` again, update the table and `checked`. A state whose page disappears or stops
   stating the schedule moves to `SKIPPED`. Weaker sources to recheck first: OK (2011 news release, confirmed by a
@@ -432,7 +445,7 @@ state in the map should be highlighted". Code: `scripts/lib/home.mjs` (build), `
 the "home: deposit dates and near you" block at the end of `site.css`.
 - **"EBT deposit dates", for everyone** (static HTML, crawlable; `depositHome()`): after the kind cards and the
   state map, before the chains. The 8 states with a deposit page and the most stores (`HOME_DEPOSIT_N`), each a
-  tile "Texas / 1st to 28th / of every month" linking its `/<state>/deposit-dates/`, then "All 32 states with
+  tile "Texas / 1st to 28th / of every month" linking its `/<state>/deposit-dates/`, then "All <N> states with
   deposit dates" (the hub) and "Not listed? Your approval notice has your date, or call the number on the back of
   your card." Facts only from `deposit-data.mjs` through `depositModel` (same windows as the hub). 4 across, 2 on
   phones; the kind cards' look (warm white, dark outline). It is after the map on purpose: phones keep the kind
@@ -938,10 +951,10 @@ table lists one no code sends. Every event also carries `page_type`. Every modul
 as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; without GA4 it is undefined and nothing is sent.
 | Event | Sent by | Parameters |
 |---|---|---|
-| `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chain_state`, `rmp` (national RMP page), `chains`, `my_stores`, `card_safety`, `partners`, `about`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain and chain-in-state pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
+| `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chain_state`, `rmp` (national RMP page), `chains`, `my_stores`, `card_safety`, `partners`, `about`, `shop_online`, `shop_online_index`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain and chain-in-state pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
 | `scroll`, `user_engagement` | `ga.js` | `percent_scrolled` 25, 50, 75, 90 (pages at least 1.25 screens tall); engaged time in `_et` when the page is hidden |
 | `ui_click` | `ga.js`, every link, button, summary and option | `click_kind` (`link`, `button`, `summary`), `click_area` (`map_app` for the map app chooser, `loc_chip` for the saved location chip, `header`, `hero`, `search`, `sticky_search`, `breadcrumbs`, `filters`, `map`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `side_tab`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area; a control's `data-ga-text` first, so the location chip sends "Location chip", never its place), `click_id`, `position` (place in its list, or tab number) |
-| `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chains`, `my_stores`, `card_safety`, `partners`, `about`, `deposit_dates`, `deposit_index`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
+| `page_view` | `ga.js`, once per page load (not while offline) | `page_type` (`home`, `state`, `county`, `city`, `zip`, `type`, `incentives`, `new`, `stopped`, `chain`, `chains`, `my_stores`, `card_safety`, `partners`, `about`, `deposit_dates`, `deposit_index`, `shop_online`, `shop_online_index`, `404`), `page_state` (code), `page_county`, `page_city`, `page_zip`, `page_kind` (store type slug on type pages, chain slug on chain pages), `theme` (`light`/`dark`), `installed` (opened as the app), `connection` (`4g`, `3g`, `2g`, `slow-2g`; Chrome only), `list_count` (store cards on the page), `missing_path` (404 only, masked) |
 | `scroll`, `user_engagement` | `ga.js` | `percent_scrolled` 25, 50, 75, 90 (pages at least 1.25 screens tall); engaged time in `_et` when the page is hidden |
 | `ui_click` | `ga.js`, every link, button, summary and option (not inside `[data-private]`: the deposit-day picker) | `click_kind` (`link`, `button`, `summary`), `click_area` (`header`, `hero`, `search`, `sticky_search`, `breadcrumbs`, `filters`, `map`, `list`, `main`, `sidebar`, `faq`, `after`, `footer`, `tabbar`, `sheet`, `popup`, `near_top`, `scroll_buttons`, `side_tab`, `tools`), `sheet` (in a sheet: `search`, `near_me`, `zip`, `menu`, `app`), `link_type` (`internal`, `hash`, `outbound`, `directions`, `tel`, `mailto`), `click_url` (internal: path; outbound: host and path; never for directions), `click_text` (label, masked; `store` for a store in a near-me area), `click_id`, `position` (place in its list, or tab number) |
 | `faq_open`, `section_open` | `ga.js`, a `<details>` opened | `question`, `position`; other sections: `section`, `click_area` |
@@ -967,6 +980,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `distance_sort` | `near.js`, the Sort by distance button | `on` (yes/no), `where` (`page`, `search`, `my_stores`). Never a distance or the location |
 | `text_size` | `site.js` (last block), Text size in the header or the menu sheet | `size` (`normal`, `large`, `extra_large`) |
 | `deposit_pick` | `deposit.js`, a pick in "Find my day" on `/<state>/deposit-dates/` that gives a day | `key_kind` (`digit`, `digits2`, `letter`, `month-half`). Never the digit, letter, month, the day or the days until it |
+| `deposit_reminder` | `deposit.js`, a tap on "Add a monthly reminder to my calendar" (shown once a day is picked) | none. Never the day |
 | `home_near_click` | `home.js`, a link in the home page "Near <county>" box (the box is `[data-private]`, so it sends no `ui_click`; store names and Directions in it send `store_popup_open` / `directions_click` with the type only, `[data-near-list]`) | `link` (`deposit`, `deposit_hub` for a state without a deposit page, `county`, `state`, `map`). Never the place, the state or a distance |
 | `embed_view`, `embed_click` | `embed.mjs` (inline, own sender) | `zip`, `county` (`<st>/<county-slug>` when given), `results` (-1 when the list failed), `zip_given`, `parent_host`, `via` (`script` through embed.js, `iframe` pasted by hand); click: `link` (`see_all`, `logo`), `parent_host`, `via` |
 
@@ -1269,3 +1283,27 @@ schema and FAQ; every page the search form and the `#sbar` shell).
 - Since 2026-12-23 the location lives in `localStorage` (`ebtn-loc`): a browser check that must start without one
   needs a fresh context, and one that tests "no prompt" should count `Geolocation.prototype.getCurrentPosition`
   calls (see `location.browser.mjs`), not watch for a permission dialog (headless shows none).
+
+## Shop online (`/shop-online/`, owner 2026-12-24, guide v9 section 18)
+
+- **Data:** USDA's "SNAP Online Retailers" page for each state, `https://www.fna.usda.gov/snap/snap-online-retailers/<State name>`
+  (50 states, DC and "New York City"; none for Guam or the Virgin Islands, which USDA says do not have online SNAP yet).
+  `scripts/lib/online.mjs`: read once every 28 days (`ONLINE_EVERY_DAYS`, by `ran` in `.cache/state/online.json`),
+  robots.txt first, 6 s between pages, User-Agent `EBTNearby.com monthly check` (USDA's Akamai edge answers 403 to a
+  User-Agent with a URL in it). A page that fails keeps last month's list; timeouts and dropped connections get one
+  slower retry. `--offline` never fetches. First full read 2026-12-24: 52 pages, 1,505 listings.
+- **Pages:** `scripts/lib/shop.mjs`. `/shop-online/` (hub: state grid, stores on 10 or more state lists, source)
+  and `/shop-online/<state>/` ("N stores take EBT online in X": stores in many states, then local and regional; NY
+  adds USDA's New York City list), links to the state page, deposit page and hub, the USDA source page, a short FAQ
+  with FAQPage schema. Facts only from USDA's pages: SNAP pays for eligible food only, delivery and other fees cannot
+  be paid with SNAP, check the store's site for delivery, enter the card and PIN only on the store's own checkout.
+  Store links open in a new tab, `rel="nofollow noopener noreferrer"`, tracking params stripped. Not affiliated, no
+  paid placement. page_type `shop_online` / `shop_online_index`. Linked from the footer, each state page's jump
+  list and the chain FAQ.
+- **Owner email on changes:** `.cache/online-report.json` (date, pages read, added and removed per state, errors)
+  is turned into a GitHub Issue by `scripts/online-issue.mjs` in the workflow ("Online stores update <date>" when a
+  list changed or on the first read; "Online stores check problem <date>" when a page failed). The owner gets email by
+  watching the repo (Watch > All Activity). `--dry-run` prints it. It never fails the run.
+- The agency is the Food and Nutrition Administration at fna.usda.gov (renamed from FNS; old fns.usda.gov links redirect).
+  Write the new name and domain everywhere.
+

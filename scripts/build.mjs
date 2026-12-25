@@ -27,6 +27,8 @@ import { buildState } from './lib/model.mjs';
 import * as PAGES from './lib/pages.mjs';
 import { withKinds } from './lib/analytics.mjs';
 import * as DEPOSIT_PAGES from './lib/deposit.mjs';
+import * as SHOP_PAGES from './lib/shop.mjs';
+import { loadOnline, onlineDue } from './lib/online.mjs';
 import { checkPage } from './lib/safety.mjs';
 import { CHAIN_MIN, chainOf } from './lib/chains.mjs';
 import { cityKey } from './lib/model.mjs';
@@ -52,6 +54,7 @@ const flag = (n) => argv.includes(`--${n}`);
 const log = (...a) => console.log(...a);
 const P = withKinds(PAGES); // each page carries its page_type for analytics
 const D = withKinds(DEPOSIT_PAGES); // deposit dates pages (page_type deposit_dates, deposit_index)
+const S = withKinds(SHOP_PAGES); // stores that take EBT online (page_type shop_online, shop_online_index)
 
 const want = (opt('states') || process.env.EBT_STATES || 'GA').toUpperCase();
 const CODES = want === 'ALL' ? STATES.map((s) => s.code) : want.split(',').map((s) => s.trim()).filter(Boolean);
@@ -76,7 +79,9 @@ else if (!flag('resume')) {
   const fullDue = daysSince(meta.fullAt) >= FULL_REFRESH_DAYS;
   const moved = windowMoved(STATE_DIR, meta.builtAt, TODAY);
   const sameEdit = !!sourceEdit && sourceEdit === meta.sourceEdit && haveAll;
-  if (flag('if-changed') && sameEdit && !fullDue && !moved) skip(`feed unchanged since the last run (${meta.pulledAt})`);
+  // The monthly read of USDA's online retailer pages (lib/online.mjs) also needs a build.
+  const shopDue = onlineDue(STATE_DIR, TODAY);
+  if (flag('if-changed') && sameEdit && !fullDue && !moved && !shopDue) skip(`feed unchanged since the last run (${meta.pulledAt})`);
   if (flag('check')) { log('something to do'); setOutput('skip', 'false'); process.exit(0); }
   if (sameEdit && !fullDue && !flag('full')) {
     toPull = new Set();
@@ -87,7 +92,7 @@ else if (!flag('resume')) {
     else {
       const { pull, reasons } = statesToPull(CODES, meta.fingerprints, serverFp, (c) => fs.existsSync(rawFile(c)));
       for (const c of pull) log(`  ${c}: ${reasons[c]}`);
-      if (!pull.length && flag('if-changed') && !moved) skip('feed date moved but no state changed');
+      if (!pull.length && flag('if-changed') && !moved && !onlineDue(STATE_DIR, TODAY)) skip('feed date moved but no state changed');
       toPull = new Set(pull);
       log(`${pull.length} of ${CODES.length} states changed`);
     }
@@ -146,7 +151,7 @@ pruneChanges(STATE_DIR, TODAY);
 const recent = recentChanges(STATE_DIR, TODAY);
 
 // ------------------------------------------------------------------ 4. model + file budget
-const staticFiles = 24 + 131 + 3; // + the deposit hub page and assets/js/deposit.js, /food-deserts/; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
+const staticFiles = 24 + 131 + 3 + 53; // + /shop-online/ and up to 52 state pages; // + the deposit hub page and assets/js/deposit.js, /food-deserts/; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
 // Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page, and a chain-in-state page per state where it
 // clears the bar (quality.mjs pickChainStates).
 function findChains(states, cut) {
@@ -205,10 +210,11 @@ for (const st of states) {
 for (const st of states) st.cityByKey = new Map(st.cities.map((c) => [c.key, c]));
 const census = await loadCensus(STATE_DIR, TODAY, log);
 const foodAccess = await loadFoodAccess(STATE_DIR, TODAY, { offline: flag('offline'), log });
+const online = await loadOnline(STATE_DIR, CACHE, TODAY, { offline: flag('offline'), log });
 const markets = await loadMarkets(STATE_DIR, TODAY, { offline: flag('offline'), log });
 log(`farmers markets: ${attachMarkets(states, markets, TODAY)} cards get directory details`);
 setRecent(recent, states); // "New: added" badges, stop dates and nearest alternatives (lib/recent.mjs)
-const ctx = { census, foodAccess, changes, recentFrom: recent.from, firstPull: noHistory.size === CODES.length, chains, states, stateBy: new Map(states.map((s) => [s.code, s])) };
+const ctx = { online, census, foodAccess, changes, recentFrom: recent.from, firstPull: noHistory.size === CODES.length, chains, states, stateBy: new Map(states.map((s) => [s.code, s])) };
 
 // ------------------------------------------------------------------ 5. render pages
 const pages = [];
@@ -218,6 +224,8 @@ pages.push(P.chainsIndex(chains), P.myStoresPage(), P.cardSafetyPage(), P.partne
 // EBT deposit dates (lib/deposit.mjs, data from official state pages only): a hub and one page per state with data.
 const depositStates = new Set(states.filter((s) => D.hasDeposit(s.code)).map((s) => s.code));
 pages.push(D.depositIndex(states));
+// Stores that take EBT online (lib/shop.mjs, USDA's lists read monthly by lib/online.mjs): none without a list.
+if (online) pages.push(S.shopIndex(states, online));
 const foodDeserts = P.foodDesertsPage(states, ctx); // null without the food access file
 if (foodDeserts) pages.push(foodDeserts);
 for (const c of chains) pages.push(P.chainPage(c, ctx));
@@ -225,6 +233,7 @@ for (const st of states) {
   const sctx = { ...ctx, firstPull: noHistory.has(st.code) };
   pages.push(P.statePage(st, sctx));
   if (depositStates.has(st.code)) pages.push(D.depositPage(st, depositStates, TODAY));
+  if (S.hasShop(online, st.code)) pages.push(S.shopPage(st, online));
   for (const c of st.counties) if (c.hasPage) pages.push(P.countyPage(c, st, sctx));
   for (const c of st.cities) if (c.hasPage) pages.push(P.cityPage(c, st, sctx));
   for (const c of st.cities) for (const z of c.zips) pages.push(P.zipPage(z, c, st));

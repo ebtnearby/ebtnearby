@@ -60,6 +60,13 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
 - `deposit-timers` (2026-12-24, from `main` at 9fbe6d4): live countdowns to EBT deposits on the deposit pages
   (after a pick), the home deposit tiles and the "Near <county>" box, without growing any card. Waiting for review.
   See CLAUDE.md "Deposit dates", Countdowns.
+- `online-stores` (2026-12-24, from `main` at 2386270), done: owner guide v9 section 18 and "yeah mention that the 21
+  states deposits are from 2021". `/shop-online/` and `/shop-online/<state>/` from USDA's 52 SNAP Online Retailers
+  pages, read every 28 days (1,505 listings on the first read); a GitHub Issue on changes or failures
+  (`scripts/online-issue.mjs`; owner: Watch > All Activity on the repo to get it by email). fns.usda.gov became
+  fna.usda.gov and the agency name Food and Nutrition Administration everywhere. 18 more deposit pages from USDA's
+  2021 national list, each marked "from 2021, check your notice" (MD, PA, WA still skipped). "Add a monthly reminder
+  to my calendar" (.ics) on every deposit page. Next: tax help box, "Do I qualify?", EBT help line pages.
 
 ## Go live (owner)
 - [x] Create a GitHub repo and push (`ebtnearby/ebtnearby`, 2026-12-22).

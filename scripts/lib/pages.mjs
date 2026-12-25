@@ -14,6 +14,7 @@ import {
 import { mapPanel } from './html.mjs';
 import { DATE_NOTE, changeOpts } from './recent.mjs';
 import { depositUrl, hasDeposit } from './deposit.mjs';
+import { SHOP_HUB, hasShop, shopUrl } from './shop.mjs';
 import { LOC_HEAD, depositHome, nearSlot } from './home.mjs';
 
 /** Hero of a store-list page: "<gold>N stores</gold> take EBT in Place", the date line and type tiles. */
@@ -128,6 +129,7 @@ ${confirmNote}
   ${li(changesUrl('removed', state, ch.removed.length), `${num(ch.removed.length)} stopped taking SNAP in the last ${RECENT_DAYS} days`)}
   ${li(`/${state.slug}/feed.xml`, 'RSS feed of new and closed stores')}
   ${hasDeposit(state.code) ? li(depositUrl(state), `When does EBT reload in ${esc(state.name)}? Deposit dates`) : ''}
+  ${hasShop(ctx.online, state.code) ? li(shopUrl(state), `${plural(ctx.online.states[state.code].stores.length, 'store takes', 'stores take')} EBT online in ${esc(state.name)}`) : ''}
 </ul>
 ${placeLinks('Stores that take EBT by county', counties)}
 ${placeLinks(`Chains that take EBT in ${state.name}`, chainsIn(state, ctx))}
@@ -301,8 +303,7 @@ const TYPE_INTRO = {
 // Only what USDA's Restaurant Meals Program page says (read 2026-12-22): a state option; who qualifies; restaurants
 // approved by the state and authorized by USDA; the card is coded by the state and declined for anyone else; the
 // states that run it, with Illinois limited to Cook and Franklin counties. No other state rule is stated here.
-// The page now answers at www.fna.usda.gov (the fns.usda.gov address redirects there).
-export const RMP_URL = 'https://www.fns.usda.gov/snap/retailer/restaurant-meals-program';
+export const RMP_URL = 'https://www.fna.usda.gov/snap/retailer/restaurant-meals-program';
 export const RMP_STATES = { AZ: '', CA: '', IL: 'Cook and Franklin counties only', MD: '', MA: '', MI: '', NY: '', RI: '', VA: '' };
 const RMP_CHECKED = 'December 2026';
 
@@ -746,7 +747,7 @@ export function aboutPage() {
 <p><a class="btn-gold btn-mail" href="#contact" data-email>Email us</a></p>
 <noscript><p>Email needs JavaScript. Turn it on, then tap Email us.</p></noscript>
 <h2>Where the data comes from</h2>
-<p>We check the public SNAP retailer location data published by the USDA Food and Nutrition Service several times a day, and download a state again only when USDA has changed it. We fix capitalization, trim stray characters from names, and compare the new data with the last copy to find stores that were added or removed. If the store count falls by more than 5% at once, we stop and keep the last good pages rather than publish a broken list. Data last pulled ${PULLED}.</p>
+<p>We check the public SNAP retailer location data published by the USDA Food and Nutrition Administration several times a day, and download a state again only when USDA has changed it. We fix capitalization, trim stray characters from names, and compare the new data with the last copy to find stores that were added or removed. If the store count falls by more than 5% at once, we stop and keep the last good pages rather than publish a broken list. Data last pulled ${PULLED}.</p>
 <p>Some county pages also show two figures that change about once a year: the share of households that get SNAP (Census Bureau, American Community Survey) and the share of people who live far from a supermarket or large grocery store (USDA Economic Research Service, Food Access Research Atlas). Far means more than 1 mile in a town, or more than 10 miles in the country, in a straight line.</p>
 <p>County and state pages also have a "Food access" section from the same atlas: how many households have no car and live more than half a mile from a store that takes SNAP, how many SNAP households live far from one, and how many census tracts are low income and low access. These are figures for areas, never for a store. <a href="/food-deserts/">What these measures mean</a>.</p>
 <p>Stores can stop accepting SNAP at any time. <strong>Call the store to confirm</strong> before you make a trip.</p>
@@ -893,7 +894,7 @@ ${faq([
     [`What can I buy with EBT at ${chain.name}?`, rm
       ? 'Prepared meals, if you qualify for the Restaurant Meals Program in your state. Ask your SNAP office whether you qualify.'
       : 'SNAP-eligible food only: fruits, vegetables, meat, dairy, bread, snacks and non-alcoholic drinks. Not alcohol, tobacco, vitamins, hot foods or non-food items.'],
-    [`Can I use EBT online at ${chain.name}?`, `This page covers in-store SNAP. Online SNAP shopping is a separate USDA program: see <a href="https://www.fns.usda.gov/snap/online-purchasing-pilot" rel="noopener">USDA's online purchasing page</a> for the retailers that take part.`],
+    [`Can I use EBT online at ${chain.name}?`, `This page covers in-store SNAP. For online SNAP, see <a href="${SHOP_HUB}">stores that take EBT online</a>, USDA's list for each state.`],
   ])}
 <p class="note">EBTNearby is not affiliated with ${esc(chain.name)}. Names belong to their owners.</p>`;
   return {
@@ -1075,7 +1076,7 @@ export function cardSafetyPage() {
 <li>Check your transaction history often. If you see purchases you did not make, call the number on the back of your card and contact your state SNAP office right away.</li>
 </ul>
 <p class="confirm"><strong>EBTNearby will never ask for your card number, PIN or balance.</strong> This site has no balance checker and no login. Anyone who asks for them is not us.</p>
-<p>Official information: <a href="https://www.fns.usda.gov/snap/ebt" rel="noopener">USDA's EBT page</a> and the <a href="https://www.fns.usda.gov/snap/state-directory" rel="noopener">directory of state SNAP agencies</a>.</p>`;
+<p>Official information: <a href="https://www.fna.usda.gov/snap/ebt" rel="noopener">USDA's EBT page</a> and the <a href="https://www.fna.usda.gov/snap/state-directory" rel="noopener">directory of state SNAP agencies</a>.</p>`;
   return {
     path: '/ebt-card-safety/',
     title: 'EBT card scams and skimming: how to protect your SNAP benefits',
