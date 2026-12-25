@@ -14,7 +14,7 @@ import {
 import { mapPanel } from './html.mjs';
 import { DATE_NOTE, changeOpts } from './recent.mjs';
 import { depositUrl, hasDeposit } from './deposit.mjs';
-import { SHOP_HUB, chainOnline, hasShop, onlineCounts, shopHome, shopUrl } from './shop.mjs';
+import { SHOP_HUB, chainOnline, chainOnlineStates, faqSchema, hasShop, onlineCounts, shopHome, shopUrl } from './shop.mjs';
 import { LOC_HEAD, depositHome, nearSlot } from './home.mjs';
 
 /** Hero of a store-list page: "<gold>N stores</gold> take EBT in Place", the date line and type tiles. */
@@ -889,6 +889,26 @@ export function chainPage(chain, ctx) {
   const answer = rm
     ? `Only some locations, through the Restaurant Meals Program. ${num(n)} ${esc(chain.name)} locations are in USDA's list of retailers authorized to accept SNAP EBT as of ${PULLED}, in ${plural(byState.length, 'state', 'states')}. The program only serves SNAP households where everyone is 60 or older, has a disability, or is homeless (and their spouses), in states that run it. A location that is not in USDA's list cannot take EBT.`
     : `${num(n)} ${esc(chain.name)} locations are in USDA's list of retailers authorized to accept SNAP EBT as of ${PULLED}, in ${plural(byState.length, 'state', 'states')}. That is a count of locations in USDA's list, not a promise about every store: call yours to confirm.`;
+  const onl = chainOnlineStates(chain.name, ctx.online).map((c) => ctx.stateBy.get(c)).filter(Boolean);
+  const checked = ctx.online?.checked ? new Date(`${ctx.online.checked}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+  const listText = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+  const onlineAnswer = onl.length
+    ? `Yes, ${onl.length >= 51 ? 'in all 50 states and DC' : `in ${plural(onl.length, 'state', 'states')}`}. As of ${esc(checked)}, USDA lists ${esc(chain.name)} as an online SNAP retailer${onl.length >= 51 ? ' everywhere online SNAP runs' : onl.length <= 12 ? `: ${esc(listText(onl.map((x) => x.name)))}` : `, including ${esc(listText(onl.slice(0, 5).map((x) => x.name)))}`}. Check its site to see if it delivers or offers pickup at your address. See <a href="${SHOP_HUB}">stores that take EBT online</a> for your state's full list.`
+    : checked
+      ? `USDA's online SNAP lists do not name ${esc(chain.name)} as of ${esc(checked)}, so you cannot pay with EBT on its own site. A delivery service on your state's list may still carry it near you: see <a href="${SHOP_HUB}">stores that take EBT online</a>.`
+      : `This page covers in-store SNAP. For online SNAP, see <a href="${SHOP_HUB}">stores that take EBT online</a>, USDA's list for each state.`;
+  const qa = [
+    [`Does every ${chain.name} take EBT?`, rm
+      ? 'No. Restaurants can only take EBT through the Restaurant Meals Program, and only the locations in USDA\'s list are authorized.'
+      : `Not necessarily. This page counts ${esc(chain.name)} locations in USDA's list of SNAP retailers. Stores are authorized one by one, so call your location to confirm.`],
+    [`Does ${chain.name} accept food stamps?`, `Food stamps is the old name for SNAP, and EBT is the card SNAP is paid on, so it is the same question. ${rm ? `Only through the Restaurant Meals Program: ${num(n)} ${esc(chain.name)} locations are in USDA's list, for people who qualify.` : `${num(n)} ${esc(chain.name)} locations are in USDA's list of SNAP retailers as of ${PULLED}.`}`],
+    [`What can I buy with EBT at ${chain.name}?`, rm
+      ? 'Prepared meals, if you qualify for the Restaurant Meals Program in your state. Ask your SNAP office whether you qualify.'
+      : 'SNAP-eligible food only: fruits, vegetables, meat, dairy, bread, snacks and non-alcoholic drinks. Not alcohol, tobacco, vitamins, hot foods or non-food items.'],
+    ...(rm ? [] : [[`Can I use EBT online at ${chain.name}?`, onlineAnswer],
+      [`Can I get cash back with EBT at ${chain.name}?`, 'Not from SNAP: SNAP pays only for food. If your state also puts cash benefits (such as TANF) on your EBT card, some stores give cash back from that balance. Ask the cashier.']]),
+    ['Do I need my PIN to pay with EBT?', 'Yes. You swipe or insert your card and type your PIN on the keypad yourself. Store staff never need your PIN, and no one should ask for it by phone, text or email. See <a href="/ebt-card-safety/">how to protect your card</a>.'],
+  ];
   const main = `${breadcrumbs(crumbs)}
 <h1>Does ${esc(chain.name)} take EBT?</h1>
 <p class="lead answer">${answer}</p>
@@ -898,15 +918,7 @@ ${confirmNote}
 ${mostly.map((st) => `<section><h2 id="in-${st.slug}">${esc(chain.name)} in ${esc(st.name)} by county</h2><p class="note">${pctText(chain.byState[st.code].share)} of ${esc(chain.name)}'s locations in USDA's list are in ${esc(st.name)}. Each county page lists every store there.</p><ul class="cols places">${countyCounts(chain.byState[st.code].stores, st).map((c) => `<li><a href="${esc(c.url)}"><span>${esc(c.label)}</span><b>${num(c.count)}</b></a></li>`).join('')}</ul></section>`).join('\n')}
 ${placeLinks(`Cities with the most ${chain.name} locations that take EBT`, cities)}
 ${sourceLine}
-${faq([
-    [`Does every ${chain.name} take EBT?`, rm
-      ? 'No. Restaurants can only take EBT through the Restaurant Meals Program, and only the locations in USDA\'s list are authorized.'
-      : `Not necessarily. This page counts ${esc(chain.name)} locations in USDA's list of SNAP retailers. Stores are authorized one by one, so call your location to confirm.`],
-    [`What can I buy with EBT at ${chain.name}?`, rm
-      ? 'Prepared meals, if you qualify for the Restaurant Meals Program in your state. Ask your SNAP office whether you qualify.'
-      : 'SNAP-eligible food only: fruits, vegetables, meat, dairy, bread, snacks and non-alcoholic drinks. Not alcohol, tobacco, vitamins, hot foods or non-food items.'],
-    [`Can I use EBT online at ${chain.name}?`, `This page covers in-store SNAP. For online SNAP, see <a href="${SHOP_HUB}">stores that take EBT online</a>, USDA's list for each state.`],
-  ])}
+${faq(qa)}
 <p class="note">EBTNearby is not affiliated with ${esc(chain.name)}. Names belong to their owners.</p>`;
   return {
     path: chain.url,
@@ -915,7 +927,7 @@ ${faq([
       ? `${chain.name} takes EBT only at some locations, through the Restaurant Meals Program: ${num(n)} in USDA's list. Who qualifies, and where.`
       : `${num(n)} ${chain.name} locations accept SNAP EBT in USDA's retailer list, in ${byState.length} states. Counts by state and city, updated when USDA updates its list.`,
     main,
-    schema: [breadcrumbSchema(crumbs), placeListSchema(`${chain.name} locations that take EBT, by state`, byState)],
+    schema: [breadcrumbSchema(crumbs), placeListSchema(`${chain.name} locations that take EBT, by state`, byState), faqSchema(qa)],
   };
 }
 

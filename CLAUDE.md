@@ -492,6 +492,11 @@ Alias table of regexes on the lower-cased name, first match wins (put specific b
 before Giant Food). A page only with `CHAIN_MIN = 50` locations. Its state rows link to the chain-in-state page,
 else the chain page's own `#in-<state>` county list (state is most of the chain), else the state page
 (`chainStateLink`); state pages list "Chains that take EBT in <state>" (their chain-in-state pages).
+**Chain page FAQ** (2026-12-25, from the first Search Console day: people search "does <chain> accept ebt",
+"take food stamps", "take ebt online"): every one, accept food stamps, what to buy, online (stores only: the
+real answer from USDA's online lists, `chainOnlineStates` in `shop.mjs`, the same word match as the chains
+index phone icon; a chain on no list is told a delivery service may still carry it, never "no EBT online"),
+cash back (SNAP never; cash benefits on the card maybe), PIN. Visible and in `FAQPage` JSON-LD with the same text.
 **Chain in a state** (`/nebraska/dollar-general/`, owner design "Chain in state · Dollar General in Nebraska",
 2026-12-22): breadcrumb Home > Chains > <chain> > <state>; a light hero (`hero.cls = 'cs'`) with the count huge
 in `--tint` beside the H1 "<N> <chain> stores take EBT in <state>", the lead "<N> of <state>'s <total> SNAP

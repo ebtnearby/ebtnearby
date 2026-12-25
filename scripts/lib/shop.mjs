@@ -106,7 +106,7 @@ ${nyc.length ? `<section><h2>Also listed for New York City</h2><p class="note">U
 }
 
 const strip = (h) => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
-function faqSchema(items) {
+export function faqSchema(items) {
   return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: strip(a) } })) };
 }
 
@@ -149,14 +149,20 @@ export function onlineCounts(online) {
 // "Whole Foods Market" matches "Whole Foods"). Word-by-word, so "Target" never matches "Targeted".
 const words = (n) => n.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019.-]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ');
 const starts = (a, b) => b.length <= a.length && b.every((w, i) => a[i] === w);
+/** State codes where USDA lists this chain for online SNAP, in USDA's order (no New York City duplicate). */
+export function chainOnlineStates(name, online) {
+  if (!online?.checked) return [];
+  const cw = words(name);
+  return Object.entries(online.states).filter(([k]) => k !== NYC)
+    .filter(([, s]) => s.stores.some((x) => { const ow = words(x.n); return starts(ow, cw) || (ow.length >= 2 && starts(cw, ow)) || ow.join('') === cw.join(''); }))
+    .map(([k]) => k);
+}
+
 /** Map chain name -> number of states where USDA lists it for online SNAP (only chains with at least one). */
 export function chainOnline(chains, online) {
   const out = new Map();
-  if (!online?.checked) return out;
-  const lists = Object.entries(online.states).filter(([k]) => k !== NYC).map(([, s]) => s.stores.map((x) => words(x.n)));
   for (const c of chains) {
-    const cw = words(c.name);
-    const n = lists.filter((l) => l.some((ow) => starts(ow, cw) || (ow.length >= 2 && starts(cw, ow)) || ow.join('') === cw.join(''))).length;
+    const n = chainOnlineStates(c.name, online).length;
     if (n) out.set(c.name, n);
   }
   return out;
