@@ -966,7 +966,7 @@ as `window.ebtnTrack`), so consent, bot opt-out and masking always apply; withou
 | `map_app_choose` | `mapapp.js` (the chooser, imported by site.js), a pick in the map app chooser | `app` (`google`, `apple`, `waze`, `osm`; `ask` for "Ask me each time"), `remembered` (saved on the device), `via` (`card`, `popup`: first tap on directions; `change`: the pop-up's Change; `menu`, `my_stores`: the settings rows). Never the destination |
 | `report_open`, `report_store` | `site.js`, Report a problem in the pop-up | `record_id`, `state`; report: `reason` (`closed`, `no_ebt`, `wrong_address`, `wrong_type`) |
 | `state_tile_hover` | `statemap.js`, home tile map: the tip shown for 400 ms (hover or keyboard focus) or a first tap; once per state per page view | `state` (code) |
-| `filter_select`, `kind_pick` | `site.js`, type chips and the "Extra produce money" chip on lists; the home kind buttons | `store_type` (code or `all`; the type picked when the incentive chip is tapped), `incentive` (yes/no: the incentive chip is on), `shown` (cards left); `kind` |
+| `filter_select`, `kind_pick` | `site.js`, type chips and the "Extra produce money" chip on lists; the home kind buttons | `store_type` (code or `all`; the type picked when the incentive chip is tapped), `incentive` (yes/no: the incentive chip is on), `shown` (cards left); `kind` (a store type code, `all`, or `ON` for the online card) |
 | `search`, `search_select`, `search_abandon` | `site.js`, the search card and sheet | search (submit, ZIP row): `search_term` (masked), `query_kind` (`zip`, `number`, `place`, `place_number`), `query_length`, `results`, `counties` (ZIP), `outcome` (`zip`, `place`, `no_results`), `via` (`submit`, `row`); select: `search_term`, `position`, `place_type` (`City`, `County`, `State`), `link_path`, `via` (`tap`, `keyboard`); abandon (sheet closed with text and no search): `search_term`, `suggestions` |
 | `near_me_click`, `near_me_result`, `near_me_forget` | `site.js`, Use my location / Near me; `chainnear.js` (chain-in-state panel) | click: `via` (`button`, `sheet_row`, `chain_panel`, `chip` for the saved location chip, `update` for "Update my location"), `cached`; forget: `via` (`sheet` "Forget my location", `chip` the X); result: `outcome` (`found`, `none`, `denied`, `unavailable`, `timeout`, `error`, `load_failed`), `results` (max 20), `banner_types`, `nearest_state`, `nearest_county` (slug), `cached`. Never a position or a distance |
 | `sheet_open`, `sheet_close`, `menu_open` | `site.js`, the bottom sheet and the phone menu | `sheet` (`search`, `near_me`, `zip`, `menu`, `app`); close: `how` (`done`, `scrim`, `escape`, `drag`, `forget`) |
@@ -1306,4 +1306,13 @@ schema and FAQ; every page the search form and the `#sbar` shell).
   watching the repo (Watch > All Activity). `--dry-run` prints it. It never fails the run.
 - The agency is the Food and Nutrition Administration at fna.usda.gov (renamed from FNS; old fns.usda.gov links redirect).
   Write the new name and domain everywhere.
+- **On the home page (owner 2026-12-24: "it should be the main event", "pick a kind of store does not have online",
+  "does it take ebt should have online on the list too"):** `shopHome()` is the FIRST section of the home page (dark
+  green card: count of distinct online stores, a gold button to the hub that `home.js` turns into "See the N online
+  stores in <state>" when a location is saved, the six states with the longest lists, and "In the most states").
+  "Pick a kind of store" starts with a full-width "Shop online with EBT" card (`data-kind="ON"`, `kindData[st].ON` =
+  [online list length, `/shop-online/<state>/`]); the map then counts online stores and links each tile to its
+  online page. Chains USDA also lists for online SNAP get a small "Online too" label (phone icon) in the empty space under their count in "Does it take EBT?" and on
+  `/chains/` (`chainOnline()`: word-by-word name match, so "CVS" matches "CVS Banners" and "Target" never matches
+  "Targeted"; a text pill was tried and broke the cards). This pushes the kind cards and map below the first phone screen, which the owner chose.
 

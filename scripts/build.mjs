@@ -220,7 +220,7 @@ const ctx = { online, census, foodAccess, changes, recentFrom: recent.from, firs
 const pages = [];
 pages.push(P.homePage(states, ctx), P.aboutPage(), P.incentivesNational(states, ctx), P.rmpNational(states, ctx));
 pages.push(P.changesNational('added', states, ctx), P.changesNational('removed', states, ctx));
-pages.push(P.chainsIndex(chains), P.myStoresPage(), P.cardSafetyPage(), P.partnersPage());
+pages.push(P.chainsIndex(chains, online), P.myStoresPage(), P.cardSafetyPage(), P.partnersPage());
 // EBT deposit dates (lib/deposit.mjs, data from official state pages only): a hub and one page per state with data.
 const depositStates = new Set(states.filter((s) => D.hasDeposit(s.code)).map((s) => s.code));
 pages.push(D.depositIndex(states));

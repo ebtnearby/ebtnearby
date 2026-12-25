@@ -28,7 +28,7 @@ export function init() {
   tmap.dataset.tips = '1';
   const data = JSON.parse($('kind-data').textContent);
   const box = tmap.closest('.mapbox');
-  const NOUN = { '': ['store', 'stores'], SM: ['supermarket', 'supermarkets'], SS: ['super store', 'super stores'], GR: ['grocery store', 'grocery stores'], FM: ['farmers market or farm', 'farmers markets and farms'], SP: ['specialty store', 'specialty stores'], CV: ['convenience store', 'convenience stores'], RM: ['Restaurant Meals Program restaurant', 'Restaurant Meals Program restaurants'] };
+  const NOUN = { '': ['store', 'stores'], SM: ['supermarket', 'supermarkets'], SS: ['super store', 'super stores'], GR: ['grocery store', 'grocery stores'], FM: ['farmers market or farm', 'farmers markets and farms'], SP: ['specialty store', 'specialty stores'], CV: ['convenience store', 'convenience stores'], RM: ['Restaurant Meals Program restaurant', 'Restaurant Meals Program restaurants'], ON: ['store online', 'stores online'] };
   const tiles = [...tmap.querySelectorAll('.tl')];
   const extra = new Map(tiles.map((a) => { const x = $(`tip-${a.dataset.st}`)?.querySelector('.tx'); return [a.dataset.st, x ? x.textContent : '']; }));
   const relabel = (k) => {

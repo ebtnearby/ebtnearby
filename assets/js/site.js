@@ -401,7 +401,7 @@
   if (kindData) {
     const data = JSON.parse(kindData.textContent);
     const box = document.querySelector('.mapbox');
-    const NAMES = { '': 'All stores that take EBT', SM: 'Supermarkets', SS: 'Super stores', GR: 'Grocery stores', FM: 'Farmers markets', SP: 'Specialty stores', CV: 'Convenience stores', RM: 'Restaurant Meals Program' };
+    const NAMES = { '': 'All stores that take EBT', SM: 'Supermarkets', SS: 'Super stores', GR: 'Grocery stores', FM: 'Farmers markets', SP: 'Specialty stores', CV: 'Convenience stores', RM: 'Restaurant Meals Program', ON: 'Stores that take EBT online' };
     const pick = (k) => {
       for (const b of document.querySelectorAll('.kind')) b.setAttribute('aria-pressed', String(b.dataset.kind === k));
       box.querySelector('.kind-name').textContent = NAMES[k];
@@ -409,7 +409,7 @@
       for (const a of box.querySelectorAll('.tl')) {
         const [n, url] = val(a.dataset.st);
         a.href = url;
-        a.title = `${data[a.dataset.st].n}: ${num(n)} ${k ? (k === 'RM' ? 'Restaurant Meals Program restaurants' : NAMES[k].toLowerCase()) : 'stores'}`;
+        a.title = `${data[a.dataset.st].n}: ${num(n)} ${k ? (k === 'RM' ? 'Restaurant Meals Program restaurants' : k === 'ON' ? 'stores take EBT online' : NAMES[k].toLowerCase()) : 'stores'}`;
         a.classList.toggle('none', !n);
       }
       const top = Object.keys(data).map((st) => [st, ...val(st)]).sort((x, y) => y[1] - x[1]).slice(0, 5);

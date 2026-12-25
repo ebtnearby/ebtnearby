@@ -113,6 +113,13 @@ export function start(api) {
     for (const t of document.querySelectorAll('.tl.you')) { t.classList.remove('you'); t.removeAttribute('aria-label'); }
     const key = document.querySelector('.you-key');
     if (key) { key.querySelector('b').textContent = name || ''; key.classList.toggle('on', !!name); }
+    // "Shop online with EBT" at the top of the page: the button goes straight to this visitor's state list.
+    const go = document.getElementById('shop-home-go'), shop = JSON.parse(document.getElementById('shop-data')?.textContent || '{}');
+    if (go) {
+      const x = code && shop[code];
+      go.href = x ? x[0] : '/shop-online/';
+      go.textContent = x ? `See the ${x[1]} online stores in ${x[2]}` : 'Find online stores in your state';
+    }
     const t = code && document.querySelector(`.tl[data-st="${code}"]`);
     if (t) { t.classList.add('you'); t.setAttribute('aria-label', `${t.textContent}, your state`); }
   }

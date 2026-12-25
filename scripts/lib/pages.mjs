@@ -14,7 +14,7 @@ import {
 import { mapPanel } from './html.mjs';
 import { DATE_NOTE, changeOpts } from './recent.mjs';
 import { depositUrl, hasDeposit } from './deposit.mjs';
-import { SHOP_HUB, hasShop, shopUrl } from './shop.mjs';
+import { SHOP_HUB, chainOnline, hasShop, onlineCounts, shopHome, shopUrl } from './shop.mjs';
 import { LOC_HEAD, depositHome, nearSlot } from './home.mjs';
 
 /** Hero of a store-list page: "<gold>N stores</gold> take EBT in Place", the date line and type tiles. */
@@ -621,6 +621,9 @@ const KIND_ICON = {
   CV: '<path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l3 2"/>',
   RM: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 3-3 7h3v11"/>',
 };
+const ONLINE_ICON = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 8h1l1.2 5h4l1-3.5H10.3M11 18h2"/></svg>';
+// "Online too" is a faint watermark behind the chain (class on-wm; owner 2026-12-24: a text pill broke the cards).
+const ON_VH = '<span class="vh">, also takes EBT online</span>';
 const kindIcon = (k) => `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${KIND_ICON[k]}</svg>`;
 const KINDS = [['', 'Everything', 'Everything'], ['SM', 'Supermarkets', 'Supermarkets'], ['SS', 'Super stores', 'Super stores'], ['GR', 'Grocery stores', 'Grocery stores'],
   ['FM', 'Farmers markets and farms', 'Farmers markets'], ['SP', 'Specialty stores', 'Specialty stores'], ['CV', 'Convenience stores', 'Convenience'], ['RM', 'Restaurant Meals Program', 'Restaurants (RMP)']];
@@ -668,10 +671,13 @@ export function homePage(states, ctx) {
   const byCode = new Map(states.map((s) => [s.code, s]));
   // Per state: count and link for "Everything" and for each kind (its type page when it has one).
   const kindData = {};
+  const oc = onlineCounts(ctx.online);
+  const onChain = chainOnline(ctx.chains || [], ctx.online);
   for (const st of states) {
     const c = typeCounts(st.stores);
     const row = { n: st.name, u: st.url, '': st.stores.length };
     for (const [k] of KINDS) if (k) row[k] = [c.get(k) || 0, c.get(k) ? typeUrl(TYPES.find((t) => t.code === k), st) : st.url];
+    if (oc) row.ON = [oc.by[st.code] || 0, hasShop(ctx.online, st.code) ? shopUrl(st) : SHOP_HUB];
     kindData[st.code] = row;
   }
   const top = [...states].sort((x, y) => y.stores.length - x.stores.length);
@@ -693,12 +699,16 @@ export function homePage(states, ctx) {
   }).join('');
   const tipList = onMap.map(([c]) => tipHtml(byCode.get(c), tips.get(c))).join('');
   const topList = top.slice(0, 5).map((st, i) => `<li><a href="${esc(st.url)}"><span>${esc(st.name)}</span><b${i === 0 ? ' class="hl"' : ''}>${num(st.stores.length)}</b></a></li>`).join('');
-  const chainRow = (c) => `<li><a href="${esc(c.url)}"><span>${esc(c.name)}</span><b>${num(c.stores.length)}</b></a></li>`;
-  const main = `${nearSlot(states)}
+  const chainRow = (c) => `<li><a href="${esc(c.url)}" title="${esc(c.name)}"${onChain.has(c.name) ? ' class="on-wm"' : ''}><span${c.name.length > 16 ? ' class="ln"' : ''}>${esc(c.name)}${onChain.has(c.name) ? ON_VH : ''}</span><b>${num(c.stores.length)}</b></a></li>`;
+  // "Online" in "Pick a kind of store" (owner 2026-12-24): first, full width; the map then shows each state's
+  // online list (USDA's SNAP Online Retailers) and the tiles link to /shop-online/<state>/.
+  const onlineKind = oc ? `<button type="button" class="kind kind-online" data-kind="ON" aria-pressed="false">${ONLINE_ICON}<b><span class="lg">Shop online with EBT</span><span class="sm">Shop online</span></b><small>${num(oc.unique)}<span class="vh"> stores</span> online</small></button>` : '';
+  const main = `${shopHome(states, ctx.online)}
+${nearSlot(states)}
 <div id="my-stores-home"></div>
 <section class="kinds-sec">
 <div class="sec-head"><h2><span class="lg">Browse by kind of store, then by state</span><span class="sm">Pick a kind of store</span></h2><p class="steps-note">1. pick a kind · 2. tap a state</p></div>
-<div class="kinds" role="group" aria-label="Kind of store">${KINDS.map(([k, label, short]) => `<button type="button" class="kind" data-kind="${k}" aria-pressed="${k === ''}">${kindIcon(k)}<b><span class="lg">${esc(label)}</span><span class="sm">${esc(short)}</span></b><small>${num(k ? counts.get(k) || 0 : total)}<span class="vh"> nationwide</span></small></button>`).join('')}</div>
+<div class="kinds" role="group" aria-label="Kind of store">${onlineKind}${KINDS.map(([k, label, short]) => `<button type="button" class="kind" data-kind="${k}" aria-pressed="${k === ''}">${kindIcon(k)}<b><span class="lg">${esc(label)}</span><span class="sm">${esc(short)}</span></b><small>${num(k ? counts.get(k) || 0 : total)}<span class="vh"> nationwide</span></small></button>`).join('')}</div>
 <div class="mapbox" id="states">
   <div class="map-side">
     <p class="kicker">2. Tap a state</p>
@@ -715,7 +725,7 @@ export function homePage(states, ctx) {
 </div>
 </section>
 ${depositHome(states)}
-${chains.length ? `<section class="chains-sec"><div class="chains-intro"><h2>Does it take EBT?</h2><p>The chains people ask about most, with how many of their stores are authorized. Tap one for every location.</p><a class="pill-dark" href="/chains/">All ${num(chains.length)} chains</a></div><ul class="chainrows">${chains.slice(0, 10).map(chainRow).join('')}</ul><ul class="chainrows lg">${chains.slice(10, 20).map(chainRow).join('')}</ul></section>` : ''}
+${chains.length ? `<section class="chains-sec"><div class="chains-intro"><h2>Does it take EBT?</h2><p>The chains people ask about most, with how many of their stores are authorized. Tap one for every location. "Online too" under the count means USDA also lists it for online SNAP; <a href="${SHOP_HUB}">see online stores</a>.</p><a class="pill-dark" href="/chains/">All ${num(chains.length)} chains</a></div><ul class="chainrows">${chains.slice(0, 10).map(chainRow).join('')}</ul><ul class="chainrows lg">${chains.slice(10, 20).map(chainRow).join('')}</ul></section>` : ''}
 <div class="know">
 <div>${faq([
     ['What can I buy with EBT?', 'SNAP pays for food to eat at home: fruits and vegetables, meat, fish, dairy, bread, cereal, snacks, non-alcoholic drinks, and seeds and plants that grow food. It does not pay for alcohol, tobacco, vitamins, medicine, hot foods or non-food items.'],
@@ -1023,12 +1033,14 @@ ${sourceLine}`;
   };
 }
 
-export function chainsIndex(chains) {
+export function chainsIndex(chains, online) {
+  const onChain = chainOnline(chains, online);
   const crumbs = [['Home', '/'], ['Chains', '/chains/']];
   const main = `${breadcrumbs(crumbs)}
 <h1>Which chains take EBT? ${num(chains.length)} chains in USDA's SNAP list</h1>
 <p class="lead">Store chains with 50 or more locations in USDA's list of SNAP retailers, as of ${PULLED}. Pick one to see where its locations take EBT.</p>
-<ul class="cols places">${[...chains].sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<li><a href="${esc(c.url)}"><span>${esc(c.name)}</span><b>${num(c.stores.length)}</b></a></li>`).join('')}</ul>
+${onChain.size ? `<p class="note">"Online too" under the count means USDA also lists it for online SNAP in at least one state. <a href="${SHOP_HUB}">Stores that take EBT online</a>.</p>` : ''}
+<ul class="cols places">${[...chains].sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<li><a href="${esc(c.url)}" title="${esc(c.name)}"${onChain.has(c.name) ? ' class="on-wm"' : ''}><span${c.name.length > 16 ? ' class="ln"' : ''}>${esc(c.name)}${onChain.has(c.name) ? ON_VH : ''}</span><b>${num(c.stores.length)}</b></a></li>`).join('')}</ul>
 ${sourceLine}`;
   return {
     path: '/chains/',

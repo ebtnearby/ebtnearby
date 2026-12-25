@@ -48,15 +48,15 @@ export function shopIndex(states, online) {
   const r = reach(online);
   const first = new Map();
   for (const s of withList) for (const x of online.states[s.code].stores) if (!first.has(key(x.n))) first.set(key(x.n), x);
-  const wide = [...r].filter(([, n]) => n >= WIDE).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => ({ ...first.get(k), n }));
+  const wide = [...r].filter(([, n]) => n >= WIDE).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => ({ ...first.get(k), states: n }));
   const main = `${breadcrumbs(crumbs)}
 <h1>Stores that take EBT online</h1>
 <p class="lead">You can use SNAP EBT to buy groceries online in all 50 states and DC, at stores USDA approves for online SNAP. Guam and the US Virgin Islands do not have online SNAP yet. Pick your state to see its list.</p>
 ${FACTS}
 <h2>Pick your state</h2>
 <ul class="dep-hub shop-hub">${withList.map((s) => `<li><a href="${shopUrl(s)}"><span>${esc(s.name)}</span><b>${num(online.states[s.code].stores.length)}</b></a><small>stores and services</small></li>`).join('')}</ul>
-${wide.length ? `<h2>Available in many states</h2><p class="note">On ${WIDE} or more state lists. Delivery areas differ, so check your state's list and the store's site.</p>
-<ul class="shop-list">${wide.map((s) => `<li>${storeLink(s)}<em>${num(s.n)} states</em></li>`).join('')}</ul>` : ''}
+${wide.length ? `<h2 id="many">Available in many states</h2><p class="note">On ${WIDE} or more state lists. Delivery areas differ, so check your state's list and the store's site.</p>
+<ul class="shop-list">${wide.map((s) => `<li>${storeLink(s)}<em>${num(s.states)} states</em></li>`).join('')}</ul>` : ''}
 <p class="source">From USDA's lists of SNAP online retailers (<a href="${ONLINE_HUB_SOURCE}" rel="noopener">Food and Nutrition Administration</a>), checked ${esc(day(online.checked))}. ${NOTE} ${esc(SITE.disclaimer)}</p>`;
   return {
     path: SHOP_HUB,
@@ -108,4 +108,56 @@ ${nyc.length ? `<section><h2>Also listed for New York City</h2><p class="note">U
 const strip = (h) => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
 function faqSchema(items) {
   return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: strip(a) } })) };
+}
+
+/**
+ * The home page's main event (owner 2026-12-24: "it should be the main event"): first section of the home page.
+ * Static and crawlable; home.js swaps the button for the visitor's own state when a location is saved
+ * (data-shop: { code: [url, count, name] }).
+ */
+export function shopHome(states, online) {
+  if (!online?.checked) return '';
+  const withList = states.filter((s) => hasShop(online, s.code));
+  const r = reach(online);
+  const first = new Map();
+  for (const s of withList) for (const x of online.states[s.code].stores) if (!first.has(key(x.n))) first.set(key(x.n), x);
+  const wide = [...r].filter(([, n]) => n >= WIDE).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([k, n]) => ({ ...first.get(k), states: n }));
+  const top = [...withList].sort((a, b) => online.states[b.code].stores.length - online.states[a.code].stores.length || a.name.localeCompare(b.name)).slice(0, 6);
+  const data = Object.fromEntries(withList.map((s) => [s.code, [shopUrl(s), online.states[s.code].stores.length, s.name]]));
+  return `<section class="shop-home" aria-labelledby="shop-home-h">
+<div class="shop-home-text">
+<p class="kicker">New · from USDA's lists</p>
+<h2 id="shop-home-h">Shop online <span class="hl">with EBT</span></h2>
+<p class="shop-home-lead"><b>${num(r.size)} stores</b> take SNAP EBT online across all 50 states and DC. Pick your state to see its list, then check each store's site for delivery to your address. Delivery fees can't be paid with SNAP.</p>
+<p class="shop-home-cta"><a class="btn-gold" id="shop-home-go" href="${SHOP_HUB}">Find online stores in your state</a></p>
+<p class="shop-home-states">${top.map((s) => `<a href="${shopUrl(s)}">${esc(s.name)} <b>${num(online.states[s.code].stores.length)}</b></a>`).join('')}<a href="${SHOP_HUB}">All states &rarr;</a></p>
+</div>
+${wide.length ? `<div class="shop-home-wide"><h3>In the most states</h3><ul>${wide.map((s) => `<li><a href="${SHOP_HUB}#many"><span>${esc(s.n)}</span><b>${num(s.states)}</b></a></li>`).join('')}</ul><p class="note">Number of states where USDA lists it. Checked ${esc(day(online.checked))}.</p></div>` : ''}
+<script type="application/json" id="shop-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>
+</section>`;
+}
+
+/** Online store counts for the home page's "Pick a kind of store": { unique stores nationwide, per state code }. */
+export function onlineCounts(online) {
+  if (!online?.checked) return null;
+  const by = {};
+  for (const [k, s] of Object.entries(online.states)) if (k !== NYC) by[k] = s.stores.length;
+  return { unique: reach(online).size, by };
+}
+
+// Chain names against USDA's online store names ("CVS" matches "CVS Banners", "Hy-Vee" matches "HyVee",
+// "Whole Foods Market" matches "Whole Foods"). Word-by-word, so "Target" never matches "Targeted".
+const words = (n) => n.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019.-]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ');
+const starts = (a, b) => b.length <= a.length && b.every((w, i) => a[i] === w);
+/** Map chain name -> number of states where USDA lists it for online SNAP (only chains with at least one). */
+export function chainOnline(chains, online) {
+  const out = new Map();
+  if (!online?.checked) return out;
+  const lists = Object.entries(online.states).filter(([k]) => k !== NYC).map(([, s]) => s.stores.map((x) => words(x.n)));
+  for (const c of chains) {
+    const cw = words(c.name);
+    const n = lists.filter((l) => l.some((ow) => starts(ow, cw) || (ow.length >= 2 && starts(cw, ow)) || ow.join('') === cw.join(''))).length;
+    if (n) out.set(c.name, n);
+  }
+  return out;
 }

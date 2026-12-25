@@ -1069,3 +1069,47 @@ html.hloc .you-key { display: flex; }
 .dp-remind:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .dp-old { border-left: 4px solid #b45309; background: #fff7ed; color: #431407; padding: 10px 14px; border-radius: 8px; margin: 0 0 14px; }
 @media (prefers-color-scheme: dark) { .dp-old { background: #2a1a0b; color: #fde7cf; border-color: #f59e0b; } }
+/* Home: "Shop online with EBT", the first section (owner 2026-12-24: "it should be the main event"). */
+.shop-home { display: grid; grid-template-columns: 1.35fr 1fr; gap: 26px; margin: 0 0 44px; padding: 28px 30px; border-radius: 20px; background: #143a2c; color: #faf6ec; }
+.shop-home .kicker { color: var(--gold); opacity: 1; }
+.shop-home h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); font-weight: 800; letter-spacing: -.035em; line-height: 1.05; margin: 0 0 12px; color: #fff; }
+.shop-home h2 .hl { color: var(--gold); }
+.shop-home-lead { margin: 0 0 18px; color: #e3ede8; max-width: 36rem; font-size: 1.05rem; }
+.shop-home-lead b { color: #fff; }
+.shop-home-cta { margin: 0 0 16px; }
+.shop-home-cta .btn-gold:hover { text-decoration: none; }
+.shop-home-states { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.shop-home-states a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .35); color: #fff; font-weight: 600; font-size: .92rem; }
+.shop-home-states a b { color: var(--gold); }
+.shop-home-states a:hover { text-decoration: none; background: rgba(255, 255, 255, .1); }
+.shop-home-wide { align-self: start; padding: 16px 18px 12px; border-radius: 14px; background: rgba(255, 255, 255, .07); }
+.shop-home-wide h3 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
+.shop-home-wide ul { list-style: none; margin: 0; padding: 0; }
+.shop-home-wide li a { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .14); color: #fff; font-weight: 600; }
+.shop-home-wide li a b { color: var(--gold); font-weight: 800; }
+.shop-home-wide li a:hover { text-decoration: none; color: var(--gold); }
+.shop-home-wide .note { margin: 8px 0 0; font-size: .8rem; color: #c9d8d0; }
+@media (max-width: 899px) {
+  .shop-home { grid-template-columns: 1fr; gap: 18px; padding: 22px 18px; margin-bottom: 32px; border-radius: 16px; }
+  .shop-home-cta .btn-gold { width: 100%; }
+  .shop-home-wide li:nth-child(n+5) { display: none; }
+}
+/* "Online" in "Pick a kind of store": first and full width. */
+.kind.kind-online { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 10px; background: var(--gold-soft); }
+.kind.kind-online small { order: 2; font-size: 1.05rem; letter-spacing: 0; color: var(--ink-2); font-weight: 700; }
+.kind.kind-online b { order: 1; margin: 0; font-size: 1.1rem; font-weight: 800; }
+.kind.kind-online[aria-pressed="true"] { background: #1d2a24; }
+.kind.kind-online[aria-pressed="true"] small { color: #faf6ec; }
+@media (prefers-color-scheme: dark) { .kind.kind-online { background: #2c2610; } .kind.kind-online small { color: var(--ink); } }
+/* "Online too" label in the empty space under the count (a big watermark collided with names and numbers) USDA also lists for online SNAP: absolute, so no card or row changes size. */
+.on-wm { position: relative; overflow: hidden; }
+.on-wm > span, .on-wm > b { position: relative; z-index: 1; }
+.on-wm::after { content: 'Online too'; position: absolute; right: 14px; bottom: 2px; padding-left: 12px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f6b4a' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='6' y='2' width='12' height='20' rx='2.5'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E") left center / 10px 10px no-repeat; font-size: .6rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; line-height: 1.4; color: var(--g-600); opacity: .8; pointer-events: none; }
+@media (prefers-color-scheme: dark) { .on-wm::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5c443' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='6' y='2' width='12' height='20' rx='2.5'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E"); color: var(--gold); } }
+.chainrows .on-wm::after { right: 2px; bottom: 1px; }
+/* Long names never wrap a card or row (owner 2026-12-24: "do something for longer text breaking design"): one line,
+   a smaller size for long names (class ln, set at build), and "..." as a last resort; the full name is in title. */
+.cols li a > span, .prows li a > span, .pgrid li a > span, .chainrows li a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cols li a > b, .prows li a > b, .pgrid li a > b, .chainrows li a > b { flex: none; white-space: nowrap; }
+.chainrows li a { gap: 10px; }
+.cols li a > span.ln, .chainrows li a > span.ln { font-size: .9em; letter-spacing: -.01em; }
