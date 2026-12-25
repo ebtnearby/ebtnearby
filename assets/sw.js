@@ -10,7 +10,7 @@ const VERSION = '__VERSION__';
 const DATA_ORIGIN = '__DATA_ORIGIN__'; // '' when the data is on this site (DATA_BASE=/)
 const SHELL = `ebtn-shell-${VERSION}`, PAGES = 'ebtn-pages', DATA = 'ebtn-data';
 const SHELL_FILES = ['/', '/manifest.webmanifest', '/assets/css/site.css?v=__VERSION__', '/assets/js/site.js?v=__VERSION__', '/assets/js/ga.js?v=__VERSION__',
-  '/assets/icons/icon-192.png', '/assets/favicon.svg'];
+  '/assets/icons/icon-192.png', '/assets/icons/favicon-32.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));

@@ -33,6 +33,8 @@ export function embedPage(assetV = '', ga4 = '', files = '/') {
   header { padding: 8px 12px; font-size: 12px; background: var(--head); color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   header a { color: #fff; font-weight: 800; font-size: 15px; text-decoration: none; white-space: nowrap; }
   header a span { color: var(--gold); }
+  header a { display: inline-flex; align-items: center; gap: 6px; }
+  header a img { flex: none; background: #fff; border-radius: 5px; padding: 2px; }
   header small { color: rgba(255, 255, 255, .8); text-align: right; }
   .find { padding: 10px 12px 0; }
   #q { box-sizing: border-box; width: 100%; height: 42px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--field); }
@@ -49,7 +51,7 @@ export function embedPage(assetV = '', ga4 = '', files = '/') {
 </style>
 </head>
 <body>
-<header><a id="logo" href="${SITE.origin}/" target="_blank" rel="noopener">EBT<span>Nearby</span></a><small>${esc(SITE.disclaimer)}</small></header>
+<header><a id="logo" href="${SITE.origin}/" target="_blank" rel="noopener"><img src="${SITE.origin}/assets/icons/favicon-96.png" width="20" height="20" alt="">EBT<span>Nearby</span></a><small>${esc(SITE.disclaimer)}</small></header>
 <div class="find"><input id="q" type="search" placeholder="Another ZIP code, or a store or town" aria-label="Type a 5-digit ZIP code to see its stores, or a store or town name to filter the list" maxlength="40" autocomplete="off" enterkeyhint="search"></div>
 <h1 id="h">Stores that take EBT</h1>
 <p id="msg" role="status"></p>

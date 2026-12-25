@@ -274,7 +274,7 @@ const writeData = SPLIT ? writeIn(SET_NEW) : write;
 const writeAny = (rel, body) => (onDataSite(rel) ? writeData : write)(rel, body);
 
 // Assets, with a version stamp for cache busting.
-const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/js/ga.js', 'assets/js/deposit.js', 'assets/favicon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
+const assetFiles = ['assets/css/site.css', 'assets/js/site.js', 'assets/js/ga.js', 'assets/js/deposit.js', 'assets/favicon.ico', 'assets/icons/favicon-16.png', 'assets/icons/favicon-32.png', 'assets/icons/favicon-96.png', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png', 'assets/sw.js'];
 // Maps: loaded only when a visitor opens a map (site.js imports map.js, which loads Leaflet). Tile settings from config.
 // Chain-in-state pages only: the "Near you right now" panel (pages.mjs chainStatePage stamps __ASSETV__).
 assetFiles.push('assets/js/chainnear.js');
@@ -293,7 +293,7 @@ write('sw.js', fs.readFileSync(path.join(ROOT, 'assets/sw.js'), 'utf8').replaceA
 write('manifest.webmanifest', JSON.stringify({
   name: 'EBTNearby: stores that take EBT', short_name: 'EBTNearby', description: `Find stores that accept SNAP EBT near you. ${SITE.disclaimer}`,
   start_url: '/?source=app', scope: '/', display: 'standalone', orientation: 'portrait',
-  background_color: '#f2f2f7', theme_color: '#0e5c4a', categories: ['food', 'shopping', 'utilities'],
+  background_color: '#f2f2f7', theme_color: '#1d4b3c', categories: ['food', 'shopping', 'utilities'],
   icons: [
     { src: '/assets/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
     { src: '/assets/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -399,6 +399,7 @@ ${items.map(([what, s, link]) => `<item><title>${xmlEsc(`${what}: ${s.n}, ${s.ci
 const urls = Object.entries(newPages).sort(([a], [b]) => a.localeCompare(b));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
   .map(([u, v]) => `<url><loc>${SITE.origin}${u}</loc><lastmod>${v.lastmod}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+write('favicon.ico', fs.readFileSync(path.join(ROOT, 'assets/favicon.ico'))); // owner's leaf logo, for browsers and bots that ask for /favicon.ico
 write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE.origin}/sitemap.xml\n`);
 write('_headers', [
   '/*', '  X-Content-Type-Options: nosniff', '  Referrer-Policy: strict-origin-when-cross-origin',

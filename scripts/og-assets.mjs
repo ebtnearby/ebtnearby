@@ -28,14 +28,15 @@ body { background: ${C.bg}; font-family: Bric; color: ${C.cream}; position: rela
 .dots { position: absolute; inset: 0; }
 .logo { position: absolute; left: 72px; top: 64px; display: flex; align-items: center; font-weight: 700; font-size: 31px; letter-spacing: -.6px; }
 .logo span { color: ${C.gold}; }
-.mark { width: 40px; height: 40px; border-radius: 50%; background: ${C.gold}; display: grid; place-items: center; margin-right: 12px; }
+.mark { width: 44px; height: 44px; border-radius: 12px; background: #fff; display: grid; place-items: center; margin-right: 12px; }
+.mark img { display: block; width: 34px; height: 34px; }
 .frame { position: absolute; left: ${M.x}px; top: ${M.y}px; width: ${M.w}px; height: ${M.h}px; box-sizing: border-box; background: ${C.box}; border: 3px dashed rgba(244, 239, 226, .85); }
 .north { position: absolute; left: ${M.x + M.w - 30}px; top: ${M.y + M.h - 44}px; width: 16px; text-align: center; font-weight: 700; font-size: 12px; line-height: 1; }
 .foot { position: absolute; left: 72px; top: ${OG_FOOT - 20}px; font-size: 21px; font-weight: 700; white-space: pre; }
 .disc { position: absolute; right: 64px; top: ${OG_FOOT - 15}px; font-size: 16px; color: rgba(244, 239, 226, .62); }
 </style></head><body>
 <svg class="dots" width="${OG_W}" height="${OG_H}"><defs><pattern id="p" width="24" height="24" patternUnits="userSpaceOnUse"><rect x="11" y="11" width="2" height="2" fill="${C.dot}" shape-rendering="crispEdges"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/></svg>
-<div class="logo"><span class="mark"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="${C.dark}" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></span>EBT<span>Nearby</span></div>
+<div class="logo"><span class="mark"><img src="data:image/png;base64,${fs.readFileSync(path.join(DIR, '..', '..', 'assets', 'icons', 'icon-512.png')).toString('base64')}" alt=""></span>EBT<span>Nearby</span></div>
 ${map ? `<div class="frame"></div><div class="north"><svg viewBox="0 0 16 18" width="16" height="18"><path d="M8 1 14 16 8 12 2 16z" fill="${C.cream}"/></svg><br>N</div>` : ''}
 <div class="foot">ebtnearby.com   ·</div>
 <div class="disc">${SITE.disclaimer}</div>

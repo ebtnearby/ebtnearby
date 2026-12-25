@@ -308,7 +308,9 @@ ${share ? `<meta property="og:image" content="${esc(share.url)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image:alt" content="${esc(share.alt)}">` : ''}
 <meta name="theme-color" content="#1d4b3c">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/assets/icons/favicon-96.png" sizes="96x96" type="image/png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="EBTNearby">
@@ -322,7 +324,7 @@ ${ld}
 <header class="site-head">
   <div class="wrap bar1">
     ${appVersion ? `<span class="ver" aria-hidden="true">v${appVersion}</span>` : ''}
-    <a class="logo" href="/" aria-label="EBTNearby home"><span class="mark">${I.pin}</span>EBT<span>Nearby</span></a>
+    <a class="logo" href="/" aria-label="EBTNearby home"><span class="mark"><img src="/assets/icons/favicon-96.png" width="26" height="26" alt=""></span>EBT<span>Nearby</span></a>
     <nav aria-label="Main"><a href="/#states">States</a><a href="/chains/">Chains</a><a href="/my-stores/">My stores</a><a href="/about/">About</a></nav>
     ${textSizeControl()}
     <button type="button" class="menu-btn" aria-label="Menu" hidden>${I.menu}</button>
@@ -355,7 +357,7 @@ ${after ? `<div class="wrap after">${after}</div>` : ''}
 <footer class="site-foot">
   <div class="wrap foot-in">
     <div>
-      <a class="logo" href="/">EBT<span>Nearby</span></a>
+      <a class="logo" href="/"><span class="mark"><img src="/assets/icons/favicon-96.png" width="26" height="26" alt="" loading="lazy"></span>EBT<span>Nearby</span></a>
       <p><strong>${esc(SITE.disclaimer)}</strong> EBTNearby is an independent site. It is not a government website.</p>
       <p>We never ask for your EBT card number, PIN or balance. To check your balance, call the number on the back of your card or use your state's official EBT site.</p>
       <p class="made">Built with <svg class="heart" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="love"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.4C.9 8 3.1 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.5 0 5.7 3.5 4.2 7.1C19.5 16.4 12 21 12 21z"/></svg> by <a href="https://artivicolab.com/?utm_source=ebtnearby&amp;utm_medium=referral&amp;utm_campaign=footer" target="_blank" rel="noopener">ArtivicoLab</a></p>

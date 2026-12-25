@@ -46,7 +46,8 @@ svg { flex: none; }
 .bar1 { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
 .logo { color: #fff; font-weight: 800; font-size: 1.3rem; letter-spacing: -.02em; display: inline-flex; align-items: center; }
 .logo span { color: var(--gold); }
-.logo .mark { margin-right: 10px; width: 34px; height: 34px; border-radius: 10px; background: var(--gold); color: var(--g-900); display: grid; place-items: center; }
+.logo .mark { flex: none; margin-right: 10px; width: 34px; height: 34px; border-radius: 10px; background: #fff; display: grid; place-items: center; }
+.logo .mark img { display: block; width: 26px; height: 26px; }
 .logo:hover { text-decoration: none; }
 .site-head nav { display: flex; gap: 28px; }
 .site-head nav a { color: #fff; font-weight: 600; font-size: .95rem; opacity: .92; }
@@ -309,6 +310,7 @@ dialog form { padding: 4px 16px 16px; }
   .menu-btn:not([hidden]) { display: grid; }
   .logo { font-size: 1.2rem; }
   .logo .mark { width: 30px; height: 30px; border-radius: 9px; }
+  .logo .mark img { width: 23px; height: 23px; }
   .disclaimer { font-size: .72rem; }
   .hero { padding: 18px 0 54px; }
   .crumbs ol { font-size: .84rem; margin-bottom: 10px; }
