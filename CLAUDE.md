@@ -1312,7 +1312,7 @@ schema and FAQ; every page the search form and the `#sbar` shell).
   stores in <state>" when a location is saved, the six states with the longest lists, and "In the most states").
   "Pick a kind of store" starts with a full-width "Shop online with EBT" card (`data-kind="ON"`, `kindData[st].ON` =
   [online list length, `/shop-online/<state>/`]); the map then counts online stores and links each tile to its
-  online page. Chains USDA also lists for online SNAP get a small "Online too" label (phone icon) in the empty space under their count in "Does it take EBT?" and on
+  online page. Chains USDA also lists for online SNAP get a phone icon next to their count and a faint "Online too" watermark behind the card in "Does it take EBT?" and on
   `/chains/` (`chainOnline()`: word-by-word name match, so "CVS" matches "CVS Banners" and "Target" never matches
   "Targeted"; a text pill was tried and broke the cards). This pushes the kind cards and map below the first phone screen, which the owner chose.
 

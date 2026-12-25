@@ -1101,12 +1101,14 @@ html.hloc .you-key { display: flex; }
 .kind.kind-online[aria-pressed="true"] { background: #1d2a24; }
 .kind.kind-online[aria-pressed="true"] small { color: #faf6ec; }
 @media (prefers-color-scheme: dark) { .kind.kind-online { background: #2c2610; } .kind.kind-online small { color: var(--ink); } }
-/* "Online too" label in the empty space under the count (a big watermark collided with names and numbers) USDA also lists for online SNAP: absolute, so no card or row changes size. */
+/* Chains USDA also lists for online SNAP (owner 2026-12-24): a phone icon next to the count and a faint "Online too"
+   watermark behind the card. Both absolute or inline-fixed, so no card or row changes size. */
 .on-wm { position: relative; overflow: hidden; }
 .on-wm > span, .on-wm > b { position: relative; z-index: 1; }
-.on-wm::after { content: 'Online too'; position: absolute; right: 14px; bottom: 2px; padding-left: 12px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f6b4a' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='6' y='2' width='12' height='20' rx='2.5'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E") left center / 10px 10px no-repeat; font-size: .6rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; line-height: 1.4; color: var(--g-600); opacity: .8; pointer-events: none; }
-@media (prefers-color-scheme: dark) { .on-wm::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5c443' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='6' y='2' width='12' height='20' rx='2.5'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E"); color: var(--gold); } }
-.chainrows .on-wm::after { right: 2px; bottom: 1px; }
+.on-wm::after { content: 'Online too'; position: absolute; left: 58%; top: 50%; transform: translate(-50%, -50%) rotate(-6deg); font-size: 1.7rem; font-weight: 900; letter-spacing: -.02em; white-space: nowrap; color: currentColor; opacity: .06; pointer-events: none; }
+@media (max-width: 899px) { .on-wm::after { font-size: 1.4rem; } }
+.on-ic { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -1px; color: var(--g-600); }
+@media (prefers-color-scheme: dark) { .on-ic { color: var(--gold); } }
 /* Long names never wrap a card or row (owner 2026-12-24: "do something for longer text breaking design"): one line,
    a smaller size for long names (class ln, set at build), and "..." as a last resort; the full name is in title. */
 .cols li a > span, .prows li a > span, .pgrid li a > span, .chainrows li a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
