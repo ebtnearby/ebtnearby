@@ -61,8 +61,8 @@ Short checklist. Details and rules are in CLAUDE.md. Mark items done in the same
   (after a pick), the home deposit tiles and the "Near <county>" box, without growing any card. Waiting for review.
   See CLAUDE.md "Deposit dates", Countdowns.
 - `chain-faq` (2026-12-25), done: chain pages get six FAQ answers (accept food stamps, real online SNAP answer from
-  USDA's lists, cash back, PIN) with matching `FAQPage` JSON-LD. Next, owner's call: pages for regional chains
-  people search but that have under 50 locations (New Seasons, Dierbergs, Harmons, Heinen's, Save Mart and others).
+  USDA's lists, cash back, PIN) with matching `FAQPage` JSON-LD. Then `regional-chains`: 30 regional
+  chains people searched for get their own page (`REGIONAL` in chains.mjs, from 2 locations).
 - `online-stores` (2026-12-24, from `main` at 2386270), done: owner guide v9 section 18 and "yeah mention that the 21
   states deposits are from 2021". `/shop-online/` and `/shop-online/<state>/` from USDA's 52 SNAP Online Retailers
   pages, read every 28 days (1,505 listings on the first read); a GitHub Issue on changes or failures

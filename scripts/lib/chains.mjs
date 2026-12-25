@@ -3,6 +3,47 @@
 // locations in USDA's list. Fuel brands (Shell, BP, Exxon...) are left out on purpose: those stations are
 // mostly independent stores whose names carry the brand, so a count would mislead.
 export const CHAIN_MIN = 50;
+// Regional chains people search for by name (Search Console, 2026-12-25) get a page from REGIONAL_MIN locations:
+// each pattern checked by hand against USDA's list, tight enough that independent stores sharing a word stay out
+// (a third element limits it to the chain's own states). Names too generic to count honestly (Bravo, Foodland,
+// MegaMart, Galleria) are left out on purpose.
+export const REGIONAL_MIN = 2;
+export const REGIONAL = [
+  ['Terrible\'s', /^terrible'?s\b/],
+  ['MAPCO', /^mapco\b/],
+  ["Rutter's", /^rutter'?s\b/],
+  ['Discount Drug Mart', /^discount drug mart\b/],
+  ['Fresh Thyme Market', /^fresh thyme\b/],
+  ['Save Mart', /^save ?mart( supermarkets?)? ?#?\d+$/, ['CA', 'NV']],
+  ['FoodMaxx', /^food ?maxx\b/, ['CA', 'NV']],
+  ['Dierbergs', /^dierbergs?\b/],
+  ['Homeland', /^homeland( stores?)? ?#?\d+$/, ['OK', 'TX']],
+  ['Lunds & Byerlys', /^lunds (&|and) byerly'?s\b/],
+  ["Heinen's", /^heinen'?s\b/],
+  ['Island Pacific', /^island pacific\b/],
+  ['New Seasons Market', /^new seasons market\b/],
+  ['Harmons', /^harmons\b/],
+  ['Bel Air', /^bel air( markets?)? ?#?\d+$/, ['CA']],
+  ['Nob Hill Foods', /^nob hill foods\b/],
+  ['PCC Community Markets', /^pcc community markets?\b/],
+  ['Cermak Fresh Market', /^cermak (produce|fresh)/],
+  ['Nugget Markets', /^nugget markets?\b/],
+  ['Market of Choice', /^market of choice\b/],
+  ["Uncle Giuseppe's", /^uncle giuseppe'?s\b/],
+  ['Cost Kutter', /^cost kutter\b/],
+  ['New Leaf Community Markets', /^new leaf community markets?\b/],
+  ['Rancho San Miguel', /^rancho san miguel\b/],
+  ['168 Market', /^168 market\b/],
+  ['T&T Supermarket', /^t ?& ?t supermarket\b/],
+  ['Nino Salvaggio', /^nino salvaggio\b/],
+  ['Super G Mart', /^super g ?mart\b/, ['NC']],
+  ["Jungle Jim's", /^jungle jim'?s\b/],
+  // Restaurant Meals Program only.
+  ['Farmer Boys', /^farmer boys\b/],
+];
+const REGIONAL_NAMES = new Set(REGIONAL.map(([c]) => c));
+/** Locations a chain needs for its own page. */
+export const chainMin = (chain) => (REGIONAL_NAMES.has(chain) ? REGIONAL_MIN : CHAIN_MIN);
 
 export const CHAINS = [
   ['Dollar General', /^dollar general\b/],
@@ -123,9 +164,10 @@ export const CHAINS = [
   ["Little Caesars", /^little caesars?\b/],
 ];
 
-/** Chain name for a store name, or null. */
-export function chainOf(name) {
+/** Chain name for a store name (and its state, for regional chains limited to their own states), or null. */
+export function chainOf(name, st) {
   const n = String(name).toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
   for (const [chain, re] of CHAINS) if (re.test(n)) return chain;
+  for (const [chain, re, only] of REGIONAL) if (re.test(n) && (!only || !st || only.includes(st))) return chain;
   return null;
 }

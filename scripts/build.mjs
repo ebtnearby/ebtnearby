@@ -30,7 +30,7 @@ import * as DEPOSIT_PAGES from './lib/deposit.mjs';
 import * as SHOP_PAGES from './lib/shop.mjs';
 import { loadOnline, onlineDue } from './lib/online.mjs';
 import { checkPage } from './lib/safety.mjs';
-import { CHAIN_MIN, chainOf } from './lib/chains.mjs';
+import { chainMin, chainOf } from './lib/chains.mjs';
 import { cityKey } from './lib/model.mjs';
 import { loadCensus } from './lib/census.mjs';
 import { loadFoodAccess } from './lib/foodaccess.mjs';
@@ -151,16 +151,16 @@ pruneChanges(STATE_DIR, TODAY);
 const recent = recentChanges(STATE_DIR, TODAY);
 
 // ------------------------------------------------------------------ 4. model + file budget
-const staticFiles = 24 + 131 + 3 + 53; // + /shop-online/ and up to 52 state pages; // + the deposit hub page and assets/js/deposit.js, /food-deserts/; // + /my-stores/, chain pages and the chains index (about 110 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
+const staticFiles = 24 + 131 + 3 + 53; // + /shop-online/ and up to 52 state pages; // + the deposit hub page and assets/js/deposit.js, /food-deserts/; // + /my-stores/, chain pages and the chains index (about 140 today), /restaurant-meals-program/ // assets, robots, sitemap, _headers, places.json, key file, embed.js and root pages
 // Chains with CHAIN_MIN+ locations get a "Does ___ take EBT?" page, and a chain-in-state page per state where it
 // clears the bar (quality.mjs pickChainStates).
 function findChains(states, cut) {
   const chainMap = new Map();
   for (const st of states) for (const s of st.stores) {
-    const c = chainOf(s.n);
+    const c = chainOf(s.n, s.st);
     if (c) (chainMap.get(c) || chainMap.set(c, []).get(c)).push(s);
   }
-  const list = [...chainMap].filter(([, l]) => l.length >= CHAIN_MIN)
+  const list = [...chainMap].filter(([name, l]) => l.length >= chainMin(name))
     .map(([name, l]) => ({ name, slug: slugify(name), stores: l, url: `/does-${slugify(name)}-take-ebt/`, rm: l.filter((s) => s.t === 'RM').length / l.length >= 0.5 }))
     .sort((a, b) => b.stores.length - a.stores.length);
   for (const c of list) c.byState = pickChainStates(c, states, cut);

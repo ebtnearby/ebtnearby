@@ -302,7 +302,7 @@ the next real change, since nothing is saved without a deploy); one state change
 | `/<state>/<chain>/` | Chain in a state (`chainStatePage`, owner design 2026-12-22), see "Chain pages" |
 | `/<state>/new-snap-retailers/`, `/<state>/stopped-accepting-snap/`, national | Last 30 days; a state page only with 5+ stores, smaller states are a section `#st-<state>` of the national page; the national page is noindex when empty |
 | `/<state>/feed.xml` | RSS: new and closed stores |
-| `/does-<chain>-take-ebt/`, `/chains/` | Chain pages (106 chains with 50+ locations) |
+| `/does-<chain>-take-ebt/`, `/chains/` | Chain pages (106 chains with 50+ locations, plus 30 regional chains from 2 in `REGIONAL`) |
 | `/<state>/deposit-dates/`, `/ebt-deposit-dates/` | When EBT reloads: the state's official schedule, a "Find my day" picker, the month calendar (50 states and territories on 2026-12-24, 18 of them from USDA's 2021 list); the hub lists every state with a page. See "Deposit dates" |
 | `/shop-online/`, `/shop-online/<state>/` | Stores that take EBT online, from USDA's monthly-read lists. See "Shop online" |
 | `/food-deserts/` | National explainer of USDA's food access measures (LRAM vs SRAM, distances, the no-car measure), nationwide figures and a by-state table linking each state's `#food-access`. Built only when the food access file has the household counts |
@@ -489,7 +489,12 @@ the "home: deposit dates and near you" block at the end of `site.css`.
 
 ## Chain pages (`chains.mjs`)
 Alias table of regexes on the lower-cased name, first match wins (put specific before general, e.g. Giant Eagle
-before Giant Food). A page only with `CHAIN_MIN = 50` locations. Its state rows link to the chain-in-state page,
+before Giant Food). A page only with `CHAIN_MIN = 50` locations. **Regional chains** (2026-12-25, owner "build the regional store pages"): `REGIONAL`
+in `chains.mjs`, stores people searched for by name in Search Console, get a page from `REGIONAL_MIN = 2`
+(`chainMin`). Each pattern was checked by hand against USDA's names; a third element limits it to the chain's own
+states (`chainOf(name, st)`: "Save Mart 12" in Maryland is not the California chain). Names shared by unrelated
+independents (Bravo, Foodland, MegaMart, Galleria, Lucky) stay out. Add one only after counting its matches and
+reading a sample of the names. Its state rows link to the chain-in-state page,
 else the chain page's own `#in-<state>` county list (state is most of the chain), else the state page
 (`chainStateLink`); state pages list "Chains that take EBT in <state>" (their chain-in-state pages).
 **Chain page FAQ** (2026-12-25, from the first Search Console day: people search "does <chain> accept ebt",
