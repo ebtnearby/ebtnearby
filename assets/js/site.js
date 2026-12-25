@@ -51,6 +51,9 @@
     return out;
   }
   // loc-store end
+  // The last "Closest to you" bar, kept beside the saved location so the inline script after #near-top
+  // (html.mjs NEAR_TOP_FILL) draws it before first paint: no 80-146px jump when it arrives (owner 2026-12-25).
+  const TOP_KEY = 'ebtn-near-top';
   const locFire = (v) => { try { window.dispatchEvent(new CustomEvent('ebtn:loc', { detail: v })); } catch { /* old browser */ } };
   const ebtnLoc = {
     get() {
@@ -81,7 +84,7 @@
       locFire(cur);
     },
     clear() {
-      try { localStorage.removeItem(LOC_KEY); sessionStorage.removeItem(LOC_KEY); } catch { /* ignore */ }
+      try { localStorage.removeItem(LOC_KEY); localStorage.removeItem(TOP_KEY); sessionStorage.removeItem(LOC_KEY); } catch { /* ignore */ }
       locFire(null);
     },
   };
@@ -645,12 +648,16 @@
     }
     return { counties, found: found.sort((a, b) => a.d - b.d) };
   }
-  function banner(found) {
+  function banner(found, me) {
     if (!top) return;
     const chips = TOP_TYPES.map((t) => found.find((x) => x.s.t === t && x.d <= 30)).filter(Boolean);
     top.innerHTML = '<div class="wrap"><span class="near-top-h">Closest to you</span>' + chips.map((x) =>
       `<span class="chip" data-json="${esc(x.json)}" data-id="${x.s.id}"><b>${esc(TYPES[x.s.t])}</b> <button type="button" class="sn">${esc(x.s.n)}</button> <span class="mi">${fmtMi(x.d)}</span></span>`).join('') + '</div>';
     top.hidden = !chips.length;
+    const cur = ebtnLoc.get(); // keep it only for the saved point, on this device (no place, no store id leaves it)
+    if (cur && me && cur.lat === me.lat && cur.lon === me.lon) {
+      try { localStorage.setItem(TOP_KEY, JSON.stringify({ lat: cur.lat, lon: cur.lon, h: chips.length ? top.innerHTML : '' })); } catch { /* private mode */ }
+    }
   }
   let nearSeq = 0;
   async function showNear(me, { quiet = false } = {}) {
@@ -658,7 +665,7 @@
     if (!quiet) { openSheet('Near you'); sbody.innerHTML = '<p class="hint">Finding stores near you…</p>'; }
     const { counties, found } = await nearbyStores(me);
     if (!quiet && seq !== nearSeq) return; // a newer point (a fresh position) is being drawn
-    banner(found);
+    banner(found, me);
     // County level only: never the position, never a store.
     const c0 = counties[0], cached = !!me.cached;
     if (!quiet) track('near_me_result', { outcome: found.length ? 'found' : 'none', results: Math.min(found.length, 20), banner_types: top ? top.querySelectorAll('.chip').length : 0,

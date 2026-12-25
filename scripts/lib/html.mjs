@@ -11,6 +11,11 @@ import { newBadge } from './recent.mjs';
 import { listedText, OLD_TEXT } from './markets.mjs';
 import { textSizeControl, textSizeHead } from './textsize.mjs';
 
+// Draws the last "Closest to you" bar (site.js banner, kept in localStorage ebtn-near-top) before first paint when it
+// belongs to the saved location (same point, under 30 days old), so the page does not jump down when site.js
+// redraws it (owner 2026-12-25: "fix the layout shift"). site.js replaces it with the fresh one in place.
+const NEAR_TOP_FILL = `<script>(function(t){try{var l=JSON.parse(localStorage.getItem('ebtn-loc')),c=JSON.parse(localStorage.getItem('ebtn-near-top'));if(l&&c&&c.h&&l.lat===c.lat&&l.lon===c.lon&&Math.abs(Date.now()-l.at)<2592e6){t.innerHTML=c.h;t.hidden=false}}catch(e){}})(document.getElementById('near-top'))</script>`;
+
 export const PULLED = '{{PULLED}}'; // replaced with the pull date after the page hash is taken
 
 export const esc = (s) =>
@@ -331,7 +336,7 @@ ${ld}
   </div>
   <p class="disclaimer"><span class="wrap">${esc(SITE.disclaimer)} Independent guide · we never ask for your card number or PIN.</span></p>
 </header>
-<aside id="near-top" class="near-top" aria-label="Closest stores by type" hidden></aside>
+<aside id="near-top" class="near-top" aria-label="Closest stores by type" hidden></aside>${NEAR_TOP_FILL}
 <section class="hero${hero.home ? ' home' : ''}${hero.cls ? ` ${hero.cls}` : ''}">
   <div class="wrap hero-in">
     <div class="hero-text">
@@ -347,7 +352,7 @@ ${ld}
 ${hero.home ? '' : `<div class="wrap">${searchForm(false)}</div>`}
 <div class="wrap page${aside ? ' has-aside' : ''}">
   <main id="main">
-${tools ? '<div class="tools" hidden><button type="button" class="tool-share">Share</button><button type="button" class="tool-print">Print</button></div>' : ''}
+${tools ? '<div class="tools" hidden><button type="button" class="tool-share">Share</button><button type="button" class="tool-print">Print</button></div><script>document.currentScript.previousElementSibling.hidden=false</script>' : ''}
 ${main}
 <p class="print-only">From ebtnearby.com${esc(path)}. Data pulled ${PULLED}. Call the store to confirm before you go. ${esc(SITE.disclaimer)}</p>
   </main>

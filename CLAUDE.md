@@ -212,6 +212,13 @@ food banks, churches and caseworkers who print or embed lists. Write plainly, bi
 | `assets/js/notfound.js`, `notfound-guess.js`, `assets/css/notfound.css` | 404 only: reads the missing address, "Did you mean" links (guess logic is pure, tested in Node) |
 | `.github/workflows/update.yml`, `tests.yml` | Update when USDA data changes (check every 6 h, build, deploy, save state); tests on every push |
 
+## Deploy emails (owner 2026-12-25: "i want the email for success and failure")
+- The last job of `update.yml`, `notify`, posts one comment per run on the open issue "Deploy results" (made on
+  first use) that @-mentions `vars.NOTIFY_USER` (default `gradikay`); GitHub emails @mentions by default, no
+  password or SMTP secret. It runs after every build that ran (succeeded, failed, cancelled; the failed job and step
+  are named) and after a failed check. A scheduled check that found nothing to do sends nothing (4 runs a day).
+  Keep the issue open. It never fails the run (`continue-on-error`).
+
 ## Data source
 `https://services1.arcgis.com/RLQu0rK7h4kbsBq5/arcgis/rest/services/snap_retailer_location_data/FeatureServer/0/query`
 Public, no key. About 246,590 stores (2026-12-22). Max 1,000 rows per call: `where=State='GA'`,
@@ -1251,6 +1258,14 @@ with map points gets `mapPanel()`. Then `site.test.mjs` must still pass (one H1;
 schema and FAQ; every page the search form and the `#sbar` shell).
 
 ## Pitfalls learned
+- Layout shift (2026-12-25, owner: "fix the layout shift"; was 0.08 to 0.12 CLS on every page with a saved
+  location): nothing may appear above the fold after first paint. (1) "Closest to you" (#near-top): site.js
+  `banner()` keeps its HTML in localStorage `ebtn-near-top` {lat, lon, h} for the saved point (removed with the
+  location by `ebtnLoc.clear()`), and the inline `NEAR_TOP_FILL` script in html.mjs right after the aside draws it
+  before paint when the point matches. (2) The side tab: the panel is `position: absolute` and the tab moves with a
+  transform only, so the peek never moves the tab's box. (3) Share/Print `.tools` is shown by an inline script right
+  after it. Measured 0.002 or less at 390 and 1440 on home, state, county, chain, chains, help line pages, with and
+  without a location (second load). Left: /my-stores/ (noindex) 0.036 on desktop when empty.
 - **README rendered as the site on day one:** while Pages built from a branch, ebtnearby.com served README.md
   as its home page. Pages source must be "GitHub Actions"; never switch it back to a branch.
 - **New domains look broken on public Wi-Fi:** DNSFilter and similar filters block newly registered domains.

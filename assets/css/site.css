@@ -706,6 +706,10 @@ body.consent-open { padding-bottom: 180px; }
 .promo.away { visibility: hidden; }
 .promo-panel { width: var(--promo-w); max-height: calc(100vh - var(--promo-bot) - 16px); overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-right: 0; border-radius: 16px 0 0 0; padding: 12px 16px 16px; box-shadow: 0 10px 30px rgba(18, 51, 39, .22); }
 .promo-panel[hidden] { display: none; }
+/* Opening never moves the tab's own box (that counted as a layout shift on every first visit, the peek): the panel is
+   out of the flex row at the screen edge, and the tab moves beside it with a transform only (owner 2026-12-25). */
+.promo-panel { position: absolute; right: 0; bottom: 0; }
+.promo.open .promo-tab, .promo.closing .promo-tab { transform: translateX(calc(-1 * var(--promo-w))); }
 .promo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 4px; }
 .promo-head p { margin: 0; font-size: .85rem; font-weight: 700; color: var(--ink-2); }
 .promo-x { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--fill-2); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }

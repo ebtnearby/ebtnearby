@@ -103,6 +103,8 @@ jobs:
     if: ${{ !cancelled() && (needs.check.result == 'skipped' || (needs.check.result == 'success' && needs.check.outputs.skip != 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      skip: ${{ steps.build.outputs.skip }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -244,3 +246,47 @@ jobs:
             if [ "$t" = "$FILES_TAG" ] || [ "$t" = "$serving" ]; then echo "keep $t"; continue; fi
             echo "delete $t"; gh release delete "$t" --yes --cleanup-tag
           done
+
+  # Owner 2026-12-25: an email for every deploy, pass or fail. GitHub emails @mentions by default, so this posts a
+  # comment on one open "Deploy results" issue (made on first use) that mentions NOTIFY_USER. Runs after every
+  # build that ran, and after a failed check. A scheduled check that found nothing to do sends nothing (that is
+  # 4 runs a day with no deploy). Never fails the run.
+  notify:
+    needs: [check, build]
+    if: ${{ always() && (needs.build.result != 'skipped' || needs.check.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WHO: ${{ vars.NOTIFY_USER || 'gradikay' }}
+      CHECK: ${{ needs.check.result }}
+      BUILD: ${{ needs.build.result }}
+      SKIP: ${{ needs.build.outputs.skip }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      HOW: ${{ github.event_name == 'schedule' && 'the 6-hour check' || 'a run started by hand' }}
+    steps:
+      - name: Comment on the Deploy results issue
+        continue-on-error: true
+        run: |
+          R=${{ github.repository }}
+          failed=$(gh api "repos/$R/actions/runs/${{ github.run_id }}/jobs" \
+            --jq '[.jobs[] | select(.conclusion == "failure") | .name + ": " + ([.steps[] | select(.conclusion == "failure") | .name] | join(", "))] | join("; ")' || true)
+          if [ "$BUILD" = "success" ] && [ "$SKIP" = "true" ]; then
+            head="Run finished, nothing changed, so nothing was deployed."
+          elif [ "$BUILD" = "success" ]; then
+            head="Deploy succeeded. https://ebtnearby.com is updated."
+          elif [ "$BUILD" = "cancelled" ] || [ "$CHECK" = "cancelled" ]; then
+            head="Deploy was cancelled. The site that was live before stays live."
+          else
+            head="Deploy FAILED. The site that was live before stays live."
+          fi
+          body="@$WHO $head"$'\n\n'"Started by $HOW."
+          [ -n "$failed" ] && body="$body"$'\n'"Failed at: $failed"
+          body="$body"$'\n'"Run: $RUN"
+          n=$(gh issue list -R "$R" --state open --search 'in:title "Deploy results"' --json number,title \
+                --jq '[.[] | select(.title == "Deploy results")][0].number // empty')
+          if [ -z "$n" ]; then
+            gh issue create -R "$R" --title "Deploy results" --body "One comment per deploy run, pass or fail (workflow job notify). Each mentions @$WHO, so GitHub sends an email. Keep this issue open."$'\n\n'"$body"
+          else
+            gh issue comment "$n" -R "$R" --body "$body"
+          fi
