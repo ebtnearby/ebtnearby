@@ -1058,7 +1058,7 @@ html.hloc .you-key { display: flex; }
 @media print { .nh-slot, .you-key { display: none !important; } }
 
 /* Email us (footer link, About page button). 44 px tap area on the footer link without changing the row pitch. */
-.foot-links a[data-email] { display: inline-block; padding: 12px 0; margin: -12px 0; }
+.foot-links a[href^="mailto:"] { display: inline-block; padding: 12px 0; margin: -12px 0; }
 .btn-mail, .btn-mail:hover { text-decoration: none; min-height: 44px; }
 
 /* ---------------------------------------------------------------- stores that take EBT online (/shop-online/, lib/shop.mjs) */

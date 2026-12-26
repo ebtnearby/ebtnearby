@@ -757,8 +757,8 @@ export function aboutPage() {
 <p>${esc(SITE.disclaimer)} EBTNearby is independent. We do not decide which stores accept SNAP and cannot help with your case or benefits. Contact your state SNAP office for that.</p>
 <h2 id="contact">Contact us</h2>
 <p>Email us about wrong store information, a store that closed, or a problem with the site. We cannot help with SNAP cases or benefits; your state SNAP office can.</p>
-<p><a class="btn-gold btn-mail" href="#contact" data-email>Email us</a></p>
-<noscript><p>Email needs JavaScript. Turn it on, then tap Email us.</p></noscript>
+<p><a class="btn-gold btn-mail" href="mailto:hello@ebtnearby.com?subject=EBTNearby">Email us</a></p>
+<p>Our address: <a href="mailto:hello@ebtnearby.com" translate="no">hello@ebtnearby.com</a></p>
 <h2>Where the data comes from</h2>
 <p>We check the public SNAP retailer location data published by the USDA Food and Nutrition Administration several times a day, and download a state again only when USDA has changed it. We fix capitalization, trim stray characters from names, and compare the new data with the last copy to find stores that were added or removed. If the store count falls by more than 5% at once, we stop and keep the last good pages rather than publish a broken list. Data last pulled ${PULLED}.</p>
 <p>Some county pages also show two figures that change about once a year: the share of households that get SNAP (Census Bureau, American Community Survey) and the share of people who live far from a supermarket or large grocery store (USDA Economic Research Service, Food Access Research Atlas). Far means more than 1 mile in a town, or more than 10 miles in the country, in a straight line.</p>

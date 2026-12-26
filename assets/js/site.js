@@ -779,12 +779,6 @@
   }
   document.addEventListener('click', (e) => { const g = e.target.closest('[data-get-app]'); if (g) getApp(g); });
 
-  // ---- Email us ([data-email]: footer link, About page button). Spam-safe: the address is never in any page,
-  // script or data file in plain form; it is put together from parts only when someone taps the link. The href
-  // (/about/#contact) is the no-JS fallback, where a note says email needs JavaScript.
-  const mailTo = () => ['mai', 'lto:', ['arti', 'vico', 'lab'].join(''), String.fromCharCode(64), ['gmail', 'com'].join('.'), '?subject=EBTNearby'].join('');
-  document.addEventListener('click', (e) => { const m = e.target.closest('[data-email]'); if (!m) return; e.preventDefault(); location.href = mailTo(); });
-
   // ---- menu (phones): the header links plus Get app, as a sheet
   const menuBtn = document.querySelector('.menu-btn');
   if (menuBtn) {
