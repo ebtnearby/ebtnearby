@@ -1,5 +1,5 @@
 // Makes the share-card assets in scripts/og/ (committed), from the owner's design "Share card · county
-// (1200x630)", 2026-12-22: base-map.png and base-text.png (the card without its words: green with a dot grid,
+// (1200x630)", 2026-12-22: base-map.png and base-text.png (the card without its words: navy with a dot grid,
 // the logo, "ebtnearby.com ·", the disclaimer, and on base-map the dashed map frame with its N arrow) and
 // glyphs.png + glyphs.json (Bricolage Grotesque, SIL OFL 1.1, rendered by Chrome at every size the card uses,
 // with advances and kerning per size). The site build never runs this: it only reads the files
@@ -30,10 +30,10 @@ body { background: ${C.bg}; font-family: Bric; color: ${C.cream}; position: rela
 .logo span { color: ${C.gold}; }
 .mark { width: 44px; height: 44px; border-radius: 12px; background: #fff; display: grid; place-items: center; margin-right: 12px; }
 .mark img { display: block; width: 34px; height: 34px; }
-.frame { position: absolute; left: ${M.x}px; top: ${M.y}px; width: ${M.w}px; height: ${M.h}px; box-sizing: border-box; background: ${C.box}; border: 3px dashed rgba(244, 239, 226, .85); }
+.frame { position: absolute; left: ${M.x}px; top: ${M.y}px; width: ${M.w}px; height: ${M.h}px; box-sizing: border-box; background: ${C.box}; border: 3px dashed rgba(228, 233, 247, .85); }
 .north { position: absolute; left: ${M.x + M.w - 30}px; top: ${M.y + M.h - 44}px; width: 16px; text-align: center; font-weight: 700; font-size: 12px; line-height: 1; }
 .foot { position: absolute; left: 72px; top: ${OG_FOOT - 20}px; font-size: 21px; font-weight: 700; white-space: pre; }
-.disc { position: absolute; right: 64px; top: ${OG_FOOT - 15}px; font-size: 16px; color: rgba(244, 239, 226, .62); }
+.disc { position: absolute; right: 64px; top: ${OG_FOOT - 15}px; font-size: 16px; color: #E4E9F7; }
 </style></head><body>
 <svg class="dots" width="${OG_W}" height="${OG_H}"><defs><pattern id="p" width="24" height="24" patternUnits="userSpaceOnUse"><rect x="11" y="11" width="2" height="2" fill="${C.dot}" shape-rendering="crispEdges"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/></svg>
 <div class="logo"><span class="mark"><img src="data:image/png;base64,${fs.readFileSync(path.join(DIR, '..', '..', 'assets', 'icons', 'icon-512.png')).toString('base64')}" alt=""></span>EBT<span>Nearby</span></div>

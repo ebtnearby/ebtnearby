@@ -9,48 +9,48 @@
 //  - Follows ebtn:loc: redrawn for a new point, removed (and the space given back) when the location is removed.
 //  - Privacy: the box is [data-private] (no ui_click from it: its links name the county) and [data-near-list] (store
 //    taps carry the type only). Its only event is home_near_click { link }, never a place or a distance.
-const css = `.nh { border: 1.5px solid #1d2a24; border-radius: 20px; background: #fffdf8; color: #1d2a24; padding: 1rem 1.15rem; margin: 0; }
+const css = `.nh { border: 1.5px solid #0B1530; border-radius: 20px; background: #fff; color: #0B1530; padding: 1rem 1.15rem; margin: 0; }
 .nh-top { display: flex; align-items: baseline; gap: .6rem; height: 2.4rem; overflow: hidden; }
-.nh-kick { flex: none; margin: 0; font-size: .72rem; line-height: 1rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #23614b; }
+.nh-kick { flex: none; margin: 0; font-size: .72rem; line-height: 1rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #1D3C8F; }
 .nh h2 { margin: 0; min-width: 0; font-size: 1.5rem; line-height: 2.4rem; letter-spacing: -.03em; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nh h3 { margin: 0; height: 1.6rem; font-size: .8rem; line-height: 1.6rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #4b5a53; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nh h3 { margin: 0; height: 1.6rem; font-size: .8rem; line-height: 1.6rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #3B4666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nh-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; margin-top: .5rem; }
 @media (max-width: 479px) { .nh-kick { display: none; } }
 .nh-list { list-style: none; margin: 0; padding: 0; }
-.nh-list li { display: flex; align-items: center; gap: .6rem; height: 3.4rem; border-top: 1px solid rgba(29, 42, 36, .14); }
+.nh-list li { display: flex; align-items: center; gap: .6rem; height: 3.4rem; border-top: 1px solid #C9D2E8; }
 .nh-list li:nth-child(n+4) { display: none; }
 .nh-si { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .nh-si .sn { display: block; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; font-size: 1rem; line-height: 1.35rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.nh-si .sn:hover { color: #23614b; text-decoration: underline; }
-.nh-meta { font-size: .85rem; line-height: 1.2rem; color: #4b5a53; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nh-meta b { color: #1d2a24; font-variant-numeric: tabular-nums; }
-.nh .dir { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 2.75rem; height: 2.75rem; padding: 0 .8rem; border-radius: .7rem; background: #1d2a24; color: #fff; font-weight: 700; font-size: .88rem; }
-.nh .dir:hover { text-decoration: none; background: #23614b; }
+.nh-si .sn:hover { color: #1D3C8F; text-decoration: underline; }
+.nh-meta { font-size: .85rem; line-height: 1.2rem; color: #3B4666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nh-meta b { color: #0B1530; font-variant-numeric: tabular-nums; }
+.nh .dir { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 2.75rem; height: 2.75rem; padding: 0 .8rem; border-radius: .7rem; background: #0B1530; color: #fff; font-weight: 700; font-size: .88rem; }
+.nh .dir:hover { text-decoration: none; background: #06102A; }
 .nh .dir span { white-space: nowrap; }
-.nh-wait { height: 10.2rem; margin: 0; padding-top: .9rem; border-top: 1px solid rgba(29, 42, 36, .14); color: #4b5a53; font-size: .95rem; line-height: 1.35rem; }
-.nh-foot { display: flex; align-items: center; gap: .75rem; height: 2.75rem; margin: 0; border-top: 1px solid rgba(29, 42, 36, .14); font-size: .85rem; line-height: 1.2rem; color: #4b5a53; white-space: nowrap; overflow: hidden; }
-.nh-foot a { flex: none; max-width: 70%; font-weight: 700; color: #23614b; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 2.75rem; }
+.nh-wait { height: 10.2rem; margin: 0; padding-top: .9rem; border-top: 1px solid #C9D2E8; color: #3B4666; font-size: .95rem; line-height: 1.35rem; }
+.nh-foot { display: flex; align-items: center; gap: .75rem; height: 2.75rem; margin: 0; border-top: 1px solid #C9D2E8; font-size: .85rem; line-height: 1.2rem; color: #3B4666; white-space: nowrap; overflow: hidden; }
+.nh-foot a { flex: none; max-width: 70%; font-weight: 700; color: #1D3C8F; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 2.75rem; }
 .nh-foot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.nh-dep { border-radius: 14px; background: #f6f1e4; padding: .7rem .9rem; height: 10.6rem; overflow: hidden; position: relative; }
+.nh-dep { border-radius: 14px; background: #F3F6FC; padding: .7rem .9rem; height: 10.6rem; overflow: hidden; position: relative; }
 .nh-dep h3 { padding-right: 6.2rem; }
-.nh-cd { position: absolute; top: .7rem; right: .9rem; height: 1.6rem; line-height: 1.6rem; font-style: normal; font-weight: 800; font-size: .85rem; color: #23614b; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nh-cd { position: absolute; top: .7rem; right: .9rem; height: 1.6rem; line-height: 1.6rem; font-style: normal; font-weight: 800; font-size: .85rem; color: #1D3C8F; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .nh-cd[data-st="soon"]::before, .nh-cd[data-st="open"]::before { content: ''; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; margin-right: .4rem; vertical-align: .05rem; }
 .nh-when { margin: .1rem 0 0; height: 1.9rem; font-size: 1rem; line-height: 1.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nh-when b { font-size: 1.35rem; letter-spacing: -.02em; }
-.nh-rule { margin: 0; height: 2.5rem; font-size: .85rem; line-height: 1.25rem; color: #4b5a53; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.nh-btn { display: inline-flex; align-items: center; height: 2.75rem; margin-top: .55rem; padding: 0 1rem; border-radius: 999px; background: #1d2a24; color: #fff; font-weight: 700; font-size: .9rem; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.nh-btn:hover { text-decoration: none; background: #23614b; }
+.nh-rule { margin: 0; height: 2.5rem; font-size: .85rem; line-height: 1.25rem; color: #3B4666; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nh-btn { display: inline-flex; align-items: center; height: 2.75rem; margin-top: .55rem; padding: 0 1rem; border-radius: 999px; background: #0B1530; color: #fff; font-weight: 700; font-size: .9rem; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.nh-btn:hover { text-decoration: none; background: #06102A; }
 .nh-links { display: flex; gap: .5rem; height: 2.75rem; }
-.nh-links a { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; height: 2.75rem; padding: 0 .7rem; border: 1.5px solid #1d2a24; border-radius: 999px; color: #1d2a24; font-weight: 700; font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nh-links a { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; height: 2.75rem; padding: 0 .7rem; border: 1.5px solid #0B1530; border-radius: 999px; color: #0B1530; font-weight: 700; font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nh-links a:hover { text-decoration: none; background: #fff; }
-.nh a:focus-visible, .nh button:focus-visible { outline: 3px solid #23614b; outline-offset: 2px; }
+.nh a:focus-visible, .nh button:focus-visible { outline: 3px solid var(--focus, #1D3C8F); outline-offset: 2px; }
 /* Chains in the visitor's state: one row of pills that scrolls sideways, fixed height (owner 2026-12-25). */
 .nh-ch { grid-column: 1 / -1; min-width: 0; }
 .nh-chips { list-style: none; margin: 0; padding: 0 0 2px; display: flex; gap: .5rem; height: 2.85rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .nh-chips::-webkit-scrollbar { display: none; }
 .nh-chips li { flex: none; }
-.nh-chips a { display: flex; align-items: center; gap: .45rem; height: 2.75rem; padding: 0 .9rem; border: 1.5px solid #1d2a24; border-radius: 999px; color: #1d2a24; font-weight: 700; font-size: .88rem; white-space: nowrap; }
-.nh-chips a b { font-variant-numeric: tabular-nums; color: #23614b; }
+.nh-chips a { display: flex; align-items: center; gap: .45rem; height: 2.75rem; padding: 0 .9rem; border: 1.5px solid #0B1530; border-radius: 999px; color: #0B1530; font-weight: 700; font-size: .88rem; white-space: nowrap; }
+.nh-chips a b { font-variant-numeric: tabular-nums; color: #1D3C8F; }
 .nh-chips a:hover { text-decoration: none; background: #fff; }
 @media (min-width: 760px) {
   .nh { padding: 1.1rem 1.4rem 1.2rem; }
@@ -68,12 +68,12 @@ const css = `.nh { border: 1.5px solid #1d2a24; border-radius: 20px; background:
   .nh-si .sn:hover, .nh-foot a { color: var(--tint); }
   .nh .dir, .nh-btn { background: var(--g-600); }
   .nh .dir:hover, .nh-btn:hover { background: var(--g-500); }
-  .nh-dep { background: #1d2b26; }
+  .nh-dep { background: #18264A; }
   .nh-links a { border-color: rgba(255, 255, 255, .3); color: var(--ink); }
-  .nh-links a:hover { background: #1d2b26; }
+  .nh-links a:hover { background: #18264A; }
   .nh-chips a { border-color: rgba(255, 255, 255, .3); color: var(--ink); }
   .nh-chips a b { color: var(--tint); }
-  .nh-chips a:hover { background: #1d2b26; }
+  .nh-chips a:hover { background: #18264A; }
   .nh a:focus-visible, .nh button:focus-visible { outline-color: var(--gold); }
 }
 @media print { .nh { display: none; } }`;

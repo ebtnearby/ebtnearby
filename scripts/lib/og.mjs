@@ -22,7 +22,7 @@ import { OG_BASE } from './files.mjs';
 
 export const OG_W = 1200, OG_H = 630, OG_FOOT = 570;
 export const OG_MAP = { x: 700, y: 192, w: 400, h: 250 };
-export const OG_COLORS = { bg: '#1d6a4b', box: '#2a7356', dot: '#2f7a5b', gold: '#f2b51e', cream: '#f4efe2', dark: '#1b3a2e' };
+export const OG_COLORS = { bg: '#14295A', box: '#1D3470', dot: '#2A4380', gold: '#E3BC55', cream: '#FFFFFF', dark: '#0A1838' };
 // Every size the card can use (og-assets.mjs renders exactly these). Bigger first; the first that fits wins.
 export const OG_STYLES = [
   { id: 'n1', weight: 800, size: 210, set: 'digits' }, { id: 'n2', weight: 800, size: 170, set: 'digits' },
@@ -39,7 +39,7 @@ export const OG_BUDGET_MB = 220;
 const LEFT = 72, TOP = 150, BOTTOM = 520;
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'og');
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const INKS = [hex(OG_COLORS.gold), hex(OG_COLORS.cream), hex(OG_COLORS.dark), [0xc9, 0xd8, 0xcf]];
+const INKS = [hex(OG_COLORS.gold), hex(OG_COLORS.cream), hex(OG_COLORS.dark), [0xe4, 0xe9, 0xf7]];
 const GOLD = 0, CREAM = 1, DARK = 2, SOFT = 3;
 
 let F = null;

@@ -25,11 +25,11 @@
     f.src = origin + '/embed/?' + q;
     f.title = 'Stores that take EBT' + (d.zip ? ' near ' + d.zip : '') + ', from EBTNearby';
     f.loading = 'lazy';
-    f.style.cssText = 'display:block;width:100%;height:460px;border:1px solid #d9e1dd;border-radius:12px;background:#fff';
-    p.style.cssText = 'margin:6px 2px 0;font:13px/1.4 system-ui,sans-serif;color:#5d6b65';
+    f.style.cssText = 'display:block;width:100%;height:460px;border:1px solid #C9D2E8;border-radius:12px;background:#fff';
+    p.style.cssText = 'margin:6px 2px 0;font:13px/1.4 system-ui,sans-serif;color:#3B4666';
     a.href = origin + county;
     a.textContent = 'Powered by EBTNearby';
-    a.style.cssText = 'color:#0e7c61;font-weight:600';
+    a.style.cssText = 'color:#1D3C8F;font-weight:600';
     p.appendChild(a);
     p.appendChild(document.createTextNode('. Not affiliated with USDA or any state agency.'));
     box.appendChild(f);

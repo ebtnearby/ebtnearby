@@ -293,7 +293,7 @@ write('sw.js', fs.readFileSync(path.join(ROOT, 'assets/sw.js'), 'utf8').replaceA
 write('manifest.webmanifest', JSON.stringify({
   name: 'EBTNearby: stores that take EBT', short_name: 'EBTNearby', description: `Find stores that accept SNAP EBT near you. ${SITE.disclaimer}`,
   start_url: '/?source=app', scope: '/', display: 'standalone', orientation: 'portrait',
-  background_color: '#f2f2f7', theme_color: '#1d4b3c', categories: ['food', 'shopping', 'utilities'],
+  background_color: '#F3F6FC', theme_color: '#0A1838', categories: ['food', 'shopping', 'utilities'],
   icons: [
     { src: '/assets/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
     { src: '/assets/icons/icon-512.png', sizes: '512x512', type: 'image/png' },

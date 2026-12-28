@@ -25,9 +25,9 @@ export function embedPage(assetV = '', ga4 = '', files = '/') {
 <meta name="robots" content="noindex">
 <title>Stores that take EBT | EBTNearby</title>
 <style>
-  :root { --bg: #fff; --ink: #15251f; --ink2: #5d6b65; --line: #e6ebe8; --link: #0e7c61; --head: #123327; --gold: #f5c443; --field: #f3f5f4; }
-  :root[data-theme="dark"] { --bg: #16211d; --ink: #eef3f0; --ink2: #a3b1ab; --line: #26332e; --link: #5cc595; --head: #0d1512; --field: #0d1512; }
-  @media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --bg: #16211d; --ink: #eef3f0; --ink2: #a3b1ab; --line: #26332e; --link: #5cc595; --head: #0d1512; --field: #0d1512; } }
+  :root { --bg: #fff; --ink: #0B1530; --ink2: #3B4666; --line: #C9D2E8; --link: #1D3C8F; --head: #0A1838; --gold: #E3BC55; --field: #F3F6FC; }
+  :root[data-theme="dark"] { --bg: #101B38; --ink: #E4E9F7; --ink2: #A9B4D0; --line: #22305A; --link: #9DB7F5; --head: #070F24; --field: #070F24; }
+  @media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --bg: #101B38; --ink: #E4E9F7; --ink2: #A9B4D0; --line: #22305A; --link: #9DB7F5; --head: #070F24; --field: #070F24; } }
   html { background: var(--bg); }
   body { margin: 0; font: 15px/1.4 -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
   header { padding: 8px 12px; font-size: 12px; background: var(--head); color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 8px; }

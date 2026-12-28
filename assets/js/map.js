@@ -40,7 +40,7 @@ function tiles(L, map, note) {
 const dot = (L, t) => L.divIcon({ className: 'mpin', html: `<span class="mp mp-${t}"></span>`, iconSize: [36, 36], iconAnchor: [18, 18] });
 const pin = (L) => L.divIcon({
   className: 'mpin-big',
-  html: '<svg viewBox="0 0 28 38" width="28" height="38" aria-hidden="true"><path d="M14 1C7 1 1.5 6.4 1.5 13.3 1.5 22.6 14 37 14 37s12.5-14.4 12.5-23.7C26.5 6.4 21 1 14 1z" fill="var(--g-600, #1d4b3c)" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13.5" r="4.6" fill="#f5c443"/></svg>',
+  html: '<svg viewBox="0 0 28 38" width="28" height="38" aria-hidden="true"><path d="M14 1C7 1 1.5 6.4 1.5 13.3 1.5 22.6 14 37 14 37s12.5-14.4 12.5-23.7C26.5 6.4 21 1 14 1z" fill="var(--g-600, #1D3C8F)" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13.5" r="4.6" fill="#E3BC55"/></svg>',
   iconSize: [28, 38], iconAnchor: [14, 37],
 });
 const meIcon = (L) => L.divIcon({ className: 'mpin', html: '<span class="mp-me"></span>', iconSize: [30, 30], iconAnchor: [15, 15] });
